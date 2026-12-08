@@ -23,9 +23,9 @@ jobs:
           enable-cache: true
       - name: Set up Python
         run: uv python install ${{ matrix.python-version }}
-      - name: Resolve and install the project
+      - name: Verify lockfile and install the project
         run: |
-          uv lock
+          uv lock --check
           uv sync --locked --extra dev
       - name: Lint
         run: uv run --locked ruff check .
