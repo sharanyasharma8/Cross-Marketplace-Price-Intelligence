@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -14,30 +13,16 @@ from product_resolution.retrieval.common import offer_id
 def _edge_rows(
     edges: Iterable[Mapping[str, Any]], threshold: float
 ) -> list[tuple[str, str, float]]:
-    if not math.isfinite(threshold) or not 0 <= threshold <= 1:
-        raise ValueError("threshold must be finite and between 0 and 1.")
-    strongest: dict[tuple[str, str], float] = {}
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between 0 and 1.")
+    rows = []
     for edge in edges:
-        left_value = edge.get("left_id", edge.get("query_id"))
-        right_value = edge.get("right_id", edge.get("offer_id"))
-        if left_value is None or right_value is None:
-            continue
-        left = str(left_value).strip()
-        right = str(right_value).strip()
-        if not left or not right or left == right:
-            continue
-        try:
-            score = float(edge.get("score", edge.get("probability", 0.0)))
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Match edge scores must be numeric probabilities.") from exc
-        if not math.isfinite(score) or not 0 <= score <= 1:
-            raise ValueError("Match edge scores must be finite probabilities between 0 and 1.")
-        if score < threshold:
-            continue
-        key = (min(left, right), max(left, right))
-        strongest[key] = max(score, strongest.get(key, -math.inf))
-    rows = [(left, right, score) for (left, right), score in strongest.items()]
-    rows.sort(key=lambda row: (-row[2], row[0], row[1]))
+        left = str(edge.get("left_id", edge.get("query_id", "")))
+        right = str(edge.get("right_id", edge.get("offer_id", "")))
+        score = float(edge.get("score", edge.get("probability", 0.0)))
+        if left and right and left != right and score >= threshold:
+            rows.append((left, right, score))
+    rows.sort(key=lambda row: (-row[2], min(row[0], row[1]), max(row[0], row[1])))
     return rows
 
 
