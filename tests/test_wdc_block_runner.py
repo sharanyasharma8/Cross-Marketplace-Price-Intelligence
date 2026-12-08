@@ -101,6 +101,27 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert saved_manifest["source_verification"] == "unverified_local_archive"
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
+    assert saved_manifest["protocol"]["retrieval_features"] == [
+        "brand",
+        "title",
+        "description",
+    ]
+    assert set(saved_manifest["protocol"]["excluded_retrieval_features"]) >= {
+        "offer_id",
+        "id",
+        "product_entity_id",
+        "cluster_id",
+        "pair_label",
+        "pair_id",
+        "price",
+        "price_currency",
+        "priceCurrency",
+        "category",
+        "product_type",
+        "model_number",
+        "specifications",
+        "attributes",
+    }
     assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
 
     assert set(result["methods"]) == {
