@@ -1,6 +1,6 @@
 from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.dense_index import DenseIndex
-from product_resolution.retrieval.metrics import evaluate_retrieval
+from product_resolution.retrieval.metrics import evaluate_labeled_retrieval, evaluate_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
@@ -210,3 +210,41 @@ def test_dense_index_exact_faiss_matches_numpy_backend_when_available():
     assert all(row["offer_id"] != "a1" for row in faiss_results)
     for faiss_row, numpy_row in zip(faiss_results, numpy_results, strict=True):
         assert faiss_row["score"] == pytest.approx(numpy_row["score"], abs=1e-6)
+
+
+def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negatives():
+    queries = [
+        {"offer_id": "A:q1", "brand": "Acme", "title": "phone"},
+        {"offer_id": "A:q2", "brand": "Other", "title": "tablet"},
+    ]
+    candidates = [
+        {"offer_id": "B:c1", "brand": "Acme", "title": "phone"},
+        {"offer_id": "B:c2", "brand": "Acme", "title": "phone case"},
+        {"offer_id": "B:c3", "brand": "Other", "title": "tablet"},
+    ]
+    retrieved = {
+        "A:q1": [
+            {"offer_id": "B:c1", "score": 0.9},
+            {"offer_id": "B:c2", "score": 0.8},
+        ],
+        "A:q2": [{"offer_id": "B:c3", "score": 0.7}],
+    }
+    labelled_pairs = [
+        ("A:q1", "B:c1", 1),
+        ("A:q1", "B:c2", 0),
+        ("A:q2", "B:c1", 1),
+    ]
+
+    metrics = evaluate_labeled_retrieval(
+        queries, candidates, retrieved, labelled_pairs, k_values=(1, 2)
+    )
+    at_one = metrics["by_k"]["1"]
+    assert metrics["positive_labelled_pairs"] == 2
+    assert at_one["pair_completeness_at_k"] == 0.5
+    assert at_one["mean_query_recall_at_k"] == 0.5
+    assert at_one["mrr_at_k"] == 0.5
+    assert at_one["candidate_precision_at_k"] == 1.0
+    assert at_one["labelled_candidate_coverage_at_k"] == 2 / 3
+    assert at_one["candidates_returned"] == 2
+    assert at_one["labelled_candidates_returned"] == 1
+    assert at_one["reduction_ratio_at_k"] == 1.0 - 2 / 6
