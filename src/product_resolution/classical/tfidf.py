@@ -65,11 +65,7 @@ class TfidfFeatureBuilder:
 
     @property
     def feature_names(self) -> tuple[str, ...]:
-        kinds = (
-            ("word", "character")
-            if self.feature_mode == "hybrid"
-            else (self.feature_mode,)
-        )
+        kinds = ("word", "character") if self.feature_mode == "hybrid" else (self.feature_mode,)
         names: list[str] = []
         for field in FIELDS:
             for kind in kinds:
@@ -136,9 +132,7 @@ class TfidfFeatureBuilder:
                 else:
                     left_matrix = vectorizer.transform(left_values)
                     right_matrix = vectorizer.transform(right_values)
-                    similarity = np.asarray(
-                        left_matrix.multiply(right_matrix).sum(axis=1)
-                    ).ravel()
+                    similarity = np.asarray(left_matrix.multiply(right_matrix).sum(axis=1)).ravel()
                 columns.append(similarity)
             if self.feature_mode == "hybrid":
                 columns.append(
@@ -202,9 +196,7 @@ class TfidfModel:
         coefficients = np.asarray(self.classifier.coef_).reshape(-1)
         return {
             name: float(value)
-            for name, value in zip(
-                self.feature_builder.feature_names, coefficients, strict=True
-            )
+            for name, value in zip(self.feature_builder.feature_names, coefficients, strict=True)
         }
 
 
