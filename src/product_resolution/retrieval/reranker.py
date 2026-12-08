@@ -51,7 +51,7 @@ def rerank_candidates(
     scores = _score_pairs(scorer, pairs)
     rows = [
         {"offer_id": offer_id(candidate), "score": score, "offer": candidate}
-        for candidate, score in zip(unique, scores)
+        for candidate, score in zip(unique, scores, strict=True)
     ]
     rows.sort(key=lambda row: (-row["score"], row["offer_id"]))
     return rows

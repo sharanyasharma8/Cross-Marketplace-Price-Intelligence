@@ -12,7 +12,7 @@ def _counts(
 ) -> tuple[Counter, Counter, Counter]:
     if len(true_ids) != len(predicted_ids) or len(true_ids) == 0:
         raise ValueError("true_ids and predicted_ids must have equal non-zero length.")
-    table = Counter(zip(true_ids, predicted_ids))
+    table = Counter(zip(true_ids, predicted_ids, strict=True))
     true_sizes = Counter(true_ids)
     predicted_sizes = Counter(predicted_ids)
     return table, true_sizes, predicted_sizes
@@ -103,7 +103,7 @@ def cluster_error_examples(
 
     true_groups: dict[Any, list[int]] = defaultdict(list)
     predicted_groups: dict[Any, list[int]] = defaultdict(list)
-    for index, (truth, predicted) in enumerate(zip(true_ids, predicted_ids)):
+    for index, (truth, predicted) in enumerate(zip(true_ids, predicted_ids, strict=True)):
         true_groups[truth].append(index)
         predicted_groups[predicted].append(index)
 

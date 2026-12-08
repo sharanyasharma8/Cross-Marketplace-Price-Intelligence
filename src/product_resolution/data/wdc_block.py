@@ -43,7 +43,10 @@ def _sha256(path: Path) -> str:
 def _url(dataset_size: str, development_size: str) -> str:
     if dataset_size not in DATASET_CODES or development_size not in DEV_CODES:
         raise ValueError("dataset_size and development_size must be small, medium or large.")
-    name = f"wdcproducts80cc20rnd050un_block_{DATASET_CODES[dataset_size]}_train_{DEV_CODES[development_size]}.zip"
+    name = (
+        f"wdcproducts80cc20rnd050un_block_{DATASET_CODES[dataset_size]}_"
+        f"train_{DEV_CODES[development_size]}.zip"
+    )
     return f"{BASE_URL}/{name}"
 
 
@@ -211,7 +214,7 @@ def load_wdc_block(
         if pairs.duplicated(["left_id", "right_id"]).any():
             raise ValueError(f"{name} contains duplicate offer pairs.")
     split_pairs = {
-        name: set(zip(frame["left_id"].astype(str), frame["right_id"].astype(str)))
+        name: set(zip(frame["left_id"].astype(str), frame["right_id"].astype(str), strict=True))
         for name, frame in (("train", train), ("validation", validation), ("test", test))
     }
     for left_name, right_name in (

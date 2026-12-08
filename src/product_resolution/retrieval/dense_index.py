@@ -106,7 +106,7 @@ class DenseIndex:
         count = min(len(self.ids), k + len(blocked) + 5)
         if self.index is not None:
             scores, indices = self.index.search(query, count)
-            ranked = [(int(i), float(score)) for i, score in zip(indices[0], scores[0]) if i >= 0]
+            ranked = [(int(i), float(score)) for i, score in zip(indices[0], scores[0], strict=True) if i >= 0]
             ranked = [(i, score) for i, score in ranked if self.ids[i] not in blocked]
         else:
             scores = self.vectors @ query[0]
@@ -124,5 +124,5 @@ class DenseIndex:
             raise ValueError("query_ids and query_embeddings must have equal lengths.")
         return {
             str(query_id): self.search(vector, k=k, query_id=str(query_id))
-            for query_id, vector in zip(query_ids, query_embeddings)
+            for query_id, vector in zip(query_ids, query_embeddings, strict=True)
         }

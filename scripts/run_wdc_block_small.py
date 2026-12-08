@@ -55,7 +55,8 @@ def run(archive: str | None, output: str, force_download: bool = False) -> dict:
         "notes": [
             "Retrieval depth is selected on validation data only.",
             "Test data is evaluated once after validation selection.",
-            "Dense retrieval is provided as an embedding interface and is not reported here until trained embeddings are supplied.",
+            "Dense retrieval is provided as an embedding interface and is not reported here "
+            "until trained embeddings are supplied.",
         ],
     }
 

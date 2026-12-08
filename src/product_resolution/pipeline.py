@@ -90,7 +90,7 @@ def run_resolution_pipeline(
             probabilities = raw_scores
         labels = apply_decision_policy(probabilities, match_threshold, reject_threshold)
         output_rows = []
-        for row, probability, decision in zip(ranked, probabilities, labels):
+        for row, probability, decision in zip(ranked, probabilities, labels, strict=True):
             output = {
                 "offer_id": row["offer_id"],
                 "raw_score": row["score"],
