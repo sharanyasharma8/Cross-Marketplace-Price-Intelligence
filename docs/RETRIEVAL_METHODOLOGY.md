@@ -23,10 +23,10 @@ As a result, the run's 206 validation queries and 993 test queries are derived q
 - **TF-IDF:** word unigrams/bigrams and character n-grams.
 - **BM25:** token-based lexical retrieval.
 - **BM25 + character trigrams:** BM25 with character-trigram terms.
-- **Rule blocking:** deterministic brand/model/category/specification rules.
+- **Rule blocking:** deterministic brand/model/specification rules derived only from the permitted brand, title and description text.
 - **Dense retrieval:** an external identity-only offer encoder supplies vectors. Faiss inner-product indexing is used when installed; exact NumPy search is the fallback. Dense retrieval was not included in the completed WDC Block empirical leaderboard because that run did not use a benchmark-controlled trained encoder.
 
-Retrieval text uses identity attributes. IDs and labels are used only for joins, self-match filtering and evaluation. Table A/B IDs are namespaced separately to prevent numeric ID collisions. Table-local cluster IDs are not compared across tables; explicit pair-file labels define candidate relevance.
+Every retrieval and rule feature uses exactly brand, title and description. Model identifiers and numeric specifications are parsed from title and description, not from separate metadata fields. Category, product type, separately supplied model-number/specification/attribute fields, price and currency are excluded. IDs and labels are used only for joins, self-match filtering and evaluation. Table A/B IDs are namespaced separately to prevent numeric ID collisions. Table-local cluster IDs are not compared across tables; explicit pair-file labels define candidate relevance.
 
 ## Validation and test protocol
 

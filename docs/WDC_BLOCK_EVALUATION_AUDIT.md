@@ -1,87 +1,145 @@
-# WDC Block small — empirical evaluation audit
+# WDC Block evaluation audit
 
-## Run and source provenance
+**Disposition:** the completed run supports a result on a **derived query-disjoint evaluation population**, not a result on the complete, untouched official WDC Block test partition. The source archive is official and verified; the evaluated query populations were filtered to resolve source query overlap.
 
-The completed candidate-generation run is GitHub Actions workflow [48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579), with evidence artifact [16207319431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579/artifacts/16207319431).
+This audit inspects the archived source CSVs, the benchmark runner at the benchmark commit, and the generated JSON/report/manifest from the completed Actions run. It does not rerun retrieval or use test results to tune a method or K.
 
-- Source archive: `wdcproducts80cc20rnd050un_block_s_train_s.zip`
-- Canonical source URL: `https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip`
-- Archive size: 2,239,301 bytes
+## Evidence and scope
+
+- Dataset: WDC Block small, archive `wdcproducts80cc20rnd050un_block_s_train_s.zip`
+- Canonical source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`
-- Five CSV members passed ZIP CRC validation.
-- Table A / Table B each contain 5,000 offers.
-- Source train / validation / test pair rows: 674 / 336 / 4,500.
+- Completed benchmark: [Actions run 48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579)
+- Evidence artifact: [artifact 16207319431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579/artifacts/16207319431)
+- Benchmark code commit: `74b3f25e8ed93d9e76903d638945edde7a2e9415`
+- Current PR head at audit time: `191677bccc33a38eb87c16d4241ba8beb01045b7`
 
-The artifact contains the archive, source manifest, result JSON, Markdown report and separate provenance manifest. It records member CRC32, byte size, SHA-256, row counts, columns, inferred data types, null counts and label distributions.
+All five CSV members passed ZIP CRC verification. The archive has 5,000 Table A offers, 5,000 Table B offers, 674 train pairs, 336 validation pairs and 4,500 test pairs. The archive and per-member hashes, member schemas, inferred dtypes, null counts and label counts are retained in the evidence artifact.
 
-## Source split audit and derived query populations
+## 1. Original source populations
 
-The source pair files have these exact row-overlap counts:
+The original populations were read from the archive itself, before applying the runner's query-disjoint selection:
 
-| Boundary | Repeated ordered pair rows |
-|---|---:|
-| Train / validation | 0 |
-| Train / test | 3 |
-| Validation / test | 1 |
+| Source member | Pair rows | Positive labels | Negative labels | Distinct left/query IDs | Distinct right/catalogue IDs |
+|---|---:|---:|---:|---:|---:|
+| train.csv | 674 | 266 | 408 | 313 | 370 |
+| valid.csv | 336 | 133 | 203 | 212 | 235 |
+| test.csv | 4,500 | 500 | 4,000 | 1,000 | 885 |
 
-Thirteen left-side query IDs occur in both the source validation and source test pair files. The runner deterministically sorts those overlapping IDs by SHA-256 and alternates their assignment between the evaluated validation and test query populations. The procedure does not inspect pair labels.
+The 5,000 Table B offers form the retrieval catalogue. The 5,000 Table A offers provide query records. Table A and Table B reuse all 5,000 numeric offer IDs; the runner namespaces them as A: and B: for joins and self-match filtering. Those identifiers are not retrieval text.
 
-After assignment, the evaluated populations are:
+## 2. Exact assignment of the 13 overlapping query IDs
 
-| Population | Queries | Labelled pairs | Positive | Negative |
-|---|---:|---:|---:|---:|
-| Derived validation | 206 | 326 | 131 | 195 |
-| Derived held-out test | 993 | 4,469 | 497 | 3,972 |
+The runner computes the intersection of the left-side IDs in source validation and source test. It converts each ID to a string, computes SHA-256 over its UTF-8 bytes, sorts the 13 IDs by the resulting lowercase hexadecimal digest in ascending lexicographic order, then alternates assignments:
 
-**Interpretation:** the run does not evaluate the untouched original validation/test query populations. It creates derived query-disjoint populations from the source pair files. The held-out results should therefore be described as results on a *derived query-disjoint evaluation population from the official WDC Block source archive*, not as results on the untouched official test split. The deterministic assignment prevents left-query reuse between the derived populations, but does not erase or repair the source-level pair-row overlaps. These limitations must travel with every performance claim.
+- Sorted positions 1, 3, 5, 7, 9, 11 and 13 (Python slice `ordered[::2]`) go to evaluated validation.
+- Sorted positions 2, 4, 6, 8, 10 and 12 go to evaluated test.
+- The IDs assigned to the other split are filtered out of that split's pair rows.
+- Assignment does not inspect labels, pair IDs, product text or retrieval scores.
 
-Table A and Table B reuse numeric offer IDs, so the runner namespaces them as `A:<id>` and `B:<id>` for joins and self-match exclusion only. IDs, cluster IDs and labels are not retrieval features. Table-local cluster IDs are not compared across tables; the explicit pair-file labels are used as relevance ground truth.
+The exact sorted sequence and assignments are:
 
-## Validation-selected candidate depth
+| Hash order | Left query ID | SHA-256 prefix | Evaluated population |
+|---:|---:|---|---|
+| 1 | 3417 | 0bb96d87216f5159 | validation |
+| 2 | 1692 | 2740db06dfb5b0b6 | test |
+| 3 | 179 | 3068430da9e4b7a6 | validation |
+| 4 | 3061 | 31dd3d260bd7e904 | test |
+| 5 | 729 | 509694b0a010c643 | validation |
+| 6 | 3155 | 673a620c399f2825 | test |
+| 7 | 587 | 82a93b152b275d4c | validation |
+| 8 | 626 | 87acb1e183a2b0f7 | test |
+| 9 | 197 | 8bcbb4c131df56f7 | validation |
+| 10 | 2424 | aa82088246685c17 | test |
+| 11 | 2126 | d8adfb796bd27cf4 | validation |
+| 12 | 2318 | edbf8a7109ded44c | test |
+| 13 | 3481 | f23ab45f058247a0 | validation |
 
-The configured validation pair-completeness target was 99.5%, with K searched from 1 to 50. No method reached the target. The run retains K=50 as a declared maximum-depth fallback and marks the target unmet for every method. Test results were computed after validation selection; test results were not used to choose K.
+The code uses the full SHA-256 digest; the table shows a prefix for readability. The assignment is reproducible, but deterministic does not mean that the resulting populations are the official, unmodified source partitions.
 
-| Method | Validation pair completeness@50 | Target reached? | Derived test pair completeness@50 |
-|---|---:|:---:|---:|
-| Word + character TF-IDF | 96.95% | No | 96.58% |
-| BM25 | 90.08% | No | 91.15% |
-| BM25 + character trigrams | 80.92% | No | 84.51% |
-| Rule-based blocking | 46.56% | No | 29.58% |
+## 3. What the query-disjoint procedure preserved and removed
 
-The strongest evaluated method is word + character TF-IDF. This is a useful candidate-generation baseline, but it does not meet the stated 99.5% target. No target relaxation or post-hoc K selection is justified by the observed result.
+The procedure preserves all non-overlapping query IDs in their source population, plus the overlapping IDs assigned to that population. It does **not** preserve all rows from either source split:
 
-## Precision, coverage and reduction
+| Population | Source queries | Source pairs | Rows excluded from this split | Evaluated queries | Evaluated pairs |
+|---|---:|---:|---:|---:|---:|
+| Validation | 212 | 336 | 6 queries / 10 pairs | 206 | 326 |
+| Test | 1,000 | 4,500 | 7 queries / 31 pairs | 993 | 4,469 |
 
-WDC Block supplies labels for only a subset of the full Table A × Table B Cartesian product. Candidate precision is computed only among retrieved candidates with an explicit pair label. Unlabelled retrieved candidates are unknown, not assumed negatives. Label coverage is reported beside labelled-subset precision; the best TF-IDF method's labelled candidate coverage at K=50 was 3.38%. Therefore, labelled-subset precision is not catalogue-wide precision.
+The six validation-side exclusions are query IDs 1692, 3061, 3155, 626, 2424 and 2318. Their ten validation rows comprise two positive and eight negative pairs.
 
-The reduction ratio at K=50 is measured against the 993 × 5,000 = 4,965,000 cross-table query/catalogue comparisons in the derived test population. Runtime and memory figures are run-environment measurements; reported process RSS includes process/runtime allocations and should not be interpreted as isolated index memory.
+The seven test-side exclusions are query IDs 3417, 179, 729, 587, 197, 2126 and 3481. Their 31 test rows comprise three positive and 28 negative pairs.
 
-## Retrieval methods and scope
+Therefore the evaluated test population has 497 positive and 3,972 negative labels, not the source test's 500 positive and 4,000 negative labels. The test result denominator is 497 positive labelled pairs. Similarly, validation K selection uses 131 positive and 195 negative labels from 326 pairs, not the original 133 positive and 203 negative labels from 336 pairs.
 
-The run evaluated word/character TF-IDF, BM25, BM25 with character trigrams and rule-based blocking. The dense retrieval interface and NumPy/Faiss backend parity are tested separately, but dense retrieval is not included in this empirical leaderboard because this run did not use a controlled trained benchmark encoder.
+**Answer:** no, the procedure did not preserve every source test query or pair. It removed seven source test queries and 31 source test pair rows to create the derived test evaluation population.
 
-WDC Block evaluates candidate generation. It is not a pairwise classification or entity-clustering score. Do not combine its pair-completeness numbers with WDC Products F1/AUC metrics.
+## 4. Does the validation/test pair overlap affect K selection?
 
-## Limitations that must remain visible
+The single exact validation/test pair overlap is:
 
-- The 99.5% validation target was not reached.
-- Validation and test query populations are derived to remove left-query overlap; they are not untouched official populations.
-- Pair-row overlaps remain in the source files and are recorded in the audit.
-- Precision is conditional on explicit labels and cannot be interpreted as precision over the full Cartesian product.
-- Dense retrieval has no empirical result in this run.
-- The run does not measure live prices, marketplace price changes or cross-currency price equivalence.
+| Left query ID | Right catalogue ID | Label | Query assignment |
+|---:|---:|---:|---|
+| 2318 | 2250 | 0 | test |
 
-## Reproduction and artifact
+Query 2318 is assigned to test. The copy of pair (2318, 2250) in source validation is consequently excluded from evaluated validation; the test copy remains in the derived test population.
 
-Reproduction command:
+**Answer:** the one duplicated validation/test pair does not enter both evaluated populations and does not affect validation-based K selection in this completed run. K is selected using the 206 evaluated validation queries and their 326 labelled pairs. The validation copy of the overlapping pair is absent from those labels.
 
-```bash
-uv run --no-sync python scripts/run_wdc_block_small.py \
-  --force-download \
-  --validation-target 0.995 \
-  --output reports/metrics/wdc_block_small.json \
-  --manifest reports/metrics/wdc_block_small_manifest.json \
-  --report reports/metrics/wdc_block_small.md
-```
+This conclusion is specific to the actual assignment above; it is not inferred merely from the deterministic nature of the policy.
 
-Inspect the workflow artifact and its result/provenance hashes before relying on the metrics. Artifact reference: [WDC Block small retrieval evidence](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579/artifacts/16207319431).
+## 5. Do the train/test pair overlaps affect this unsupervised experiment?
+
+The three exact train/test pair overlaps are:
+
+| Left query ID | Right catalogue ID | Label in both files |
+|---:|---:|---:|
+| 1692 | 1726 | 1 |
+| 2848 | 2719 | 0 |
+| 3417 | 3378 | 1 |
+
+There are no train/validation pair overlaps. The three train/test duplicate rows have the same label in both source files.
+
+The runner loads and normalizes the train pair file, validates pair endpoints against Table A/Table B IDs, counts its rows, audits exact cross-split pair overlap, and checks that a repeated pair does not carry conflicting labels. It does **not** pass train pairs to the candidate-retrieval metric function or use their labels to fit or tune a retrieval index.
+
+Each of the four candidate generators is fitted on **Table B offer records only**. Retrieval text and rule features use only brand, title and description. IDs, entity/cluster IDs, pair labels, pair IDs, category, product type, separately supplied model-number/specification/attribute fields, price and currency are excluded. Model-number and numeric-specification signals are parsed only from the allowed title and description text. The validation and test pair labels are used only as the corresponding split's relevance annotations for evaluation.
+
+**Answer:** the three train/test pair overlaps do not affect this unsupervised retrieval experiment's fitted features, fitted indexes, K selection or reported test metrics. They are an integrity/provenance overlap, not supervised training leakage. This does not mean the rows are distinct across the original source files; the duplication is explicitly disclosed above.
+
+## 6. Correct claim for the completed test numbers
+
+The data archive and original CSV members are from the official WDC Block source. However, the reported test metrics are calculated over 993 query IDs and 4,469 pair rows after removing seven source test queries and their 31 rows.
+
+The scientifically supportable description is:
+
+> Results on a deterministic, query-disjoint derived evaluation population selected from the official WDC Block small source test partition.
+
+Do **not** describe the current 96.58% TF-IDF result as a score on the complete official WDC Block test partition. Do not use the unqualified phrase “official WDC Block test result.” The phrase “official source archive” is accurate; “complete official test partition” is not.
+
+The completed run did not score the seven excluded source test queries. The current report does not provide performance on all 1,000 source test queries / 4,500 source test pair rows.
+
+## 7. Alternative protocol, not executed
+
+A future protocol could preserve the complete official source test partition by assigning **all 13 overlapping query IDs to test** and excluding all of their rows from validation. That would leave the 1,000-query / 4,500-pair source test unchanged and produce a query-disjoint validation population of 199 queries, 315 pairs (125 positive, 190 negative).
+
+This alternative has a smaller validation population and therefore less validation evidence for selecting K and assessing the 99.5% target. It would require a new, separately identified run; its metrics cannot be inferred from the current run. It was not executed here, and no new test scoring was launched for this audit.
+
+## Final disposition
+
+- The SHA-256/alternating assignment is deterministic and label-blind, and it removes the actual validation/test query and pair overlap from the scored populations.
+- It creates derived validation and test populations; it does not preserve the complete official validation or test split.
+- The one validation/test pair duplicate is excluded from validation and retained in derived test, so it does not contaminate validation K selection.
+- The three train/test duplicate pairs do not influence unsupervised retrieval fitting because train labels are not used to fit any candidate generator.
+- The existing scores must be reported as derived-population results. The configured 99.5% validation target remains unmet.
+- No model, algorithm, candidate K or test score was changed or retuned during this audit.
+
+See [WDC_BLOCK_BENCHMARK_REPORT.md](WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected result tables and metric interpretation.
+
+
+## 7. Feature-manifest discrepancy discovered during maintenance
+
+The archived WDC Block runner's protocol manifest declared `category` and `product_type` in `retrieval_features`, and the historical rule blocker accepted category/product-type, separately supplied `model_number`, `specifications` and `attributes` fields. However, the five archived CSV members contain only the audited source columns listed in the benchmark report; they do not contain those additional fields. The completed benchmark therefore had no values for those fields in its source records. The archived Table A/Table B records include `price` and `pricecurrency`, but the benchmark runner's lexical text call used the default `include_price=False`, so they were not included in lexical retrieval text.
+
+This was both a feature-policy defect in the general-purpose retrieval interface and an over-broad declaration in the run manifest. The maintenance correction removes the price opt-in and category/product-type/separate metadata paths from shared retrieval text and rule blocking. Model identifiers and numeric specifications may be derived only by parsing the permitted title and description text. The manifest emitted by future runs now records exactly `brand`, `title`, and `description`, and explicitly lists the excluded fields.
+
+The original completed benchmark artifact and its checksums are not rewritten. The original run's derived-population metrics remain historical results from its original code revision; this maintenance correction does not retroactively claim that the earlier workflow ran the patched source code.
