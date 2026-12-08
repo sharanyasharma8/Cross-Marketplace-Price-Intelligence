@@ -76,12 +76,14 @@ class TransformerBiEncoder(TransformerModule):
         self.eval()
         batches: list[np.ndarray] = []
         try:
-            with torch.no_grad():
+            with torch.inference_mode():
                 for start in range(0, len(rows), self.model_config.batch_size):
                     embeddings = self.encode_offer_tensors(
                         rows[start : start + self.model_config.batch_size]
                     )
-                    batches.append(embeddings.detach().cpu().numpy().astype(np.float32, copy=False))
+                    batches.append(
+                        embeddings.detach().cpu().numpy().astype(np.float32, copy=False)
+                    )
         finally:
             self.train(was_training)
         result: np.ndarray = np.concatenate(batches, axis=0)
@@ -89,6 +91,8 @@ class TransformerBiEncoder(TransformerModule):
             raise RuntimeError("Bi-encoder returned an unexpected embedding shape")
         if not np.isfinite(result).all():
             raise ValueError("Bi-encoder produced non-finite embeddings")
+        if np.any(np.linalg.norm(result, axis=1) == 0):
+            raise ValueError("Bi-encoder produced a zero embedding")
         norms = np.linalg.norm(result, axis=1)
         if not np.allclose(norms, 1.0, atol=1e-4):
             raise ValueError("Bi-encoder embeddings are not L2-normalized")
