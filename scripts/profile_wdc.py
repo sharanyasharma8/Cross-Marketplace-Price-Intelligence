@@ -75,7 +75,10 @@ def _verify_archive(
         errors.append("Archive source URL does not match the official configured URL")
     if provenance["sha256"] is not None and record.get("sha256") != provenance["sha256"]:
         errors.append("Archive SHA-256 does not match download_manifest.json")
-    if provenance["size_bytes"] is not None and record.get("size_bytes") != provenance["size_bytes"]:
+    if (
+        provenance["size_bytes"] is not None
+        and record.get("size_bytes") != provenance["size_bytes"]
+    ):
         errors.append("Archive byte size does not match download_manifest.json")
     return provenance, errors
 

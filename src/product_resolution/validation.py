@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Sequence
-import re
 
 from product_resolution.schema import MulticlassExample, Offer, PairwiseExample
 
@@ -240,7 +240,10 @@ def validate_splits(
                     f"{expected_split} row configuration task is {row.metadata.config.task}, "
                     f"expected {expected_task}"
                 )
-            if not isinstance(row.metadata.source_file, str) or not row.metadata.source_file.strip():
+            if (
+                not isinstance(row.metadata.source_file, str)
+                or not row.metadata.source_file.strip()
+            ):
                 errors.append(f"{expected_split} row has an empty source file")
             source_sha256 = row.metadata.source_sha256
             if source_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", source_sha256):
