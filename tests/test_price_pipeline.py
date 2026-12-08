@@ -43,7 +43,7 @@ def test_price_aggregation_separates_currencies():
     usd = next(row for row in result if row["currency"] == "USD")
     assert usd["minimum_price"] == 10
     assert usd["maximum_price"] == 12
-    assert usd["seller_count"] == 2
+    assert "seller_count" not in usd
 
 
 def test_integrated_pipeline_routes_and_aggregates():
@@ -268,3 +268,34 @@ def test_pipeline_rejects_conflicting_candidate_snapshots_for_same_offer_id():
             reject_threshold=0.1,
             k=5,
         )
+
+
+def test_observed_price_summaries_do_not_infer_seller_counts_or_price_history():
+    rows = [
+        {
+            "id": "a",
+            "price": "100",
+            "priceCurrency": "USD",
+            "seller": "Store 1",
+            "timestamp": "2024-01-01",
+        },
+        {
+            "id": "b",
+            "price": "120",
+            "priceCurrency": "USD",
+            "seller": "Store 2",
+            "timestamp": "2025-01-01",
+        },
+    ]
+    summaries = aggregate_prices(rows, entity_ids={"a": "entity", "b": "entity"})
+    assert len(summaries) == 1
+    summary = summaries[0]
+    assert summary["price_basis"] == "observed_marketplace_offers_only"
+    assert summary["minimum_price"] == 100.0
+    assert summary["maximum_price"] == 120.0
+    assert summary["median_price"] == 110.0
+    assert summary["inferred"] is False
+    assert summary["fx_conversion_applied"] is False
+    assert "seller_count" not in summary
+    assert "price_change" not in summary
+    assert "historical_price_comparison" not in summary
