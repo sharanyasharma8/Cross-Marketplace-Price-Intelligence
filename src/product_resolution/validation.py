@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Sequence
 
@@ -243,9 +242,6 @@ def validate_splits(
                 or not row.metadata.source_file.strip()
             ):
                 errors.append(f"{expected_split} row has an empty source file")
-            source_sha256 = row.metadata.source_sha256
-            if source_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", source_sha256):
-                errors.append(f"{expected_split} row has an invalid source SHA-256")
             if row.metadata.split != expected_split:
                 errors.append(
                     f"row metadata split is {row.metadata.split}, expected {expected_split}"

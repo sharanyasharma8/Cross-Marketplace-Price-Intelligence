@@ -260,7 +260,16 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
         f"- {label}: {count}" for label, count in report["aggregate"]["class_distribution"].items()
     )
     lines.extend(
-        ["", "## Aggregate missingness", "", "| Field | Missing | Rate |", "|---|---:|---:|"]
+        [
+            "",
+            "## Aggregate missingness",
+            "",
+            f"Basis: {report['aggregate']['missingness_basis']}. "
+            "Pairwise offer-occurrence missingness is retained in the JSON report.",
+            "",
+            "| Field | Missing | Rate |",
+            "|---|---:|---:|",
+        ]
     )
     for field_name, value in report["aggregate"]["missingness"].items():
         lines.append(f"| {field_name} | {value['count']} | {value['rate']:.2%} |")
