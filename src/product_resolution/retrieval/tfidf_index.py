@@ -57,9 +57,7 @@ class TfidfIndex:
         matrix = matrix.multiply((1.0 / row_sums)[:, None]).tocsr()
         self.matrix = matrix
         self.fit_seconds = time.perf_counter() - start
-        self.memory_bytes = int(
-            matrix.data.nbytes + matrix.indices.nbytes + matrix.indptr.nbytes
-        )
+        self.memory_bytes = int(matrix.data.nbytes + matrix.indices.nbytes + matrix.indptr.nbytes)
         return self
 
     def search(
