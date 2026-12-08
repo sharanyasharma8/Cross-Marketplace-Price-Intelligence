@@ -69,9 +69,7 @@ def test_existing_tfidf_baseline_runs_pairwise_clustering_and_observed_prices():
 
     assert result["model"]["baseline"] == "existing_classical_tfidf_logistic_regression"
     assert result["test_pairwise"]["pair_count"] == 4
-    assert set(("precision", "recall", "f1", "pr_auc", "roc_auc")).issubset(
-        result["test_pairwise"]
-    )
+    assert set(("precision", "recall", "f1", "pr_auc", "roc_auc")).issubset(result["test_pairwise"])
     assert result["clustering"]["offer_count"] == 4
     assert set(
         (
