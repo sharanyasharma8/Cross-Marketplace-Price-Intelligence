@@ -40,10 +40,14 @@ class StructuredModel:
 def _check_training_labels(
     train: list[PairwiseExample], validation: list[PairwiseExample]
 ) -> tuple[np.ndarray, np.ndarray]:
-    y_train = np.asarray([item.label for item in train], dtype=np.int8)
-    y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
-    if not np.isin(y_train, [0, 1]).all() or not np.isin(y_validation, [0, 1]).all():
+    raw_train = np.asarray([item.label for item in train])
+    raw_validation = np.asarray([item.label for item in validation])
+    if raw_train.ndim != 1 or raw_validation.ndim != 1:
+        raise ValueError("Training and validation labels must be one-dimensional")
+    if not np.isin(raw_train, [0, 1]).all() or not np.isin(raw_validation, [0, 1]).all():
         raise ValueError("Training and validation labels must be binary")
+    y_train = raw_train.astype(np.int8)
+    y_validation = raw_validation.astype(np.int8)
     if len(np.unique(y_train)) != 2:
         raise ValueError("Training split must contain both classes")
     if len(np.unique(y_validation)) != 2:
