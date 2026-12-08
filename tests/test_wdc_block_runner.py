@@ -59,9 +59,7 @@ def _synthetic_archive(path: Path) -> None:
                 },
             ]
         ),
-        "train.csv": pd.DataFrame(
-            [{"ltable_id": 5, "rtable_id": 3, "label": 0}]
-        ),
+        "train.csv": pd.DataFrame([{"ltable_id": 5, "rtable_id": 3, "label": 0}]),
         "valid.csv": pd.DataFrame(
             [
                 {"ltable_id": 1, "rtable_id": 2, "label": 1},
@@ -103,9 +101,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert saved_manifest["source_verification"] == "unverified_local_archive"
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
-    assert "origin has not been independently verified" in report.read_text(
-        encoding="utf-8"
-    )
+    assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
 
     assert set(result["methods"]) == {
         "tfidf_word_char",
@@ -118,8 +114,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         assert value["test_search_depth"] >= max(20, value["selected_k"])
         assert "test_metrics" in value
         assert set(value["test_metrics"]["by_k"]) == {
-            str(k)
-            for k in {1, 5, 10, 20, value["selected_k"]}
+            str(k) for k in {1, 5, 10, 20, value["selected_k"]}
         }
         assert value["index_build_seconds"] >= 0
         assert value["test_query_seconds"] >= 0
