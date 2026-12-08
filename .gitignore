@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Benchmark data
+data/raw/
+data/processed/
+data/**/*.json
+data/**/*.jsonl
+data/**/*.json.gz
+data/**/*.zip
+*.part
+
+# Generated outputs
+artifacts/*
+!artifacts/.gitkeep
+reports/*
+!reports/.gitkeep

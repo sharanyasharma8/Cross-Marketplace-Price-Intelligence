@@ -1,0 +1,18 @@
+{
+  "source": "WDC Products: A Multi-Dimensional Entity Matching Benchmark",
+  "source_page": "https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html",
+  "base_url": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products",
+  "archives": {
+    "20pair": "20pair.zip",
+    "50pair": "50pair.zip",
+    "80pair": "80pair.zip",
+    "20multi": "20multi.zip",
+    "50multi": "50multi.zip",
+    "80multi": "80multi.zip"
+  },
+  "official_offer_fields": ["id", "brand", "title", "description", "price", "priceCurrency", "cluster_id"],
+  "pairwise_fields": ["id_left", "brand_left", "title_left", "description_left", "price_left", "priceCurrency_left", "cluster_id_left", "id_right", "brand_right", "title_right", "description_right", "price_right", "priceCurrency_right", "cluster_id_right", "pair_id", "label", "is_hard_negative"],
+  "multiclass_fields": ["id", "brand", "title", "description", "price", "priceCurrency", "cluster_id", "label", "unseen"],
+  "development_sizes": ["small", "medium", "large"],
+  "evaluation_configurations": ["seen", "half-seen", "unseen"]
+}
