@@ -325,12 +325,12 @@ def test_tfidf_training_is_reproducible() -> None:
     assert np.array_equal(first.predict_scores(validation), second.predict_scores(validation))
 
 
-
 def test_tfidf_rejects_non_binary_targets_before_integer_conversion() -> None:
     train, validation, _ = _splits()
     invalid_train = [replace(train[0], label=0.5), *train[1:]]
     with pytest.raises(ValueError, match="labels must be binary"):
         fit_tfidf_model(invalid_train, validation, seed=42)
+
 
 def test_random_forest_and_xgboost_accept_shared_pairwise_examples() -> None:
     train, validation, _ = _splits()
@@ -475,12 +475,12 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     }
     configs = benchmark_configs(matrix_config)
     assert len(configs) == 27
-    assert len(
-        {
-            (item.corner_case_percent, item.development_size, item.evaluation)
-            for item in configs
-        }
-    ) == 27
+    assert (
+        len(
+            {(item.corner_case_percent, item.development_size, item.evaluation) for item in configs}
+        )
+        == 27
+    )
 
     invalid = {
         "benchmark_matrix": {
@@ -494,8 +494,17 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     unsafe_features = {
         "feature_policy": {
             "allowed_identity_fields": ["brand", "title", "description", "price"],
-            "forbidden_predictive_fields": ["offer_id", "pair_id", "label", "cluster_id",
-                "product_entity_id", "source_fields", "is_hard_negative", "price", "priceCurrency"],
+            "forbidden_predictive_fields": [
+                "offer_id",
+                "pair_id",
+                "label",
+                "cluster_id",
+                "product_entity_id",
+                "source_fields",
+                "is_hard_negative",
+                "price",
+                "priceCurrency",
+            ],
         }
     }
     with pytest.raises(ValueError, match="allow only"):
