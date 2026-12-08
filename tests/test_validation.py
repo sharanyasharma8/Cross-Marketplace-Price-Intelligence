@@ -17,7 +17,6 @@ from product_resolution.validation import (
 )
 
 
-
 def make_offer(offer_id: str, entity: str, title: str | None = "Phone") -> Offer:
     return Offer(
         offer_id,

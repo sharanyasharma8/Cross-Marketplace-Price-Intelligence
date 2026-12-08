@@ -63,7 +63,9 @@ def profile_dataset(
             )
             for name in ("brand", "title", "description", "price", "price_currency")
         },
-        "brand_coverage": sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0,
+        "brand_coverage": (
+            sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0
+        ),
         "description_coverage": (
             sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
         ),
