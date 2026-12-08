@@ -7,8 +7,8 @@ import inspect
 import json
 import math
 import shutil
-from importlib.metadata import PackageNotFoundError, version
 from collections.abc import Callable, Mapping
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal, cast
 
