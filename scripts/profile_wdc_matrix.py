@@ -29,10 +29,7 @@ PAIRWISE_ARCHIVES = tuple(f"{percent}pair" for percent in CORNER_CASE_PERCENTS)
 
 
 def _configuration_key(config: BenchmarkConfig) -> str:
-    return (
-        f"{config.corner_case_percent}pair-"
-        f"{config.development_size}-{config.evaluation}"
-    )
+    return f"{config.corner_case_percent}pair-{config.development_size}-{config.evaluation}"
 
 
 def _archive_state(data_dir: Path, archive_name: str) -> dict[str, Any]:
@@ -172,9 +169,7 @@ def _write_matrix_summary(
     """Write the overall 27-configuration provenance and completion report."""
     profiled = [item for item in configurations if item["status"] != "incomplete"]
     incomplete = [item for item in configurations if item["status"] == "incomplete"]
-    integrity_failed = [
-        item for item in configurations if item["status"] == "integrity_failed"
-    ]
+    integrity_failed = [item for item in configurations if item["status"] == "integrity_failed"]
     passed = [item for item in configurations if item["status"] == "passed"]
     summary: dict[str, Any] = {
         "report_schema_version": 1,
@@ -246,9 +241,7 @@ def _write_matrix_summary(
         counts = item["partition_row_counts"]
         membership = item.get("evaluation_membership", {})
         overlap = item.get("split_disjointness", {}).get("comparisons", {})
-        offer_overlaps = sum(
-            value["offer_id_overlap_count"] for value in overlap.values()
-        )
+        offer_overlaps = sum(value["offer_id_overlap_count"] for value in overlap.values())
         seen_fraction = membership.get("seen_entity_fraction")
         seen_text = f"{seen_fraction:.2%}" if seen_fraction is not None else "not available"
         lines.append(
