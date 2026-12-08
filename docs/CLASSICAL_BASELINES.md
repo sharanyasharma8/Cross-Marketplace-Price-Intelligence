@@ -63,7 +63,7 @@ The default seed list is `42, 123, 2026`. To choose a different deterministic se
 python scripts/run_classical_benchmarks.py --seeds 42,123,2026
 ```
 
-The runner writes a matrix manifest at `reports/results/matrix_manifest.json` and persists a completed `variant_results.json` only after a variant's artifacts and test metrics are complete. On restart, completed variants are reused only when the configuration, seeds and train/validation/test source-file hashes match. An interrupted in-progress variant is discarded and rerun; already completed variants remain reusable. Aggregate summary files and the matrix manifest are atomically replaced only after the full matrix finishes.
+The runner writes a matrix manifest at `reports/results/matrix_manifest.json` and persists a completed `variant_results.json` only after a variant's artifacts and test metrics are complete. On restart, completed variants are reused only when the configuration, seeds and train/validation/test source-file hashes match. An interrupted in-progress variant is discarded and rerun; already completed variants remain reusable. Aggregate summary files and the Markdown report are written only after every cell selected for the current run scope finishes; a nine-cell unseen run has its own output root, scope-aware signature and manifest and does not set full-matrix completion.
 
 Existing completed outputs from a different configuration or input-data hash are never silently overwritten. Review the output directory and pass `--overwrite` explicitly to replace those results:
 
@@ -108,7 +108,7 @@ The metric JSON includes example count, positive/negative support, predicted pos
 
 The tests under `tests/test_classical_baselines.py` use synthetic fixtures to check leakage invariance, training-only TF-IDF fitting, deterministic fitting, class balancing, threshold/metric arithmetic, split leakage rejection, matrix definitions and output resume/overwrite semantics. Synthetic tests establish implementation behaviour only; they are not official WDC benchmark results.
 
-No empirical benchmark score should be published until the required official partitions have been found, their hashes recorded, and the full 27-variant runner has completed. Missing or ambiguous official partitions must fail visibly rather than be replaced by synthetic data or a different task/profile.
+Only the nine unseen-mode configurations are approved for empirical scoring because the all-splits data-quality assessment found cross-partition offer/pair overlaps in all nine seen and all nine half-seen configurations. The subset runner independently revalidates all nine partitions and their archive/extraction hashes before fitting; the 18 blocked configurations remain unscored. Missing or ambiguous official partitions fail visibly rather than being replaced with synthetic data or a different task/profile.
 
 ## Approved unseen-mode empirical run
 
