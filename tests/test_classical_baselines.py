@@ -481,7 +481,6 @@ def test_one_class_metrics_return_null_auc_and_undefined_rate_denominators() -> 
 def test_error_examples_include_reviewable_identity_text() -> None:
     _, _, test = _splits()
     labels = np.asarray([item.label for item in test], dtype=np.int8)
-    scores = np.asarray([0.9, 0.8, 0.1, 0.1])
     errors = [
         {
             "error_type": "false_positive",
