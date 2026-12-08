@@ -130,30 +130,23 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     tmp_path: Path,
 ) -> None:
     train, validation, test = _splits()
-    captured: dict[str, object] = {}
+    class FeatureScorer:
+        def score_pairs(self, pairs):
+            assert all(isinstance(left, OfferFeatures) for left, _ in pairs)
+            assert all(not hasattr(left, "offer_id") for left, _ in pairs)
+            assert all(
+                left.price is None and left.price_currency is None for left, _ in pairs
+            )
+            return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
 
-    def scorer_factory(training_pairs, *, artifact_dir: Path, seed: int):
-        captured["training_pairs"] = training_pairs
-        assert seed == 2026
-        assert all(isinstance(left, OfferFeatures) for left, _, _ in training_pairs)
-        assert all(
-            right.price is None and right.price_currency is None for _, right, _ in training_pairs
-        )
-
-        class FeatureScorer:
-            def score_pairs(self, pairs):
-                assert all(isinstance(left, OfferFeatures) for left, _ in pairs)
-                assert all(not hasattr(left, "offer_id") for left, _ in pairs)
-                return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
-
-        return FeatureScorer()
+    scorer = FeatureScorer()
 
     output_path = tmp_path / "pairwise-results.json"
     result = run_pairwise_experiment(
         train,
         validation,
         test,
-        scorer_factory,
+        scorer,
         artifact_dir=tmp_path / "artifacts",
         output_path=output_path,
         seed=2026,
