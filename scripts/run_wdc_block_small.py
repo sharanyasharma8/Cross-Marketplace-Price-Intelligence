@@ -547,8 +547,9 @@ def run(
             "single ranked result set.",
             "Test data is evaluated once after validation selection and is not used for "
             "parameter, method, or depth selection.",
-            "Exact pair rows reused across source pair splits are audited and counted; "
-            "labels are checked against source entity IDs and never used to fit retrieval. ",
+            "Exact pair rows reused across source pair splits are audited and counted. "
+            "Pair endpoints are checked against source table IDs; pair labels define "
+            "relevance and never enter retrieval features.",
             "Any left-side query IDs reused across the source validation and test pair "
             "files are assigned to exactly one query population using deterministic "
             "SHA-256 ordering and alternating assignment; no pair labels are consulted.",
