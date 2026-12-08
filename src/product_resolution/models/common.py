@@ -47,20 +47,14 @@ def offer_identity_text(offer: Offer | OfferFeatures) -> str:
     This function deliberately never reads offer IDs, entity IDs, price, currency,
     source fields, or benchmark metadata.
     """
-    features = (
-        offer_to_features(offer, profile="identity")
-        if isinstance(offer, Offer)
-        else offer
-    )
+    features = offer_to_features(offer, profile="identity") if isinstance(offer, Offer) else offer
     fields = (
         ("brand", features.brand),
         ("title", features.title),
         ("description", features.description),
     )
     parts = [
-        f"{name}: {value.strip()}"
-        for name, value in fields
-        if value is not None and value.strip()
+        f"{name}: {value.strip()}" for name, value in fields if value is not None and value.strip()
     ]
     return " ".join(parts) if parts else "product: [missing identity attributes]"
 
