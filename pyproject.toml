@@ -41,3 +41,18 @@ python_version = "3.11"
 files = ["src/product_resolution"]
 strict = true
 warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = [
+    "faiss",
+    "faiss.*",
+    "pandas",
+    "pandas.*",
+    "psutil",
+    "psutil.*",
+    "scipy",
+    "scipy.*",
+    "sklearn",
+    "sklearn.*",
+]
+ignore_missing_imports = true
