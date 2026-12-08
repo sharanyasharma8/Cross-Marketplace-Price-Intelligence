@@ -30,7 +30,7 @@ EVALUATIONS = ("seen", "half-seen", "unseen")
 
 
 def benchmark_configs() -> list[BenchmarkConfig]:
-    """Return the 27 official WDC pairwise benchmark configurations."""
+    """Return the 27 official pairwise benchmark configurations."""
     return [
         BenchmarkConfig(
             task="pairwise",
@@ -157,19 +157,19 @@ def _run_one_model(
     importance = model.feature_importance() if hasattr(model, "feature_importance") else {}
     if importance:
         write_json(model_dir / "feature_importance.json", importance)
-    model_settings = {
+    config = {
         "model": model_name,
         "seed": seed,
         "threshold": threshold,
         "parameters": getattr(model, "parameters", {"C": getattr(model, "selected_c", None)}),
         "model_artifact": str(model_path),
     }
-    write_json(model_dir / "model_config.json", _json_safe(model_settings))
+    write_json(model_dir / "model_config.json", _json_safe(config))
     return {
         "seed": seed,
         "validation": _json_safe(validation_metrics),
         "test": _json_safe(metrics),
-        "parameters": _json_safe(model_settings["parameters"]),
+        "parameters": _json_safe(config["parameters"]),
         "model_artifact": str(model_path),
         "feature_importance": _json_safe(importance),
     }
@@ -322,9 +322,9 @@ def run_benchmark_matrix(
     all_results: dict[str, dict[str, Any]] = {}
     result_files = {
         "exact_match": {},
-        "tfidf": {},
+        "tfidf_results": {},
         "magellan_results": {},
-        "xgboost": {},
+        "xgboost_results": {},
     }
     for config in benchmark_configs():
         train = load_split(config, "train")
@@ -335,11 +335,11 @@ def run_benchmark_matrix(
         all_results[variant] = result
         result_files["exact_match"][variant] = result["exact_match"]
         for key, target in (
-            ("tfidf", "tfidf"),
+            ("tfidf", "tfidf_results"),
             ("magellan_random_forest", "magellan_results"),
-            ("xgboost", "xgboost"),
+            ("xgboost", "xgboost_results"),
         ):
             result_files[target][variant] = result["models"][key]
-    for name, content in result_files.items():
-        write_json(output_root / f"{name}.json", content)
+    for name, result_content in result_files.items():
+        write_json(output_root / f"{name}.json", result_content)
     return all_results
