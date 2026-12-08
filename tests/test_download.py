@@ -198,9 +198,7 @@ def test_existing_archive_is_reused_only_with_matching_manifest(
             }
         },
     }
-    (tmp_path / "download_manifest.json").write_text(
-        json.dumps(manifest), encoding="utf-8"
-    )
+    (tmp_path / "download_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     def unexpected_download(_request, _timeout):
         raise AssertionError("A verified archive should be reused without a network request.")
@@ -210,9 +208,7 @@ def test_existing_archive_is_reused_only_with_matching_manifest(
     assert download_archive("50pair", tmp_path) == destination
 
 
-def test_existing_archive_with_mismatched_manifest_is_replaced(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_existing_archive_with_mismatched_manifest_is_replaced(tmp_path: Path, monkeypatch) -> None:
     payload = _zip_bytes()
     destination = tmp_path / "80multi.zip"
     destination.write_bytes(payload)
@@ -242,9 +238,7 @@ def test_existing_archive_with_mismatched_manifest_is_replaced(
 
     assert requested == [archive_url("80multi")]
     assert result.read_bytes() == payload
-    manifest_after = json.loads(
-        (tmp_path / "download_manifest.json").read_text(encoding="utf-8")
-    )
+    manifest_after = json.loads((tmp_path / "download_manifest.json").read_text(encoding="utf-8"))
     assert manifest_after["archives"]["80multi"]["sha256"] == sha256_file(result)
 
 

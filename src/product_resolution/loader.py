@@ -108,9 +108,7 @@ def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     names = tuple(f"{name}{suffix}" for name in ("id", *OFFER_FIELDS))
     _required(row, names, path, index)
     offer_id = _as_identifier(row[f"id{suffix}"], f"id{suffix}", path, index)
-    entity_id = _as_identifier(
-        row[f"cluster_id{suffix}"], f"cluster_id{suffix}", path, index
-    )
+    entity_id = _as_identifier(row[f"cluster_id{suffix}"], f"cluster_id{suffix}", path, index)
     offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
     raw = {key[: -len(suffix)] if suffix else key: row[key] for key in offer_keys}
     return Offer(
