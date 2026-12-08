@@ -339,10 +339,7 @@ def test_pipeline_adds_only_automatic_matches_to_final_graph():
 
     class ThreeWayRetriever:
         def search(self, query, k=10):
-            return [
-                {"offer_id": row["id"], "score": 1.0, "offer": row}
-                for row in rows[1:]
-            ][:k]
+            return [{"offer_id": row["id"], "score": 1.0, "offer": row} for row in rows[1:]][:k]
 
     class ThreeWayScorer:
         def score_pairs(self, pairs):
