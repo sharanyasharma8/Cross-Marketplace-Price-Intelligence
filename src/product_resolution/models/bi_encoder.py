@@ -84,7 +84,7 @@ class TransformerBiEncoder(TransformerModule):
                     batches.append(embeddings.detach().cpu().numpy().astype(np.float32, copy=False))
         finally:
             self.train(was_training)
-        result = np.concatenate(batches, axis=0)
+        result: np.ndarray = np.concatenate(batches, axis=0)
         if result.shape != (len(rows), self.model_config.embedding_dim):
             raise RuntimeError("Bi-encoder returned an unexpected embedding shape")
         if not np.isfinite(result).all():
