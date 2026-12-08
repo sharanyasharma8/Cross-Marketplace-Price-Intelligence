@@ -90,9 +90,9 @@ def offer_text(record: Any, include_price: bool = False) -> str:
 def normalise_text(value: Any) -> str:
     if value is None:
         return ""
-    value = str(value).lower()
-    value = re.sub(r"\s+", " ", value)
-    return value.strip()
+    text_value = str(value).lower()
+    text_value = re.sub(r"\s+", " ", text_value)
+    return text_value.strip()
 
 
 def unique_records(records: Sequence[Any]) -> tuple[list[Any], list[str]]:
