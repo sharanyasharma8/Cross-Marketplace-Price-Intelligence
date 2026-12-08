@@ -425,7 +425,10 @@ def _render_comparison_report(
         "",
         "## Matrix execution status",
         "",
-        "| Corner | Development size | Test condition | Status | Rows (train/valid/test) | Reason |",
+        (
+            "| Corner | Development size | Test condition | Status | "
+            "Rows (train/valid/test) | Reason |"
+        ),
         "|---:|---|---|---|---|---|",
     ]
     for item in statuses:
@@ -449,7 +452,10 @@ def _render_comparison_report(
                 "",
                 "## Primary identity-only leaderboard",
                 "",
-                "| Variant | Method | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR | Fit s | Test ms/pair |",
+                (
+                    "| Variant | Method | Precision | Recall | F1 | PR-AUC (AP) | "
+                    "ROC-AUC | FPR | FNR | Fit s | Test ms/pair |"
+                ),
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
@@ -487,7 +493,10 @@ def _render_comparison_report(
                 "",
                 "## Supplementary price-aware ablation (not part of primary leaderboard)",
                 "",
-                "| Variant | Ablation method | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |",
+                (
+                    "| Variant | Ablation method | Precision | Recall | F1 | PR-AUC (AP) | "
+                    "ROC-AUC | FPR | FNR |"
+                ),
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )
@@ -586,7 +595,9 @@ def _validate_model_config(model_config: Mapping[str, Any]) -> None:
         raise ValueError("Random Forest must use balanced_subsample class weights")
     for candidate in forest.get("candidates", ()):
         if candidate.get("class_weight", "balanced_subsample") != "balanced_subsample":
-            raise ValueError("Random Forest candidates must retain balanced_subsample class weights")
+            raise ValueError(
+                "Random Forest candidates must retain balanced_subsample class weights"
+            )
     xgboost = model_config.get("xgboost", {})
     if xgboost.get("imbalance_strategy", "scale_pos_weight_from_training_labels") != (
         "scale_pos_weight_from_training_labels"
@@ -636,8 +647,8 @@ def run_variant(
         },
     )
 
-    # Exact rules are fixed a priori. Learned baseline fits are all completed
-    # before any test predictions are generated below.
+    # Exact rules are fixed a priori. Record validation behaviour now; defer
+    # the held-out test predictions until every learned model is frozen.
     validation_start = time.perf_counter()
     validation_exact = exact_match_predictions(validation)
     exact_validation_seconds = time.perf_counter() - validation_start
@@ -649,46 +660,10 @@ def run_variant(
             validation_prediction.astype(float),
             0.5,
         )
-        test_metrics = binary_metrics(labels_test, test_prediction.astype(float), 0.5)
         exact_results[rule] = {
             "validation": _json_safe(validation_metrics),
-            "test": _json_safe(test_metrics),
             "validation_prediction_seconds_all_rules": exact_validation_seconds,
-            "test_inference_seconds_all_rules": exact_test_seconds,
         }
-        rule_dir = variant_dir / "exact_match" / rule
-        rule_dir.mkdir(parents=True, exist_ok=True)
-        _save_predictions(
-            rule_dir / "predictions.jsonl",
-            test,
-            labels_test,
-            test_prediction.astype(float),
-            0.5,
-        )
-        write_json(rule_dir / "metrics.json", _json_safe(test_metrics))
-        write_json(rule_dir / "validation_metrics.json", _json_safe(validation_metrics))
-        exact_errors = error_examples(
-            test,
-            labels_test,
-            test_prediction.astype(float),
-            0.5,
-        )
-        write_json(rule_dir / "error_examples.json", exact_errors)
-        write_json(
-            rule_dir / "representative_errors_for_manual_review.json",
-            representative_errors(exact_errors, limit_per_type=10),
-        )
-        write_json(
-            rule_dir / "negative_diagnostics.json",
-            negative_diagnostics(test, labels_test, test_prediction.astype(float), 0.5),
-        )
-        curve = precision_recall_data(labels_test, test_prediction.astype(float))
-        write_json(rule_dir / "precision_recall_curve.json", curve)
-        _save_pr_curve(rule_dir / "precision_recall_curve.png", curve)
-        _save_confusion_matrix(
-            rule_dir / "confusion_matrix.png",
-            test_metrics["confusion_matrix"],
-        )
 
     tfidf_settings = model_config.get("tfidf", {})
     rf_settings = model_config.get("random_forest", {})
@@ -806,7 +781,6 @@ def run_variant(
                 (price_xgb, seed, time.perf_counter() - fit_start, "supplementary_price_aware")
             )
 
-    # Stage 2: with all hyperparameters and thresholds frozen, score test.
     # Stage 2: with every learned model and threshold frozen, open the test split.
     test_exact_start = time.perf_counter()
     test_exact = exact_match_predictions(test)
@@ -957,7 +931,7 @@ def run_benchmark_matrix(
                     "configuration": config.__dict__,
                     "status": "incomplete",
                     "partition_rows": {
-                        name: len(rows) if name in split_rows else None
+                        name: len(split_rows[name]) if name in split_rows else None
                         for name in ("train", "validation", "test")
                     },
                     "error": f"{type(error).__name__}: {error}",
