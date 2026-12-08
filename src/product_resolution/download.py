@@ -127,7 +127,7 @@ def download_archive(
             partial.replace(destination)
             manifest["archives"][dataset_name] = {
                 "url": url,
-                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "retrieved_at": datetime.now(UTC).isoformat(),
                 "sha256": digest,
                 "size_bytes": destination.stat().st_size,
                 "integrity_check": "zip_crc_and_local_sha256",
