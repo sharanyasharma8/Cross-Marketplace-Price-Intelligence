@@ -275,6 +275,7 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
     markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return json_path, markdown_path
 
+
 def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path]:
     """Write a JSON profile and a concise Markdown summary."""
 
