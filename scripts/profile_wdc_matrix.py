@@ -235,8 +235,11 @@ def _write_matrix_summary(
             "",
             "## Configuration results",
             "",
-            "| Corner cases | Development | Test mode | Status | Train | Validation | Test |",
-            "|---:|---|---|---|---:|---:|---:|",
+            (
+                "| Corner | Size | Mode | Status | Train | Valid | Test | "
+                "Seen | Offer overlap | Errors |"
+            ),
+            "|---:|---|---|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for item in configurations:
@@ -252,17 +255,8 @@ def _write_matrix_summary(
         lines.append(
             f"| {config['corner_case_percent']}% | {config['development_size']} | "
             f"{config['evaluation']} | {item['status']} | {counts['train']} | "
-            f"{counts['validation']} | {counts['test']} |"
-        )
-        lines[-1] += (
-            f" Seen entities: {seen_text}; offer overlaps: {offer_overlaps}; "
-            f"errors: {item['integrity_error_count']}"
-        )
-        lines.append(
-            f"| Detail | {config['corner_case_percent']}% / "
-            f"{config['development_size']} / {config['evaluation']} | "
-            f"seen={seen_text} | overlaps={offer_overlaps} | "
-            f"errors={item['integrity_error_count']} |"
+            f"{counts['validation']} | {counts['test']} | {seen_text} | "
+            f"{offer_overlaps} | {item['integrity_error_count']} |"
         )
     if incomplete or integrity_failed:
         lines.extend(["", "## Recorded failures", ""])
