@@ -26,6 +26,10 @@ def test_profile_reports_measured_pairwise_counts() -> None:
     assert result["positive_count"] == 1
     assert result["negative_count"] == 1
     assert result["hard_negative_distribution"] == {"false": 1, "true": 1}
+    assert result["negative_sampling_distribution"] == {
+        "hard_negative": 1,
+        "random_negative": 0,
+    }
 
 
 def test_profile_writes_json_and_markdown(tmp_path: Path) -> None:
