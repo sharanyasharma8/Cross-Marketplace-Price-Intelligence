@@ -159,9 +159,7 @@ def verify_approved_unseen_provenance(
             }
         provenance[variant] = {
             "archive": {
-                key: value
-                for key, value in archive_record.items()
-                if key != "extracted_files"
+                key: value for key, value in archive_record.items() if key != "extracted_files"
             },
             "partitions": partitions,
         }
