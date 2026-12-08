@@ -92,3 +92,10 @@ The same run is available from **Actions → WDC Block retrieval benchmark**. It
 - WDC Block evaluates candidate generation; it does not by itself evaluate pairwise match decisions or final entity clusters.
 - Dense retrieval is only an empirical benchmark result when trained or otherwise controlled embeddings are supplied and actually evaluated.
 - Source `cluster_id` values are not compared across Table A and Table B because those identifiers are table-local. Explicit pair-file labels are the retrieval relevance ground truth.
+
+
+## Completed WDC Block run: source-split audit correction
+
+The completed Actions run used the official WDC Block small source archive, but the runner's query-overlap policy creates derived evaluation populations. Source validation has 212 query IDs / 336 pairs and source test has 1,000 query IDs / 4,500 pairs. Thirteen left-side query IDs occur in both. The run SHA-256-sorts those IDs and alternates them between evaluated validation and evaluated test, filtering each source split to the IDs assigned to it. This yields 206 validation queries / 326 pairs and 993 test queries / 4,469 pairs; seven source test queries and 31 test pair rows are excluded. The resulting test scores must be labelled as results on a derived query-disjoint population from the official source test partition, not on the complete official test partition. The one validation/test pair duplicate (2318, 2250) is assigned to test and its validation copy is excluded, so it does not enter validation K selection. The three train/test pair overlaps do not affect this unsupervised retrieval experiment because the train pair labels are not used to fit or tune any retrieval index; each index is fitted on Table B offer records only.
+
+See [WDC_BLOCK_EVALUATION_AUDIT.md](WDC_BLOCK_EVALUATION_AUDIT.md) for the reproducible ID-level assignment and [WDC_BLOCK_BENCHMARK_REPORT.md](WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected results and claim boundary.
