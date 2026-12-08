@@ -189,3 +189,19 @@ This report is linked from Account 1 PR #7: https://github.com/sharanyasharma8/C
 The project CI workflow runs Ruff lint, Ruff formatting, strict mypy and pytest on Python 3.11 and 3.12. The empirical workflow runs the official archive download and 27-configuration matrix in a network-enabled GitHub Actions worker, then uploads only reports/provenance—not raw archives, extracted datasets or fitted model binaries.
 
 Synthetic tests prove feature isolation, model interfaces and evaluation accounting. They do **not** constitute WDC benchmark evidence. No empirical conclusion should be published until the official-data workflow completes, its archive/split hashes and integrity status have been reviewed, every configuration is either completed or explicitly blocked, and representative real false-positive/false-negative pairs have been manually examined. If upstream partition integrity blocks configurations, report that limitation rather than claim a complete 27-cell benchmark.
+
+## Exact-head CI evidence for this branch
+
+GitHub Actions CI run 48135214099 passed on the workflow branch head for both supported Python versions:
+
+| Check | Python 3.11 | Python 3.12 |
+|---|---|---|
+| Ruff lint | Passed | Passed |
+| Ruff format | Passed | Passed |
+| Strict mypy | Passed | Passed |
+| Pytest | 127 passed | 127 passed |
+
+The result is implementation verification using controlled synthetic/offline fixtures, not WDC Products performance evidence.
+
+The empirical workflow run 48135220394 downloaded and extracted all three official pairwise archives successfully and entered the full 27-configuration matrix execution. Its matrix results and archive/split manifests are uploaded separately after the run completes.
+
