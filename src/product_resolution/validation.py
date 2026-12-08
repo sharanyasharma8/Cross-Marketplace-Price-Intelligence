@@ -221,9 +221,7 @@ def validate_splits(
     reference_rows = next((rows for _, rows in partitions if rows), [])
     reference_config = reference_rows[0].metadata.config if reference_rows else None
     reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
-    expected_task = (
-        "pairwise" if reference_pairwise else "multiclass" if reference_rows else None
-    )
+    expected_task = "pairwise" if reference_pairwise else "multiclass" if reference_rows else None
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")

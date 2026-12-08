@@ -140,9 +140,7 @@ def profile_dataset(
         pair_keys: list[tuple[str, str]] = []
         for row in pair_rows:
             left_id, right_id = row.left.offer_id, row.right.offer_id
-            pair_keys.append(
-                (left_id, right_id) if left_id <= right_id else (right_id, left_id)
-            )
+            pair_keys.append((left_id, right_id) if left_id <= right_id else (right_id, left_id))
         pair_counts = Counter(pair_keys)
         pair_id_counts = Counter(row.pair_id for row in pair_rows)
         labels_by_pair: dict[tuple[str, str], set[int]] = {}
@@ -209,9 +207,7 @@ def build_data_quality_report(
     }
 
 
-def write_data_quality_report(
-    report: Mapping[str, Any], output_dir: Path
-) -> tuple[Path, Path]:
+def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tuple[Path, Path]:
     """Write the deterministic JSON and Markdown all-splits data-quality report."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -247,8 +243,7 @@ def write_data_quality_report(
         )
     lines.extend(["", "## Aggregate label distribution", ""])
     lines.extend(
-        f"- {label}: {count}"
-        for label, count in report["aggregate"]["class_distribution"].items()
+        f"- {label}: {count}" for label, count in report["aggregate"]["class_distribution"].items()
     )
     lines.extend(
         ["", "## Aggregate missingness", "", "| Field | Missing | Rate |", "|---|---:|---:|"]
@@ -276,9 +271,7 @@ def write_data_quality_report(
     lines.extend(["", "## Source partitions", ""])
     for split in ("train", "validation", "test"):
         for source_file, digest in report["partition_provenance"][split].items():
-            lines.append(
-                f"- {split}: {source_file} (SHA-256 {digest or 'not available'})"
-            )
+            lines.append(f"- {split}: {source_file} (SHA-256 {digest or 'not available'})")
     markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return json_path, markdown_path
 
