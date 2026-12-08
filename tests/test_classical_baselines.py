@@ -364,7 +364,7 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
     # allowed to silently overwrite the completed result directory.
     resumed = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
     assert resumed["run_signature"] == result["run_signature"]
-    with pytest.raises(FileExistsError, match="different run"):
+    with pytest.raises(FileExistsError, match="do not match this run"):
         run_variant(_config(), train, validation, test, tmp_path, seeds=(123,))
 
 
@@ -390,6 +390,22 @@ def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
 
 
 def test_classical_matrix_is_declared_and_validated_from_configuration() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    actual_config = json.loads(
+        (project_root / "config" / "classical_baselines.json").read_text(encoding="utf-8")
+    )
+    configured_variants = benchmark_configs(actual_config)
+    assert len(configured_variants) == 27
+    assert {
+        (item.corner_case_percent, item.development_size, item.evaluation)
+        for item in configured_variants
+    } == {
+        (corner, size, mode)
+        for corner in (20, 50, 80)
+        for size in ("small", "medium", "large")
+        for mode in ("seen", "half-seen", "unseen")
+    }
+
     matrix_config = {
         "benchmark_matrix": {
             "task": "pairwise",
@@ -411,6 +427,20 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     }
     with pytest.raises(ValueError, match="corner_case_percentages"):
         benchmark_configs(invalid)
+
+    unsafe_features = {
+        "feature_policy": {
+            "allowed_identity_fields": ["brand", "title", "description", "price"],
+            "forbidden_predictive_fields": ["offer_id", "pair_id", "label", "cluster_id",
+                "product_entity_id", "source_fields", "is_hard_negative", "price", "priceCurrency"],
+        }
+    }
+    with pytest.raises(ValueError, match="allow only"):
+        benchmark_configs(unsafe_features)
+
+    nondeterministic_xgboost = {"xgboost": {"n_jobs": -1}}
+    with pytest.raises(ValueError, match="n_jobs must be 1"):
+        benchmark_configs(nondeterministic_xgboost)
 
 
 def test_structured_features_exclude_price_currency_and_source_metadata() -> None:
