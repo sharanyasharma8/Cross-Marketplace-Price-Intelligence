@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, cast
 
-import joblib
+import joblib  # type: ignore[import-untyped]
 import matplotlib.pyplot as plt
 import numpy as np
 
