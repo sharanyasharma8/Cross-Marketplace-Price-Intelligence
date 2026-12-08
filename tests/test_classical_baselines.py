@@ -532,6 +532,14 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     with pytest.raises(ValueError, match="n_jobs must be 1"):
         benchmark_configs(nondeterministic_xgboost)
 
+    unbalanced_logistic = {"tfidf": {"class_weight": None}}
+    with pytest.raises(ValueError, match="must use class_weight='balanced'"):
+        benchmark_configs(unbalanced_logistic)
+
+    unbalanced_forest = {"random_forest": {"class_weight": None}}
+    with pytest.raises(ValueError, match="balanced_subsample"):
+        benchmark_configs(unbalanced_forest)
+
 
 def test_structured_features_exclude_price_currency_and_source_metadata() -> None:
     baseline = _pair("train", 1, 1)
