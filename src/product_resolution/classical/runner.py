@@ -81,8 +81,50 @@ def _matrix_dimensions(model_config: Mapping[str, Any] | None) -> tuple[
     )
 
 
+def _validate_model_config(model_config: Mapping[str, Any] | None) -> None:
+    settings = model_config or {}
+    matrix = settings.get("benchmark_matrix", {})
+    if not isinstance(matrix, Mapping):
+        raise ValueError("benchmark_matrix must be a JSON object")
+    policy = settings.get("feature_policy", {})
+    if policy:
+        allowed = tuple(policy.get("allowed_identity_fields", ()))
+        if allowed != ("brand", "title", "description"):
+            raise ValueError(
+                "Classical feature policy must allow only brand, title and description"
+            )
+        required_forbidden = {
+            "offer_id",
+            "pair_id",
+            "label",
+            "cluster_id",
+            "product_entity_id",
+            "source_fields",
+            "is_hard_negative",
+            "price",
+            "priceCurrency",
+        }
+        forbidden = set(policy.get("forbidden_predictive_fields", ()))
+        missing = required_forbidden - forbidden
+        if missing:
+            raise ValueError(
+                f"Feature policy is missing forbidden predictive fields: {sorted(missing)}"
+            )
+    tfidf = settings.get("tfidf", {})
+    if tfidf.get("classifier", "logistic_regression") != "logistic_regression":
+        raise ValueError("The configured TF-IDF classifier must be logistic_regression")
+    xgboost = settings.get("xgboost", {})
+    if xgboost.get("imbalance_strategy", "scale_pos_weight_from_training_labels") != (
+        "scale_pos_weight_from_training_labels"
+    ):
+        raise ValueError("XGBoost imbalance weights must be derived from training labels")
+    if int(xgboost.get("n_jobs", 1)) != 1:
+        raise ValueError("XGBoost n_jobs must be 1 for deterministic benchmark execution")
+
+
 def benchmark_configs(model_config: Mapping[str, Any] | None = None) -> list[BenchmarkConfig]:
     """Return and validate all 27 official pairwise benchmark configurations."""
+    _validate_model_config(model_config)
     corners, sizes, evaluations = _matrix_dimensions(model_config)
     configs = [
         BenchmarkConfig(
@@ -335,6 +377,7 @@ def run_variant(
     if config.task != "pairwise":
         raise ValueError("Classical pairwise baselines require task='pairwise'")
     _validate_seeds(seeds)
+    _validate_model_config(model_config)
     _validate_split(train, config, "train")
     _validate_split(validation, config, "validation")
     _validate_split(test, config, "test")
@@ -550,6 +593,7 @@ def run_benchmark_matrix(
 ) -> dict[str, dict[str, Any]]:
     """Run/resume all 27 variants and persist a completion manifest."""
     _validate_seeds(seeds)
+    _validate_model_config(model_config)
     configs = benchmark_configs(model_config)
     output_root.mkdir(parents=True, exist_ok=True)
     manifest_path = output_root / "matrix_manifest.json"
