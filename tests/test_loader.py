@@ -162,5 +162,6 @@ def test_official_wdc_partition_names_are_resolved(tmp_path: Path) -> None:
     (folder / "preprocessed_wdcproducts80cc20rnd000un_gs.json.gz").touch()
     (folder / "preprocessed_wdcproducts80cc20rnd050un_gs.json.gz").touch()
     (folder / "preprocessed_wdcproducts80cc20rnd100un_gs.json.gz").touch()
-    assert load_benchmark_split(tmp_path, config, "test")[0:0] == []
+    assert find_split_file(tmp_path, config, "train").name.endswith("train_small.json.gz")
+    assert find_split_file(tmp_path, config, "validation").name.endswith("valid_small.json.gz")
     assert find_split_file(tmp_path, config, "test").name.endswith("rnd100un_gs.json.gz")
