@@ -487,6 +487,16 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
             f"- Pair IDs disjoint: {report['split_disjointness']['pair_ids_disjoint']}",
             "- Unordered pairs disjoint: "
             f"{report['split_disjointness']['unordered_pairs_disjoint']}",
+            "- Shared product entities are expected for seen/half-seen modes; "
+            "entity overlap is not an offer-leakage failure.",
+            "",
+            "| Boundary | Shared entity IDs | Count |",
+            "|---|---|---:|",
+            *[
+                f"| {boundary} | {', '.join(values['entity_ids']) or 'none'} | "
+                f"{values['entity_id_overlap_count']} |"
+                for boundary, values in report["split_disjointness"]["comparisons"].items()
+            ],
         ]
     )
     lines.extend(
