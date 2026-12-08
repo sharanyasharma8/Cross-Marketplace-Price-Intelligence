@@ -108,22 +108,28 @@ def download_archive(
 
     if destination.exists() and _valid_zip(destination):
         digest = sha256_file(destination)
-        if recorded.get("sha256") == digest:
-            return destination
-        retrieved_at = (
-            recorded.get("retrieved_at")
-            if recorded.get("sha256") == digest
-            else datetime.fromtimestamp(destination.stat().st_mtime, UTC).isoformat()
+        size_bytes = destination.stat().st_size
+        retrieved_at = recorded.get("retrieved_at")
+        try:
+            timestamp = datetime.fromisoformat(retrieved_at)
+            has_timezone = timestamp.tzinfo is not None
+        except (TypeError, ValueError):
+            has_timezone = False
+        provenance_matches = (
+            recorded.get("url") == url
+            and recorded.get("sha256") == digest
+            and recorded.get("size_bytes") == size_bytes
+            and recorded.get("integrity_check") == "zip_crc_and_local_sha256"
+            and has_timezone
         )
-        manifest["archives"][dataset_name] = {
-            "url": url,
-            "retrieved_at": retrieved_at,
-            "sha256": digest,
-            "size_bytes": destination.stat().st_size,
-            "integrity_check": "zip_crc_and_local_sha256",
-        }
-        _save_manifest(manifest_path, manifest)
-        return destination
+        if provenance_matches:
+            return destination
+        LOGGER.warning(
+            "Existing %s archive has no matching download provenance; replacing it "
+            "with a fresh download from the official source",
+            dataset_name,
+        )
+        destination.unlink()
 
     if destination.exists():
         destination.unlink()

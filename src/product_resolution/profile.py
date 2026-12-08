@@ -122,7 +122,9 @@ def profile_dataset(
             if unique_offer_rows
             else 0.0
         ),
-        "class_distribution": dict(Counter(labels)),
+        "class_distribution": {
+            str(label): count for label, count in Counter(labels).items()
+        },
         "text_length_chars": {
             "count": len(char_lengths),
             "mean": mean(char_lengths) if char_lengths else 0.0,
@@ -169,13 +171,17 @@ def profile_dataset(
         result["pair_count"] = len(rows)
         result["positive_count"] = sum(label == 1 for label in labels)
         result["negative_count"] = sum(label == 0 for label in labels)
-        result["hard_negative_distribution"] = dict(Counter(flags))
+        result["hard_negative_distribution"] = {
+            str(flag).lower(): count for flag, count in Counter(flags).items()
+        }
     elif rows:
         offer_id_counts = Counter(
             row.offer.offer_id for row in rows if isinstance(row, MulticlassExample)
         )
         result["duplicate_record_count"] = sum(count - 1 for count in offer_id_counts.values())
-        result["unseen_distribution"] = dict(Counter(flags))
+        result["unseen_distribution"] = {
+            str(flag).lower(): count for flag, count in Counter(flags).items()
+        }
     return result
 
 
