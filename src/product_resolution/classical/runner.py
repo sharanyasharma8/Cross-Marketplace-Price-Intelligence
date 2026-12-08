@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import joblib
 import matplotlib.pyplot as plt
@@ -66,11 +67,11 @@ def _variant_name(config: BenchmarkConfig) -> str:
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(key): _json_safe(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return [_json_safe(item) for item in value]
     if isinstance(value, np.integer):
         return int(value)
-    if isinstance(value, (np.floating, float)):
+    if isinstance(value, np.floating | float):
         return float(value) if math.isfinite(float(value)) else None
     return value
 
@@ -84,7 +85,7 @@ def _save_predictions(
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as stream:
-        for pair, label, score in zip(examples, labels, scores):
+        for pair, label, score in zip(examples, labels, scores, strict=True):
             record = {
                 "pair_id": pair.pair_id,
                 "label": int(label),
