@@ -1,10 +1,11 @@
+from scripts.run_wdc_products_tfidf_resolution import evaluate_tfidf_resolution
+
 from product_resolution.schema import (
     BenchmarkConfig,
     BenchmarkSplitMetadata,
     Offer,
     PairwiseExample,
 )
-from scripts.run_wdc_products_tfidf_resolution import evaluate_tfidf_resolution
 
 
 def _offer(identifier: str, entity: str, brand: str, title: str, price: str) -> Offer:
