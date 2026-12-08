@@ -716,13 +716,18 @@ def main() -> None:
     }
     current_matrix = None
     if isinstance(current_matrix_summary, dict):
+        configuration_count = current_matrix_summary.get("expected_configuration_count")
+        profiled_count = current_matrix_summary.get("profiled_configuration_count")
+        passed_count = current_matrix_summary.get("passed_configuration_count")
+        failed_count = current_matrix_summary.get("integrity_failed_configuration_count")
+        incomplete_count = current_matrix_summary.get("incomplete_configuration_count")
         current_matrix = {
             "branch_head": "recorded by the workflow run",
-            "configuration_count": current_matrix_summary.get("expected_configuration_count"),
-            "profiled_configuration_count": current_matrix_summary.get("profiled_configuration_count"),
-            "passed_count": current_matrix_summary.get("passed_configuration_count"),
-            "integrity_failed_count": current_matrix_summary.get("integrity_failed_configuration_count"),
-            "incomplete_count": current_matrix_summary.get("incomplete_configuration_count"),
+            "configuration_count": configuration_count,
+            "profiled_configuration_count": profiled_count,
+            "passed_count": passed_count,
+            "integrity_failed_count": failed_count,
+            "incomplete_count": incomplete_count,
             "matrix_status": current_matrix_summary.get("status"),
         }
     matrix_comparison = {
