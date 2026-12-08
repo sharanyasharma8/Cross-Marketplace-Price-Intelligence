@@ -153,10 +153,37 @@ It writes a matrix manifest and failure report before returning nonzero when few
 
 ## Known official-data integrity issue
 
-Account 1’s 2026-12-08 live integrity report recorded an issue in the downloaded 80pair.zip archive: four offer IDs were present in both the official small validation and gold-standard test partitions (40482961, 5700486, 82648755, 87668280). The reported archive was 21,985,075 bytes with SHA-256 b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a. This violates the official offer-disjointness contract. The shared validator rejects such overlap; this classical runner must retain that failure and skip scoring for the affected configuration. Do not delete, move or regenerate those rows to make the benchmark pass. Recheck the current archive hash and integrity reports on the actual run, because upstream archive bytes may change.
+Account 1 acquired and verified all three official pairwise archives on 2026-12-08. All archive ZIP CRC checks and download-manifest SHA-256 checks passed:
 
-The data-quality report and live finding are documented in Account 1 PR #7: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/7. PR #7 is a separate upstream foundation-hardening workstream and its unmerged changes must not be copied into this classical branch.
+| Archive | Size (bytes) | SHA-256 |
+|---|---:|---|
+| 20pair | 20,500,888 | 7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25 |
+| 50pair | 22,112,083 | 57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d |
+| 80pair | 21,985,075 | b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a |
 
+Account 1's official-data quality workflow loaded and profiled all **27/27** combinations. It found **9/27 integrity-passed**, **18/27 integrity-failed**, and **0 incomplete**. All nine unseen-mode configurations passed. All nine seen-mode and all nine half-seen-mode configurations failed offer/pair disjointness checks. The declared seen fraction still matched the requested membership mode (100% seen, approximately 50% half-seen, 0% unseen); that membership result does not make a partition with cross-split offer reuse safe.
+
+Measured train/validation/test pair counts by development size were:
+
+| Development size | Train | Validation | Test |
+|---|---:|---:|---:|
+| Small | 2,500 | 2,500 | 4,500 |
+| Medium | 6,000 | 3,500 | 4,500 |
+| Large, 20pair | 19,015 | 4,500 | 4,500 |
+| Large, 50pair | 19,607 | 4,500 | 4,500 |
+| Large, 80pair | 19,835 | 4,500 | 4,500 |
+
+The small train/validation partitions each contain 500 positive and 2,000 negative pairs; small test contains 500 positive and 4,000 negative pairs. Medium train contains 1,500 positive / 4,500 negative, validation 500 / 3,000, test 500 / 4,000. Large train counts differ by archive; large validation and test each contain 500 positive / 4,000 negative. Negative sampling metadata is retained separately for hard and random negatives. The per-configuration JSON reports contain the exact distributions and missingness breakdown.
+
+The observed overlap pattern is:
+- All nine seen configurations have four offer IDs shared between validation and test. For small/seen, the exact examples are 20pair: 15396241, 29412015, 57644517, 83555610 (with repeated unordered pair 29412015#57644517); 50pair: 19015384, 28830600, 36532408, 51902182; 80pair: 40482961, 5700486, 82648755, 87668280.
+- All nine half-seen configurations detect offer/pair overlaps across train/test and validation/test boundaries, including repeated pair IDs and unordered pairs.
+- All nine unseen configurations have no cross-split offer/pair overlap and pass integrity checks.
+
+The benchmark documentation guarantees that each offer belongs to exactly one of train, validation or test and that the partitions are disjoint. The measured reuse contradicts that guarantee. The classical runner calls the shared split validator before model fitting, so it will **skip the 18 failed configurations**, record their exact integrity errors and archive/split hashes in matrix_manifest.json, and evaluate only integrity-passing partitions. It will not delete, move, filter, reassign or regenerate source records to make the scores pass. A full-matrix attempt is therefore 27 configurations attempted, not 27 valid scorecards. Do not describe the resulting partial empirical set as a complete 27-configuration performance benchmark.
+
+This report is linked from Account 1 PR #7: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/7. PR #7 is still a separate open, draft and unmerged data-foundation-hardening workstream. This classical branch is intentionally based on the latest current integration/end-to-end-v1 head and does not copy its shared loader, validation, download or profiling changes. Sync with any subsequently merged Account 1 changes before integration.
+ 
 ## Automated checks and limitations
 
 The project CI workflow runs Ruff lint, Ruff formatting, strict mypy and pytest on Python 3.11 and 3.12. The empirical workflow runs the official archive download and 27-configuration matrix in a network-enabled GitHub Actions worker, then uploads only reports/provenance—not raw archives, extracted datasets or fitted model binaries.
