@@ -1,6 +1,15 @@
 name: WDC Block retrieval benchmark
 
 on:
+  push:
+    branches:
+      - account2/retrieval-resolution-hardening-v2
+    paths:
+      - .github/workflows/wdc-block-benchmark.yml
+      - scripts/run_wdc_block_small.py
+      - src/product_resolution/data/wdc_block.py
+      - src/product_resolution/retrieval/**
+      - configs/retrieval/wdc_block_small.yaml
   workflow_dispatch:
     inputs:
       validation_target:
@@ -29,26 +38,11 @@ jobs:
           uv sync --locked --extra dev --extra monitoring
       - name: Download and benchmark official WDC Block small archive
         env:
-          VALIDATION_TARGET: ${{ inputs.validation_target }}
+          VALIDATION_TARGET: ${{ inputs.validation_target || '0.995' }}
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          import os
-          import re
-
-          value = os.environ["VALIDATION_TARGET"]
-          if not re.fullmatch(r"(?:0(?:\.\d+)?|1(?:\.0+)?)", value):
-              raise SystemExit("validation_target must be a decimal in [0, 1]")
-          path = Path("scripts/run_wdc_block_small.py")
-          source = path.read_text(encoding="utf-8")
-          source = source.replace(
-              "VALIDATION_TARGET = 0.995",
-              f"VALIDATION_TARGET = {float(value)!r}",
-          )
-          path.write_text(source, encoding="utf-8")
-          PY
           uv run --no-sync python scripts/run_wdc_block_small.py \
             --force-download \
+            --validation-target "$VALIDATION_TARGET" \
             --output reports/metrics/wdc_block_small.json \
             --manifest reports/metrics/wdc_block_small_manifest.json \
             --report reports/metrics/wdc_block_small.md
