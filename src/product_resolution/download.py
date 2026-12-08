@@ -17,11 +17,7 @@ from typing import Any
 
 LOGGER = logging.getLogger(__name__)
 BASE_URL = "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products"
-DATASET_NAMES = tuple(
-    f"{percent}{task}"
-    for percent in (20, 50, 80)
-    for task in ("pair", "multi")
-)
+DATASET_NAMES = tuple(f"{percent}{task}" for percent in (20, 50, 80) for task in ("pair", "multi"))
 
 
 def archive_url(dataset_name: str) -> str:

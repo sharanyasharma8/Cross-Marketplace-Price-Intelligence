@@ -72,9 +72,7 @@ def serialize_features(features: OfferFeatures, profile: str = "identity") -> st
     if profile == "official":
         fields.extend([("price", features.price), ("priceCurrency", features.price_currency)])
     return " ".join(
-        f"[COL] {name} [VAL] {clean_text(value)}"
-        for name, value in fields
-        if clean_text(value)
+        f"[COL] {name} [VAL] {clean_text(value)}" for name, value in fields if clean_text(value)
     )
 
 

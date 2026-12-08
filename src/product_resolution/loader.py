@@ -160,9 +160,7 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
         root = data_dir
     suffixes = (".json", ".jsonl", ".json.gz", ".jsonl.gz")
     files = sorted(
-        path
-        for path in root.rglob("*")
-        if path.is_file() and path.name.endswith(suffixes)
+        path for path in root.rglob("*") if path.is_file() and path.name.endswith(suffixes)
     )
     matches: list[Path] = []
     for path in files:
