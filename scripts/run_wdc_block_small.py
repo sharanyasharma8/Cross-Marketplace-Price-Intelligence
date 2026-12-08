@@ -23,7 +23,7 @@ from product_resolution.data.wdc_block import (
     download_wdc_block,
 )
 from product_resolution.retrieval.bm25_index import BM25Index
-from product_resolution.retrieval.metrics import evaluate_retrieval
+from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
@@ -182,13 +182,16 @@ def _load_candidate_benchmark_data(
                 )
 
     label_audit = {
+        "table_a_table_b_numeric_offer_id_overlap_count": len(ids_a & ids_b),
+        "table_a_table_b_numeric_offer_id_overlap_examples": sorted(ids_a & ids_b)[:20],
         "labelled_pair_rows": agreement + disagreement,
         "cluster_id_label_agreements": agreement,
         "cluster_id_label_disagreements": disagreement,
         "agreement_rate": agreement / (agreement + disagreement),
         "counts": label_cluster_counts,
         "mismatch_examples": mismatch_examples,
-        "evaluation_ground_truth": "cross-table cluster_id equality",
+        "cluster_id_comparison_is_diagnostic_only": True,
+        "retrieval_relevance_ground_truth": "official split pair labels",
         "source_pair_labels_are_used_for_retrieval_fit": False,
     }
 
@@ -209,6 +212,26 @@ def _load_candidate_benchmark_data(
         development_size="small",
     )
     return data, overlaps, label_audit
+
+
+def _namespace_offers(records: list[dict[str, Any]], table_prefix: str) -> list[dict[str, Any]]:
+    """Keep the A/B identifier namespaces separate for joins and self-match filtering."""
+    return [
+        {**record, "offer_id": f"{table_prefix}:{record['offer_id']}"}
+        for record in records
+    ]
+
+
+def _labelled_pairs(
+    frame: pd.DataFrame,
+    query_ids: set[str],
+) -> list[tuple[str, str, int]]:
+    """Namespace explicit source pair labels for the selected left-query population."""
+    selected = frame[frame["left_id"].astype(str).isin(query_ids)]
+    return [
+        (f"A:{row.left_id}", f"B:{row.right_id}", int(row.label))
+        for row in selected.itertuples(index=False)
+    ]
 
 
 def _render_report(results: dict[str, Any]) -> str:
@@ -350,14 +373,20 @@ def run(
         source_verification = "unverified_local_archive"
 
     data, split_pair_overlap_counts, pair_label_audit = _load_candidate_benchmark_data(archive_path)
-    table_a = data.table_a.to_dict(orient="records")
-    table_b = data.table_b.to_dict(orient="records")
+    table_a = _namespace_offers(data.table_a.to_dict(orient="records"), "A")
+    table_b = _namespace_offers(data.table_b.to_dict(orient="records"), "B")
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
     validation_ids, test_ids, overlap_query_count = _disjoint_query_ids(validation_ids, test_ids)
-    validation_queries = [row for row in table_a if str(row["offer_id"]) in validation_ids]
-    test_queries = [row for row in table_a if str(row["offer_id"]) in test_ids]
+    validation_queries = [
+        row for row in table_a if str(row["offer_id"]).removeprefix("A:") in validation_ids
+    ]
+    test_queries = [
+        row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids
+    ]
+    validation_labelled_pairs = _labelled_pairs(data.validation, validation_ids)
+    test_labelled_pairs = _labelled_pairs(data.test, test_ids)
     if not validation_queries or not test_queries:
         raise ValueError("WDC Block validation or test split contains no query offers.")
 
@@ -411,8 +440,9 @@ def run(
             "Any left-side query IDs reused across the source validation and test pair "
             "files are assigned to exactly one query population using deterministic "
             "SHA-256 ordering and alternating assignment; no pair labels are consulted.",
-            "Offer IDs and cluster IDs are not retrieval features; cluster IDs are used only "
-            "to derive ground-truth relevance for evaluation.",
+            "Offer IDs are namespaced by table only for joins and self-match filtering; IDs "
+            "and labels are never retrieval features. Explicit source pair labels define "
+            "validation and test relevance. The cluster_id comparison is diagnostic only.",
             "The local-archive route validates ZIP/schema/split integrity but does not "
             "independently verify the archive's origin.",
             "Dense retrieval is exposed through a separate embedding interface and is not "
@@ -429,10 +459,11 @@ def run(
             str(query["offer_id"]): index.search(query, k=VALIDATION_MAX_K)
             for query in validation_queries
         }
-        validation_metrics = evaluate_retrieval(
+        validation_metrics = evaluate_labeled_retrieval(
             validation_queries,
             table_b,
             validation_results,
+            validation_labelled_pairs,
             k_values=tuple(range(1, VALIDATION_MAX_K + 1)),
         )
 
@@ -458,8 +489,12 @@ def run(
             str(query["offer_id"]): index.search(query, k=max_test_k) for query in test_queries
         }
         test_seconds = time.perf_counter() - test_start
-        test_metrics = evaluate_retrieval(
-            test_queries, table_b, test_results, k_values=test_k_values
+        test_metrics = evaluate_labeled_retrieval(
+            test_queries,
+            table_b,
+            test_results,
+            test_labelled_pairs,
+            k_values=test_k_values,
         )
         process_rss, memory_measurement = _process_memory_bytes()
 
@@ -487,6 +522,9 @@ def run(
             "test_candidate_count_at_selected_k": test_metrics["by_k"][str(selected_k)][
                 "candidates_returned"
             ],
+            "test_labelled_candidate_coverage_at_selected_k": test_metrics["by_k"][
+                str(selected_k)
+            ]["labelled_candidate_coverage_at_k"],
         }
 
     # Preserve the query counts alongside method-level counts for a clear report.
@@ -539,6 +577,10 @@ def run(
                 "pair_label",
                 "pair_id",
             ],
+            "table_id_namespace": "A:/B: identifiers used only for joins and self-match filtering",
+            "relevance_ground_truth": "explicit source pair labels, independently per split",
+            "candidate_precision": "retrieved candidates with an explicit pair label; labelled coverage reported separately",
+            "cluster_id_comparison": "diagnostic only; not used as relevance ground truth",
             "index_fit_corpus": "Table B",
             "validation_target_pair_completeness": validation_target,
             "validation_k_range": [1, VALIDATION_MAX_K],
