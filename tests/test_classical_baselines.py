@@ -475,7 +475,12 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     }
     configs = benchmark_configs(matrix_config)
     assert len(configs) == 27
-    assert len({(item.corner_case_percent, item.development_size, item.evaluation) for item in configs}) == 27
+    assert len(
+        {
+            (item.corner_case_percent, item.development_size, item.evaluation)
+            for item in configs
+        }
+    ) == 27
 
     invalid = {
         "benchmark_matrix": {
