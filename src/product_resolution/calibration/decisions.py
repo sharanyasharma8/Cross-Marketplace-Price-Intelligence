@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -173,7 +173,10 @@ def save_decision_policy(policy: dict[str, Any], path: str | Path) -> None:
 
 
 def load_decision_policy(path: str | Path) -> dict[str, Any]:
-    policy = json.loads(Path(path).read_text(encoding="utf-8"))
+    loaded = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(loaded, dict):
+        raise ValueError("Decision policy must be a JSON object.")
+    policy = cast(dict[str, Any], loaded)
     apply_decision_policy(
         [0.0], float(policy["match_threshold"]), float(policy["reject_threshold"])
     )
