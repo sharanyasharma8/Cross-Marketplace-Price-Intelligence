@@ -122,7 +122,7 @@ def _ngram_range(values: Any, name: str) -> tuple[int, int]:
     parsed = tuple(int(value) for value in values)
     if len(parsed) != 2 or parsed[0] < 1 or parsed[1] < parsed[0]:
         raise ValueError(f"{name} must contain an increasing pair of positive integers")
-    return cast(tuple[int, int], parsed)
+    return parsed
 
 
 def _json_safe(value: Any) -> Any:
@@ -691,8 +691,11 @@ def run_variant(
             validation,
             seed,
             tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))),
-            tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
-            tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
+            _ngram_range(tfidf_settings.get("word_ngram_range", (1, 2)), "word_ngram_range"),
+            _ngram_range(
+                tfidf_settings.get("character_ngram_range", (3, 5)),
+                "character_ngram_range",
+            ),
             feature_mode="character",
             class_weight=tfidf_settings.get("class_weight", "balanced"),
         )
