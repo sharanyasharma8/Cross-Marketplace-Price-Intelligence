@@ -54,3 +54,13 @@ Signatures:
 The loader preserves raw source columns under `source_fields` and does not rewrite or
 regenerate any official partition. See module docstrings for the acquisition and
 validation interfaces.
+
+
+## Official partition file resolution
+
+The WDC archive members use training and validation filenames with `small`,
+`medium`, or `large` suffixes. Gold-standard test members use the `*_gs`
+suffix. Test unseen share is encoded as `rnd000un` (seen), `rnd050un`
+(half-seen), or `rnd100un` (unseen). The resolver also accepts simple fixture
+names such as `train_small.jsonl`, `val_small.jsonl`, and `test_seen.jsonl`,
+and raises an error rather than guessing when no unique match exists.
