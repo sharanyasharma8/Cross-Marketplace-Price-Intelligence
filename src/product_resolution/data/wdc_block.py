@@ -84,9 +84,7 @@ def download_wdc_block(
         with zipfile.ZipFile(archive) as zipped:
             bad_file = zipped.testzip()
             if bad_file:
-                raise RuntimeError(
-                    f"Existing WDC Block archive failed integrity check: {bad_file}"
-                )
+                raise RuntimeError(f"Existing WDC Block archive failed integrity check: {bad_file}")
     except zipfile.BadZipFile as exc:
         raise RuntimeError(
             "Existing WDC Block archive is not a valid ZIP file; download it again."
@@ -126,18 +124,14 @@ def _kind(name: str) -> str | None:
 def _read_archive(archive: Path) -> dict[str, pd.DataFrame]:
     members_by_kind: dict[str, list[str]] = {}
     with zipfile.ZipFile(archive) as zipped:
-        csv_names = [
-            name for name in zipped.namelist() if name.lower().endswith(".csv")
-        ]
+        csv_names = [name for name in zipped.namelist() if name.lower().endswith(".csv")]
         for name in csv_names:
             kind = _kind(name)
             if kind:
                 members_by_kind.setdefault(kind, []).append(name)
 
         ambiguous = {
-            kind: sorted(names)
-            for kind, names in members_by_kind.items()
-            if len(names) > 1
+            kind: sorted(names) for kind, names in members_by_kind.items() if len(names) > 1
         }
         if ambiguous:
             raise ValueError(
@@ -249,9 +243,7 @@ def load_wdc_block(
         ("validation", "test"),
     ):
         if split_pairs[left_name] & split_pairs[right_name]:
-            raise ValueError(
-                f"{left_name} and {right_name} contain duplicate pair records."
-            )
+            raise ValueError(f"{left_name} and {right_name} contain duplicate pair records.")
     cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)
     cluster_b = table_b.set_index(table_b["offer_id"].astype(str))["cluster_id"].astype(str)
     for name, pairs in (("train", train), ("validation", validation), ("test", test)):
