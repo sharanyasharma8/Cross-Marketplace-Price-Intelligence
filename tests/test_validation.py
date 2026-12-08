@@ -118,6 +118,37 @@ def test_splits_reject_offer_overlap() -> None:
     assert any("offer overlap" in error for error in errors)
 
 
+def test_split_overlap_reports_both_actual_split_names() -> None:
+    validation_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80), "validation", "validation", None
+    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
+    validation = [
+        PairwiseExample(
+            "a#b",
+            make_offer("a", "entity-a"),
+            make_offer("b", "entity-b"),
+            0,
+            False,
+            validation_meta,
+            {},
+        )
+    ]
+    test = [
+        PairwiseExample(
+            "a#c",
+            make_offer("a", "entity-a"),
+            make_offer("c", "entity-c"),
+            0,
+            False,
+            test_meta,
+            {},
+        )
+    ]
+    errors = validate_split_overlap(validation, test, "test", train_name="validation")
+    assert "validation/test offer overlap: ['a']" in errors
+
+
 def test_seen_evaluation_rejects_unseen_entities() -> None:
     train = [pair("a#b", "a", "b")]
     test = [pair("c#d", "c", "d")]

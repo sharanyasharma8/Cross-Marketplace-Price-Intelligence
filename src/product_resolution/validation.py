@@ -107,6 +107,7 @@ def validate_split_overlap(
     train: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     other: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     other_name: str,
+    train_name: str = "train",
 ) -> list[str]:
     """Check offer, pair-ID, and unordered pair disjointness across two splits."""
 
@@ -115,7 +116,7 @@ def validate_split_overlap(
     other_ids = {offer.offer_id for offer in _offers(other)}
     overlap = train_ids & other_ids
     if overlap:
-        errors.append(f"train/{other_name} offer overlap: {sorted(overlap)[:5]}")
+        errors.append(f"{train_name}/{other_name} offer overlap: {sorted(overlap)[:5]}")
     if (
         train
         and other
@@ -126,7 +127,7 @@ def validate_split_overlap(
         other_pairs = {row.pair_id for row in other if isinstance(row, PairwiseExample)}
         shared = train_pairs & other_pairs
         if shared:
-            errors.append(f"train/{other_name} pair_id overlap: {sorted(shared)[:5]}")
+            errors.append(f"{train_name}/{other_name} pair_id overlap: {sorted(shared)[:5]}")
         train_keys = {
             tuple(sorted((row.left.offer_id, row.right.offer_id)))
             for row in train
@@ -138,7 +139,7 @@ def validate_split_overlap(
             if isinstance(row, PairwiseExample)
         }
         if train_keys & other_keys:
-            errors.append(f"train/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}")
+            errors.append(f"{train_name}/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}")
     return errors
 
 
@@ -256,7 +257,7 @@ def validate_splits(
             errors.extend(f"{expected_split}: {error}" for error in validate_multiclass(multi_rows))
     errors.extend(validate_split_overlap(train, validation, "validation"))
     errors.extend(validate_split_overlap(train, test, "test"))
-    errors.extend(validate_split_overlap(validation, test, "test"))
+    errors.extend(validate_split_overlap(validation, test, "test", train_name="validation"))
     errors.extend(validate_evaluation_config(train, test, evaluation, validation))
     return errors
 

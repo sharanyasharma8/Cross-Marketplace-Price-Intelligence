@@ -102,6 +102,30 @@ identical feature signatures across different offer IDs are diagnostics, not aut
 proof of a duplicate marketplace listing.
 
 
+## Live archive integrity observation
+
+A live acquisition of the official 80pair archive on 2026-12-08 succeeded and
+passed ZIP CRC validation. The downloaded archive was 21,985,075 bytes with
+SHA-256
+`b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`.
+The selected small/seen files contained 2,500 training pairs, 2,500 validation
+pairs and 4,500 gold-standard test pairs. The report found four offer IDs shared
+between `wdcproducts80cc20rnd000un_valid_small.json.gz` and
+`wdcproducts80cc20rnd000un_gs.json.gz`:
+
+- `40482961` (entity `1671509`)
+- `5700486` (entity `295197`)
+- `82648755` (entity `939822`)
+- `87668280` (entity `1456309`)
+
+This conflicts with the WDC benchmark's published guarantee that offers are
+assigned to exactly one split. The integrity workflow therefore exits non-zero
+for this acquired archive. Do not silently remove, reassign, or regenerate these
+offers to make the check pass; retain the failure evidence and seek an authoritative
+corrected archive or explanation before treating these partitions as leakage-free.
+This observation applies to the downloaded archive digest above and must be
+rechecked if the upstream archive changes.
+
 ## Official partition file resolution
 
 The WDC archive members use training and validation filenames with `small`,
