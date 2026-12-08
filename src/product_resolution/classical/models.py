@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier  # type: ignore[import-untyped]
+from sklearn.ensemble import RandomForestClassifier
 
 from product_resolution.classical.evaluation import select_threshold
 from product_resolution.classical.structured import FEATURE_NAMES, build_structured_features
