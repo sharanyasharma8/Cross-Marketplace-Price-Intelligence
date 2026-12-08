@@ -200,6 +200,7 @@ def _partition_evidence(
             row_record = {
                 "split": split_name,
                 "source_file": str(source_path),
+                "source_file_name": source_path.name,
                 "source_file_sha256": source_hash,
                 "row_number_1_based": row_number,
                 "row_reference": row_ref,
@@ -489,9 +490,29 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             f"{item['counts']['source_rows_with_overlap_evidence']} | "
             f"{item['counts']['validation_error_count']} |"
         )
+    baseline = report["matrix_comparison"]["baseline"]
+    current = report["matrix_comparison"]["current"]
+    lines.extend(
+        [
+            "",
+            "## Baseline comparison",
+            "",
+            "| Run | Profiled | Passed | Integrity failed | Incomplete |",
+            "|---|---:|---:|---:|---:|",
+            f"| Baseline run {baseline['matrix_workflow_run_id']} | "
+            f"{baseline['configuration_count']} | {baseline['passed_count']} | "
+            f"{baseline['integrity_failed_count']} | {baseline['incomplete_count']} |",
+        ]
+    )
+    if current is not None:
+        lines.append(
+            f"| Current matrix | {current['profiled_configuration_count']} | "
+            f"{current['passed_count']} | {current['integrity_failed_count']} | "
+            f"{current['incomplete_count']} |"
+        )
     lines.extend(["", "## Exact source-row references", ""])
     for item in report["configurations"]:
-        if not item["affected_source_rows"]:
+        if not item.get("affected_source_row_keys"):
             continue
         config = item["configuration"]
         lines.append(
@@ -499,12 +520,13 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             f"{config['evaluation']}"
         )
         lines.append("")
-        for ref, row in item["affected_source_rows"].items():
+        for ref, evidence_key in item["affected_source_row_keys"].items():
+            row = report["affected_source_rows"][evidence_key]
+            reasons = item["affected_source_row_reasons"][ref]
             lines.append(
                 f"- {ref}: `{row['source_file_name']}`, source row "
                 f"{row['row_number_1_based']}, pair `{row['pair_id']}`, "
-                f"label {row['label']}; overlaps: "
-                f"{', '.join(row['overlap_reasons'])}"
+                f"label {row['label']}; overlaps: {', '.join(reasons)}"
             )
         lines.append("")
     lines.extend(
@@ -514,7 +536,8 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             f"- Member selection errors: {report['root_cause_attribution']['partition_selection_error_count']}",
             f"- Source-to-loader ID mismatches: {report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}",
             f"- Pair-ID construction mismatches: {report['root_cause_attribution']['pair_id_construction_mismatch_count']}",
-            "- Source row hashes and original row payloads for every affected row are in the JSON report.",
+            f"- Distinct affected source rows stored once: {report['distinct_affected_source_row_count']}.",
+            "- Original source row payloads and hashes are in the JSON report's deduplicated evidence index.",
             "- Entity overlaps are reported as evaluation diagnostics and do not independently fail integrity.",
             "- No source rows are deleted, reassigned, rewritten, or suppressed.",
         ]
@@ -634,10 +657,38 @@ def main() -> None:
     }
     source_overlaps_present = offer_overlap_configurations > 0
     selection_errors = len(partition_selection_errors)
-    pair_construction_mismatches = sum(
-        item["counts"]["pair_id_construction_mismatch_count"] or 0
-        for item in complete
-    )
+
+    # Each source partition is reused by multiple evaluation/size configurations.
+    # Store each original source row once and let configurations reference it.
+    global_source_rows: dict[str, dict[str, Any]] = {}
+    for item in complete:
+        row_keys: dict[str, str] = {}
+        row_reasons: dict[str, list[str]] = {}
+        for row_reference, row in item.pop("affected_source_rows").items():
+            evidence_key = (
+                f"{item['configuration']['archive_name']}/"
+                f"{row['source_file_name']}#{row['row_number_1_based']}"
+            )
+            row_keys[row_reference] = evidence_key
+            row_reasons[row_reference] = list(row["overlap_reasons"])
+            if evidence_key not in global_source_rows:
+                global_source_rows[evidence_key] = {
+                    **row,
+                    "overlap_reasons_across_configurations": [],
+                    "configurations": [],
+                }
+            global_row = global_source_rows[evidence_key]
+            global_row["configurations"].append(
+                f"{item['configuration']['corner_case_percent']}%/"
+                f"{item['configuration']['development_size']}/"
+                f"{item['configuration']['evaluation']}"
+            )
+            global_row["overlap_reasons_across_configurations"] = sorted(
+                set(global_row["overlap_reasons_across_configurations"])
+                | set(row["overlap_reasons"])
+            )
+        item["affected_source_row_keys"] = row_keys
+        item["affected_source_row_reasons"] = row_reasons
     partition_hash_errors = sum(
         len(item.get("partition_hash_errors", [])) for item in complete
     )
@@ -716,6 +767,8 @@ def main() -> None:
         "archives": archive_states,
         "partition_selection_errors": partition_selection_errors,
         "configurations": configurations,
+        "affected_source_rows": global_source_rows,
+        "distinct_affected_source_row_count": len(global_source_rows),
         "root_cause_attribution": {
             "conclusion": conclusion,
             "cross_partition_offer_overlap_configuration_count": offer_overlap_configurations,
