@@ -347,15 +347,14 @@ def _render_report(results: dict[str, Any]) -> str:
         [
             "",
             "## Results at the validation-selected depth",
-        "",
-        "| Method | K | Validation pair completeness | Target met | "
-        "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
-        "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
-        "Test query s | Mean query ms | Index bytes |",
-        "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "",
+            "| Method | K | Validation pair completeness | Target met | "
+            "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
+            "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
+            "Test query s | Mean query ms | Index bytes |",
+            "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
-
     for name, item in results["methods"].items():
         k = int(item["selected_k"])
         test = item["test_metrics"]["by_k"][str(k)]
