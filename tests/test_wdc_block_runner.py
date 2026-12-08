@@ -240,8 +240,9 @@ def test_wdc_benchmark_uses_explicit_pair_labels_not_cluster_id_equality(tmp_pat
         validation_target=1.0,
     )
     audit = result["dataset"]["pair_label_cluster_id_audit"]
-    assert audit["cluster_id_label_disagreements"] == 2
-    assert audit["cluster_id_comparison_is_diagnostic_only"] is True
+    assert audit["retrieval_relevance_ground_truth"] == "official split pair labels"
+    assert "table-local" in audit["table_cluster_id_policy"]
+    assert audit["source_pair_labels_are_used_for_retrieval_fit"] is False
     assert result["dataset"]["validation_target_pair_completeness"] == 1.0
     assert all(
         item["validation_target_reached"] is True
