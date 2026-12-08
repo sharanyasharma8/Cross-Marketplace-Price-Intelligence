@@ -251,14 +251,27 @@ def _write_matrix_summary(
             f"{offer_overlaps} | {item['integrity_error_count']} |"
         )
     if incomplete or integrity_failed:
-        lines.extend(["", "## Recorded failures", ""])
+        category_counts: dict[str, int] = {}
         for item in [*incomplete, *integrity_failed]:
-            config = item["configuration"]
-            lines.append(
-                f"- {config['corner_case_percent']}% / {config['development_size']} / "
-                f"{config['evaluation']} ({item['status']})"
-            )
-            lines.extend(f"  - {error}" for error in item["integrity_errors"])
+            for error in item["integrity_errors"]:
+                category = error.split(":", maxsplit=1)[0]
+                category_counts[category] = category_counts.get(category, 0) + 1
+        lines.extend(["", "## Failure categories", ""])
+        lines.extend(
+            f"- {category}: {count} configuration occurrences"
+            for category, count in sorted(category_counts.items())
+        )
+        lines.extend(["", "## Configurations requiring review", ""])
+        lines.extend(
+            f"- {item['configuration']['corner_case_percent']}% / "
+            f"{item['configuration']['development_size']} / "
+            f"{item['configuration']['evaluation']}: {item['status']} "
+            f"({item['integrity_error_count']} errors)"
+            for item in [*incomplete, *integrity_failed]
+        )
+        lines.append(
+            "- Exact IDs and row-level evidence are retained in each configuration report."
+        )
     lines.extend(
         [
             "",
