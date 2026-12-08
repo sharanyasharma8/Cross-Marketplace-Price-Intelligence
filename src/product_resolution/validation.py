@@ -96,7 +96,9 @@ def validate_multiclass(rows: Sequence[MulticlassExample]) -> list[str]:
         if row.offer.product_entity_id is None:
             errors.append(f"missing product entity ID for offer_id={row.offer.offer_id}")
         elif row.label != row.offer.product_entity_id:
-            errors.append(f"multiclass label disagrees with entity ID for offer_id={row.offer.offer_id}")
+            errors.append(
+                f"multiclass label disagrees with entity ID for offer_id={row.offer.offer_id}"
+            )
         if not isinstance(row.unseen, bool):
             errors.append(f"invalid unseen flag for offer_id={row.offer.offer_id}")
     errors.extend(validate_offer_consistency(rows))
