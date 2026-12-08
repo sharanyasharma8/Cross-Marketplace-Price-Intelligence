@@ -10,6 +10,7 @@ from product_resolution.loader import (
     load_benchmark_split,
     load_multiclass,
     load_pairwise,
+    find_split_file,
 )
 from product_resolution.schema import BenchmarkConfig
 
@@ -150,3 +151,16 @@ def test_load_benchmark_split_resolves_partition(tmp_path: Path) -> None:
     write_rows(folder / "train_small.jsonl", [PAIR])
     rows = load_benchmark_split(tmp_path, config, "train")
     assert rows[0].pair_id == "a#b"
+
+
+def test_official_wdc_partition_names_are_resolved(tmp_path: Path) -> None:
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    folder = tmp_path / config.archive_name
+    folder.mkdir()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_train_small.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_valid_small.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_gs.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd050un_gs.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd100un_gs.json.gz").touch()
+    assert load_benchmark_split(tmp_path, config, "test")[0:0] == []
+    assert find_split_file(tmp_path, config, "test").name.endswith("rnd100un_gs.json.gz")

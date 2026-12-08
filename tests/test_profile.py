@@ -25,7 +25,7 @@ def test_profile_reports_measured_pairwise_counts() -> None:
     assert result["distinct_offer_count"] == 4
     assert result["positive_count"] == 1
     assert result["negative_count"] == 1
-    assert result["hard_negative_or_unseen_distribution"] == {False: 1, True: 1}
+    assert result["hard_negative_distribution"] == {False: 1, True: 1}
 
 
 def test_profile_writes_json_and_markdown(tmp_path: Path) -> None:
@@ -43,3 +43,30 @@ def test_profile_reports_text_statistics() -> None:
     result = profile_dataset([make_pair("a", "b")])
     assert result["text_length_chars"]["count"] == 2
     assert result["text_length_words"]["max"] > 0
+
+
+def test_multiclass_profile_reports_unseen_distribution() -> None:
+    from product_resolution.schema import MulticlassExample
+
+    config = BenchmarkConfig("multiclass", 80)
+    metadata = BenchmarkSplitMetadata(config, "test", "test.jsonl", "b" * 64)
+    rows = [
+        MulticlassExample(
+            Offer("a", "Acme", "Phone", "128 GB", "10", "USD", "p1", {}),
+            "p1",
+            False,
+            metadata,
+            {},
+        ),
+        MulticlassExample(
+            Offer("b", "Acme", "Phone", "128 GB", "11", "USD", "p2", {}),
+            "p2",
+            True,
+            metadata,
+            {},
+        ),
+    ]
+    profile = profile_dataset(rows)
+    assert profile["class_distribution"] == {"p1": 1, "p2": 1}
+    assert profile["unseen_distribution"] == {False: 1, True: 1}
+    assert "hard_negative_distribution" not in profile

@@ -234,3 +234,8 @@ def test_pairwise_and_multiclass_shared_offer_mismatch_is_detected(metadata) -> 
         )
     ]
     assert validate_task_consistency(pairwise, multiclass)
+
+
+def test_pairwise_rejects_reversed_pair_identifier() -> None:
+    errors = validate_pairwise([pair("b#a", "a", "b")])
+    assert any("does not match" in error for error in errors)
