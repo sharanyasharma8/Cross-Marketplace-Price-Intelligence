@@ -1,0 +1,56 @@
+name: Inspect classical unseen benchmark artifact
+
+on:
+  push:
+    branches:
+      - evaluation/classical-baselines-audit
+    paths:
+      - ".github/workflows/classical-artifact-review.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect-approved-artifact:
+    name: Inspect the nine-cell results and representative errors
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the existing empirical run artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          artifact_id=""
+          for attempt in $(seq 1 720); do
+            artifact_id="$(gh api "repos/$GH_REPOSITORY/actions/runs/48143529296/artifacts" \
+              --jq '.artifacts[]? | select(.name == "classical-wdc-unseen-16" and .expired == false) | .id' \
+              | head -n 1 || true)"
+            if [ -n "$artifact_id" ]; then
+              echo "Found empirical artifact ID: $artifact_id"
+              break
+            fi
+            sleep 20
+          done
+          test -n "$artifact_id"
+          echo "CLASSICAL_ARTIFACT_ID=$artifact_id" >> "$GITHUB_ENV"
+      - name: Download the existing nine-configuration results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48143529296 \
+            --repo ${{ github.repository }} \
+            --name classical-wdc-unseen-16 \
+            --dir classical-unseen-review
+      - name: Print metrics, provenance and held-out review pairs
+        run: |
+          set -euo pipefail
+          report="$(find classical-unseen-review -type f -name 'CLASSICAL_UNSEEN_RESULTS.md' -print -quit)"
+          test -n "$report"
+          echo "=== CLASSICAL_UNSEEN_RESULTS.md ==="
+          cat "$report"
+          echo "=== MACHINE-READABLE ARTIFACT FILES ==="
+          find classical-unseen-review -type f -name '*.json' -print | sort
