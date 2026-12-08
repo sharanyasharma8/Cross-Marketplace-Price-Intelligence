@@ -53,7 +53,9 @@ def profile_dataset(
         "offer_occurrences": len(offers),
         "distinct_offer_count": len(unique_offers),
         "distinct_product_entity_count": len(entities),
-        "duplicate_record_count": sum(count - 1 for count in signatures.values() if count > 1),
+        "duplicate_record_count": sum(
+            count - 1 for count in signatures.values() if count > 1
+        ),
         "missingness": {
             name: sum(
                 getattr(offer, name) is None or getattr(offer, name) == ""
