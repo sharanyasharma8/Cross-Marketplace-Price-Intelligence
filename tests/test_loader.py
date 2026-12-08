@@ -10,7 +10,6 @@ from product_resolution.loader import (
     load_benchmark_split,
     load_multiclass,
     load_pairwise,
-    find_split_file,
 )
 from product_resolution.schema import BenchmarkConfig
 
