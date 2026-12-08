@@ -1060,7 +1060,7 @@ def run_benchmark_matrix(
     _validate_seeds(seeds)
     _validate_model_config(model_config)
     configs = select_benchmark_configs(model_config, evaluation_modes)
-    selected_modes = ("unseen",)
+    selected_modes: tuple[EvaluationConfig, ...] = ("unseen",)
     is_full_matrix = False
     variants = [_variant_name(config) for config in configs]
     expected_count = 9
