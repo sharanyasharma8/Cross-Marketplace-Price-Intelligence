@@ -74,17 +74,17 @@ class DenseIndex:
                 dimension = self.vectors.shape[1]
                 if self.approximate and len(self.vectors) >= max(self.nlist * 10, 1000):
                     quantizer = faiss.IndexFlatIP(dimension)
-                    index: Any = faiss.IndexIVFFlat(
+                    faiss_index: Any = faiss.IndexIVFFlat(
                         quantizer, dimension, self.nlist, faiss.METRIC_INNER_PRODUCT
                     )
-                    index.train(self.vectors)
-                    index.nprobe = min(8, self.nlist)
+                    faiss_index.train(self.vectors)
+                    faiss_index.nprobe = min(8, self.nlist)
                     self.backend = "faiss_ivf"
                 else:
-                    index = faiss.IndexFlatIP(dimension)
+                    faiss_index = faiss.IndexFlatIP(dimension)
                     self.backend = "faiss_exact"
-                index.add(self.vectors)
-                self.index = index
+                faiss_index.add(self.vectors)
+                self.index = faiss_index
             except ImportError:
                 self.backend = "numpy_exact"
 
@@ -117,7 +117,7 @@ class DenseIndex:
         if query.shape[1] != self.vectors.shape[1]:
             raise ValueError("Query embedding dimension does not match the index.")
 
-        allowed = [index for index, value in enumerate(self.ids) if value not in blocked]
+        allowed = [position for position, value in enumerate(self.ids) if value not in blocked]
         if not allowed:
             return []
 
@@ -129,13 +129,14 @@ class DenseIndex:
             )
             scores, indices = self.index.search(query, count)
             ranked = [
-                (int(index), float(score))
-                for index, score in zip(indices[0], scores[0], strict=True)
-                if 0 <= int(index) < len(self.ids) and self.ids[int(index)] not in blocked
+                (int(row_index), float(score))
+                for row_index, score in zip(indices[0], scores[0], strict=True)
+                if 0 <= int(row_index) < len(self.ids)
+                and self.ids[int(row_index)] not in blocked
             ]
         else:
             scores = self.vectors @ query[0]
-            ranked = [(index, float(scores[index])) for index in allowed]
+            ranked = [(position, float(scores[position])) for position in allowed]
 
         ranked.sort(key=lambda item: (-item[1], self.ids[item[0]]))
         return [make_result(self.records[index], score) for index, score in ranked[:k]]
