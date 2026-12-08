@@ -27,9 +27,7 @@ from product_resolution.classical.structured import original_values
 from product_resolution.schema import PairwiseExample
 
 
-def _validated_arrays(
-    labels: np.ndarray, scores: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+def _validated_arrays(labels: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     raw_labels = np.asarray(labels)
     y_score = np.asarray(scores, dtype=np.float64)
     if raw_labels.ndim != 1 or y_score.ndim != 1 or raw_labels.shape != y_score.shape:
@@ -97,6 +95,7 @@ def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dic
         best = np.flatnonzero(f1_values == f1_values.max())
         threshold = float(thresholds[best[-1]])
     return threshold, binary_metrics(y_true, y_score, threshold)
+
 
 def precision_recall_data(labels: np.ndarray, scores: np.ndarray) -> dict[str, list[float]]:
     precision, recall, thresholds = precision_recall_curve(labels, scores)
