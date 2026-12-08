@@ -54,6 +54,14 @@ def _process_memory_bytes() -> tuple[int, str]:
         return 0, "unavailable"
 
 
+def _retrieval_record(row: dict[str, Any]) -> dict[str, Any]:
+    """Expose only the three identity fields declared by the WDC benchmark config."""
+    return {
+        key: row.get(key)
+        for key in ("offer_id", "brand", "title", "description")
+    }
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -191,6 +199,7 @@ def run(
     if not validation_queries or not test_queries:
         raise ValueError("WDC Block validation or test split contains no query offers.")
 
+    retrieval_table_b = [_retrieval_record(row) for row in table_b]
     methods = {
         "tfidf_word_char": TfidfIndex(),
         "bm25": BM25Index(),
@@ -229,11 +238,13 @@ def run(
 
     for name, index in methods.items():
         build_start = time.perf_counter()
-        index.fit(table_b)
+        index.fit(retrieval_table_b)
         build_seconds = time.perf_counter() - build_start
 
         validation_results = {
-            str(query["offer_id"]): index.search(query, k=VALIDATION_MAX_K)
+            str(query["offer_id"]): index.search(
+                _retrieval_record(query), k=VALIDATION_MAX_K
+            )
             for query in validation_queries
         }
         validation_metrics = evaluate_retrieval(
@@ -263,7 +274,9 @@ def run(
         max_test_k = max(test_k_values)
         test_start = time.perf_counter()
         test_results = {
-            str(query["offer_id"]): index.search(query, k=max_test_k)
+            str(query["offer_id"]): index.search(
+                _retrieval_record(query), k=max_test_k
+            )
             for query in test_queries
         }
         test_seconds = time.perf_counter() - test_start
@@ -340,7 +353,7 @@ def run(
             "size_bytes": archive_path.stat().st_size,
         },
         "protocol": {
-            "retrieval_features": ["brand", "title", "description", "category", "product_type"],
+            "retrieval_features": ["brand", "title", "description"],
             "excluded_retrieval_features": [
                 "offer_id",
                 "cluster_id",
