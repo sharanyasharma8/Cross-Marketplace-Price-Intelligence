@@ -166,6 +166,30 @@ def benchmark_configs(model_config: Mapping[str, Any] | None = None) -> list[Ben
     return configs
 
 
+
+def select_benchmark_configs(
+    model_config: Mapping[str, Any] | None = None,
+    evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
+) -> list[BenchmarkConfig]:
+    """Select approved modes from the unchanged, strictly validated 27-cell matrix."""
+    full_configs = benchmark_configs(model_config)
+    if evaluation_modes is None:
+        return full_configs
+    if not evaluation_modes:
+        raise ValueError("evaluation_modes must contain at least one official mode")
+    if len(evaluation_modes) != len(set(evaluation_modes)):
+        raise ValueError("evaluation_modes must be unique")
+    unknown = set(evaluation_modes) - set(EVALUATIONS)
+    if unknown:
+        raise ValueError(f"Unsupported evaluation modes: {sorted(unknown)}")
+    requested = set(evaluation_modes)
+    selected = [config for config in full_configs if config.evaluation in requested]
+    expected = len(CORNER_CASES) * len(DEVELOPMENT_SIZES) * len(requested)
+    if len(selected) != expected:
+        raise ValueError(f"Expected {expected} selected variants, got {len(selected)}")
+    return selected
+
+
 def _validate_seeds(seeds: tuple[int, ...]) -> None:
     if not seeds:
         raise ValueError("At least one random seed is required")
@@ -226,6 +250,9 @@ def _implementation_provenance() -> dict[str, Any]:
         load_benchmark_split,
     )
     source_paths = {Path(__file__).resolve()}
+    provenance_path = Path(__file__).with_name("provenance.py")
+    if provenance_path.is_file():
+        source_paths.add(provenance_path.resolve())
     for source_object in source_objects:
         source_file = inspect.getsourcefile(source_object)
         if source_file:
@@ -368,14 +395,10 @@ def _run_one_model(
     write_json(model_dir / "precision_recall_curve.json", _json_safe(curve))
     write_json(model_dir / "confusion_matrix.json", metrics["confusion_matrix"])
     _save_confusion_matrix(model_dir / "confusion_matrix.png", metrics["confusion_matrix"])
-    write_json(
-        model_dir / "error_examples.json",
-        error_examples(test, labels, scores, threshold),
-    )
-    write_json(
-        model_dir / "negative_diagnostics.json",
-        negative_diagnostics(test, labels, scores, threshold),
-    )
+    errors = error_examples(test, labels, scores, threshold)
+    diagnostics = negative_diagnostics(test, labels, scores, threshold)
+    write_json(model_dir / "error_examples.json", errors)
+    write_json(model_dir / "negative_diagnostics.json", diagnostics)
     _save_pr_curve(model_dir / "precision_recall_curve.png", curve)
     importance = model.feature_importance() if hasattr(model, "feature_importance") else {}
     if importance:
@@ -397,6 +420,8 @@ def _run_one_model(
         "parameters": _json_safe(parameters),
         "model_artifact": str(model_path),
         "feature_importance": _json_safe(importance),
+        "error_examples": errors,
+        "negative_diagnostics": diagnostics,
     }
 
 
@@ -429,60 +454,116 @@ def _format_metric(value: float | None, std: float | None = None) -> str:
     return f"{value:.4f} ± {std:.4f}"
 
 
+
+def _report_text(value: Any, limit: int = 72) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) > limit:
+        text = text[: limit - 1] + "…"
+    return text.replace("|", "\\|")
+
+
+def _report_side(side: Mapping[str, Any]) -> str:
+    return " / ".join(
+        _report_text(side.get(field), 48)
+        for field in ("brand", "title", "description")
+    )
+
+
 def _render_comparison_report(
     all_results: Mapping[str, Mapping[str, Any]],
     seeds: tuple[int, ...],
     matrix_signature: str,
+    evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
 ) -> str:
+    full_matrix = evaluation_modes is None
+    selected_modes = EVALUATIONS if evaluation_modes is None else evaluation_modes
+    expected_selected = 27 if full_matrix else 9 * len(selected_modes)
     lines = [
-        "# Classical WDC Products pairwise baseline comparison",
+        "# Classical WDC Products pairwise baseline results",
         "",
-        f"- Matrix signature: `{matrix_signature}`",
-        f"- Configurations completed: {len(all_results)} / 27",
+        f"- Matrix signature: {matrix_signature}",
+        f"- Run scope: {'full official matrix' if full_matrix else 'evaluation-mode subset'}",
+        f"- Evaluation modes executed: {', '.join(selected_modes)}",
+        f"- Selected configurations completed: {len(all_results)} / {expected_selected}",
+        "- Official full-matrix configurations: 27",
+        f"- Full 27-cell matrix completed: {'yes' if full_matrix and len(all_results) == 27 else 'no'}",
         f"- Random seeds: {', '.join(str(seed) for seed in seeds)}",
-        "- Evaluation: fixed official test partition per matrix variant; no test-based selection",
+        "- Test partitions are scored only after all learned-model selection and thresholds are frozen.",
         "",
-        "## Test-set comparison",
-        "",
-        (
-            "| Variant | Baseline | N | Positive / negative support | Precision | Recall | "
-            "F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |"
-        ),
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    metric_names = (
-        "precision",
-        "recall",
-        "f1",
-        "pr_auc",
-        "roc_auc",
-        "false_positive_rate",
-        "false_negative_rate",
+    if not full_matrix:
+        lines.extend(
+            [
+                "This is an explicitly scoped subset experiment, not completion of the 27-cell matrix.",
+                "The full matrix definition remains 3 corner-case proportions × 3 development sizes × 3 evaluation modes.",
+                "",
+            ]
+        )
+    if selected_modes == ("unseen",):
+        lines.extend(
+            [
+                "## Why unseen mode was selected",
+                "",
+                "Only the nine unseen configurations are included. The independent WDC data-quality assessment found that all nine unseen partitions pass cross-split offer/pair disjointness, while the nine seen and nine half-seen configurations contain cross-partition overlaps. Those 18 cells are excluded; no records are filtered, reassigned or regenerated.",
+                "For every selected cell, unseen entity membership is revalidated against train plus validation. Pairwise row integrity and all train/validation/test overlap checks are then repeated before any model fitting.",
+                "",
+            ]
+        )
+    metrics = (
+        "precision", "recall", "f1", "pr_auc", "roc_auc",
+        "false_positive_rate", "false_negative_rate",
     )
-
+    lines.extend(
+        [
+            "## Held-out test comparison",
+            "",
+            "| Variant | Baseline | N | Positive / negative support | Predicted positive / negative | TN / FP / FN / TP | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
     for variant, result in all_results.items():
         for rule, exact in result["exact_match"].items():
-            metrics = exact["test"]
+            item = exact["test"]
+            cm = item["confusion_matrix"]
             lines.append(
-                f"| {variant} | exact:{rule} | {metrics['n_examples']} | "
-                f"{metrics['positive_support']} / {metrics['negative_support']} | "
-                + " | ".join(_format_metric(metrics[name]) for name in metric_names)
+                f"| {variant} | exact:{rule} | {item['n_examples']} | "
+                f"{item['positive_support']} / {item['negative_support']} | "
+                f"{item['predicted_positive']} / {item['predicted_negative']} | "
+                f"{cm['tn']} / {cm['fp']} / {cm['fn']} / {cm['tp']} | "
+                + " | ".join(_format_metric(item[name]) for name in metrics)
                 + " |"
             )
         for model_name, model_result in result["models"].items():
             runs = model_result["runs"]
-            support = runs[0]["test"] if runs else {}
+            first = runs[0]["test"] if runs else {}
             summary = model_result["summary"]
+
+            def count_summary(field: str) -> str:
+                values = [float(run["test"][field]) for run in runs]
+                if not values:
+                    return "n/a"
+                std = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
+                return _format_metric(float(np.mean(values)), std)
+
+            cm_values = {
+                key: [float(run["test"]["confusion_matrix"][key]) for run in runs]
+                for key in ("tn", "fp", "fn", "tp")
+            }
+            cm_summary = " / ".join(
+                _format_metric(
+                    float(np.mean(values)),
+                    float(np.std(values, ddof=1)) if len(values) > 1 else 0.0,
+                )
+                for values in (cm_values[key] for key in ("tn", "fp", "fn", "tp"))
+            )
             lines.append(
-                f"| {variant} | {model_name} | {support.get('n_examples', 'n/a')} | "
-                f"{support.get('positive_support', 'n/a')} / "
-                f"{support.get('negative_support', 'n/a')} | "
+                f"| {variant} | {model_name} | {first.get('n_examples', 'n/a')} | "
+                f"{first.get('positive_support', 'n/a')} / {first.get('negative_support', 'n/a')} | "
+                f"{count_summary('predicted_positive')} / {count_summary('predicted_negative')} | "
+                f"{cm_summary} | "
                 + " | ".join(
-                    _format_metric(
-                        summary[name]["mean"],
-                        summary[name]["std"],
-                    )
-                    for name in metric_names
+                    _format_metric(summary[name]["mean"], summary[name]["std"])
+                    for name in metrics
                 )
                 + " |"
             )
@@ -490,60 +571,136 @@ def _render_comparison_report(
     lines.extend(
         [
             "",
-            "## Methodology and interpretation",
+            "## Archive and partition provenance",
             "",
-            "- Exact rules use fixed identity-only comparisons and have no learned threshold.",
-            (
-                "- TF-IDF plus logistic regression, Random Forest and XGBoost are fitted on "
-                "training data; their hyperparameters and thresholds are selected using "
-                "validation data only."
-            ),
-            (
-                "- TF-IDF vocabularies are fitted on training offers only. All predictive "
-                "features use brand, title and description; prices, currency, identifiers, "
-                "labels, cluster IDs, source metadata and hard-negative flags are excluded."
-            ),
-            (
-                "- Training class imbalance is handled using balanced logistic regression "
-                "and Random Forest weights, plus XGBoost `scale_pos_weight` derived only "
-                "from training labels."
-            ),
-            (
-                "- For learned models, metric values are the mean across configured seeds "
-                "and the displayed ± value is the sample standard deviation. Exact-rule "
-                "metrics are single deterministic evaluations."
-            ),
-            (
-                "- Precision, recall, F1, false-positive rate and false-negative rate use "
-                "the positive match class (label 1). PR-AUC is average precision, not "
-                "trapezoidal area; ROC-AUC is undefined and recorded as null for a one-class "
-                "test split."
-            ),
-            (
-                "- Each metric JSON records example count, positive/negative supports, "
-                "predicted-class counts, confusion-matrix cells and denominator counts."
-            ),
-            (
-                "- Completed variants are reusable only when benchmark config, seeds, "
-                "source-file checksums, source-code checksums and relevant package versions "
-                "match the saved run signature."
-            ),
+            "| Variant | Archive | Archive SHA-256 | Archive bytes | ZIP CRC |",
+            "|---|---|---|---:|---|",
+        ]
+    )
+    for variant, result in all_results.items():
+        archive = result.get("dataset_provenance", {}).get("archive", {})
+        lines.append(
+            f"| {variant} | {_report_text(archive.get('name', 'not supplied'))} | "
+            f"{_report_text(archive.get('sha256', 'not supplied'), 64)} | "
+            f"{archive.get('size_bytes', 'n/a')} | {_report_text(archive.get('zip_crc', 'not supplied'))} |"
+        )
+    lines.extend(
+        [
             "",
-            "## Limitations",
+            "| Variant | Split | Partition file | Rows | Partition SHA-256 |",
+            "|---|---|---|---:|---|",
+        ]
+    )
+    for variant, result in all_results.items():
+        partitions = result.get("dataset_provenance", {}).get("partitions", {})
+        for split in ("train", "validation", "test"):
+            item = partitions.get(split, {})
+            lines.append(
+                f"| {variant} | {split} | {_report_text(item.get('path', 'not supplied'))} | "
+                f"{item.get('rows', 'n/a')} | {_report_text(item.get('sha256', 'not supplied'), 64)} |"
+            )
+
+    lines.extend(
+        [
             "",
-            (
-                "Synthetic unit fixtures validate implementation behaviour only. They are "
-                "not WDC benchmark evidence. This report contains empirical comparisons "
-                "only after the official source partitions have been loaded and all 27 matrix "
-                "cells have completed. Missing or ambiguous partitions must fail visibly; "
-                "no substitute or estimated result is permitted."
-            ),
+            "## Hard-negative versus random-negative diagnostics",
+            "",
+            "Rates use negative test pairs as the denominator. Learned-model counts pool seeds on the same fixed test records, so those counts describe repeated model fits rather than independent observations.",
+            "",
+            "| Variant | Baseline | Hard negatives: FP / N (FPR) | Random negatives: FP / N (FPR) |",
+            "|---|---|---:|---:|",
+        ]
+    )
+    for variant, result in all_results.items():
+        for rule, exact in result["exact_match"].items():
+            diagnostics = exact.get("negative_diagnostics", {})
+            cells = []
+            for group in ("hard_negative", "random_negative"):
+                item = diagnostics.get(group, {})
+                cells.append(
+                    f"{item.get('false_positives', 'n/a')} / {item.get('count', 'n/a')} "
+                    f"({_format_metric(item.get('false_positive_rate'))})"
+                )
+            lines.append(f"| {variant} | exact:{rule} | {cells[0]} | {cells[1]} |")
+        for name, model_result in result["models"].items():
+            cells = []
+            for group in ("hard_negative", "random_negative"):
+                count = sum(
+                    run.get("negative_diagnostics", {}).get(group, {}).get("count", 0)
+                    for run in model_result["runs"]
+                )
+                false_positives = sum(
+                    run.get("negative_diagnostics", {}).get(group, {}).get("false_positives", 0)
+                    for run in model_result["runs"]
+                )
+                rate = false_positives / count if count else None
+                cells.append(
+                    f"{false_positives} / {count} ({_format_metric(rate)})"
+                    if count else "n/a"
+                )
+            lines.append(f"| {variant} | {name} | {cells[0]} | {cells[1]} |")
+
+    lines.extend(
+        [
+            "",
+            "## Actual held-out error examples",
+            "",
+            "False positives are ordered by highest predicted match score; false negatives by lowest predicted match score. Learned examples retain the seed that produced the error. Diagnostic labels are heuristic review hints, not adjudicated root causes.",
+            "",
+            "| Variant | Baseline | Seed | Error | Pair ID | Score | Diagnostic | Hard negative | Left: brand / title / description | Right: brand / title / description |",
+            "|---|---|---:|---|---|---:|---|---|---|---|",
+        ]
+    )
+    for variant, result in all_results.items():
+        error_runs: list[tuple[str, str, list[dict[str, Any]]]] = []
+        for rule, exact in result["exact_match"].items():
+            error_runs.append(("exact:" + rule, "fixed", exact.get("error_examples", [])))
+        for name, model_result in result["models"].items():
+            for run in model_result["runs"]:
+                error_runs.append(
+                    (name, str(run.get("seed", "unknown")), run.get("error_examples", []))
+                )
+        for name, seed, examples in error_runs:
+            for error_type in ("false_positive", "false_negative"):
+                selected = [x for x in examples if x.get("error_type") == error_type]
+                selected.sort(
+                    key=lambda x: float(x.get("score", 0.0)),
+                    reverse=error_type == "false_positive",
+                )
+                for item in selected[:2]:
+                    original = item.get("original_values", {})
+                    lines.append(
+                        f"| {variant} | {name} | {seed} | {error_type} | "
+                        f"{_report_text(item.get('pair_id'))} | {float(item.get('score', 0.0)):.4f} | "
+                        f"{_report_text(item.get('diagnostic'))} | "
+                        f"{'yes' if item.get('is_hard_negative') else 'no'} | "
+                        f"{_report_side(original.get('left', {}))} | "
+                        f"{_report_side(original.get('right', {}))} |"
+                    )
+
+    lines.extend(
+        [
+            "",
+            "## Protocol and interpretation",
+            "",
+            "- Predictive inputs are limited to brand, title and description. IDs, labels, split/evaluation metadata, source metadata, prices/currency and hard-negative flags are excluded from feature builders.",
+            "- Word and character TF-IDF vocabularies are fitted on training offers only; regularization and thresholds are selected on validation.",
+            "- The existing Magellan-style structured representation feeds Random Forest and XGBoost; class weights and scale_pos_weight are derived from training labels only.",
+            "- Candidate settings and XGBoost early stopping are chosen on validation only. Test data is not passed to fitting, vocabulary construction or selection.",
+            "- All learned models and thresholds are frozen before test predictions. Exact-match rules are deterministic.",
+            "- Learned-model metrics, predicted counts and confusion cells are mean ± sample standard deviation across seeds. Exact rules are single deterministic evaluations.",
+            "- PR-AUC is average precision, not trapezoidal area. ROC-AUC is null for one-class test partitions.",
+            "- Generated error labels are heuristics. The displayed examples support human review of product variants, specification conflicts, aliases and incomplete records.",
+            "",
+            "## Limitations and reproduction",
+            "",
+            "Archive digests are pinned from the independent data-quality acquisition; WDC does not publish upstream checksums. ZIP CRC, download-manifest records, extraction manifests and selected partition hashes are verified before fitting.",
+            "Three seeds provide descriptive variability estimates, not a significance test. This report excludes the 18 integrity-blocked seen/half-seen configurations and must not be represented as a completed 27-cell matrix.",
+            "Any archive, extraction or partition hash mismatch fails before fitting; no synthetic or estimated results are substituted.",
             "",
         ]
     )
     return "\n".join(lines)
-
-
 def run_variant(
     config: BenchmarkConfig,
     train: list[PairwiseExample],
@@ -553,6 +710,7 @@ def run_variant(
     seeds: tuple[int, ...] = SEEDS,
     model_config: dict[str, Any] | None = None,
     overwrite: bool = False,
+    archive_provenance: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train/evaluate one matrix cell, preserving completed outputs by default."""
     if config.task != "pairwise":
@@ -567,13 +725,14 @@ def run_variant(
     variant_dir = output_root / _variant_name(config)
     model_config = model_config or {}
     source_metadata = _source_metadata(train, validation, test)
+    dataset_provenance = {"splits": source_metadata, **dict(archive_provenance or {})}
     implementation = _implementation_provenance()
     run_signature = _signature(
         {
             "benchmark": config.__dict__,
             "seeds": seeds,
             "model_config": model_config,
-            "dataset_provenance": source_metadata,
+            "dataset_provenance": dataset_provenance,
             "implementation": implementation,
         }
     )
@@ -589,6 +748,8 @@ def run_variant(
             artifact_paths = [variant_dir / "dataset_provenance.json"]
             exact_artifacts = (
                 "predictions.jsonl",
+                "error_examples.json",
+                "negative_diagnostics.json",
                 "metrics.json",
                 "validation_metrics.json",
                 "precision_recall_curve.json",
@@ -717,11 +878,19 @@ def run_variant(
     test_predictions = exact_match_predictions(test)
     exact_results: dict[str, Any] = {}
     for rule in RULE_NAMES:
+        rule_errors = error_examples(
+            test, labels_test, test_predictions[rule].astype(float), 0.5
+        )
+        rule_diagnostics = negative_diagnostics(
+            test, labels_test, test_predictions[rule].astype(float), 0.5
+        )
         exact_results[rule] = {
             "validation": _json_safe(
                 binary_metrics(labels_validation, validation_predictions[rule], 0.5)
             ),
             "test": _json_safe(binary_metrics(labels_test, test_predictions[rule], 0.5)),
+            "error_examples": rule_errors,
+            "negative_diagnostics": rule_diagnostics,
         }
         rule_dir = variant_dir / "exact_match" / rule
         rule_dir.mkdir(parents=True, exist_ok=True)
@@ -734,6 +903,8 @@ def run_variant(
         )
         write_json(rule_dir / "metrics.json", exact_results[rule]["test"])
         write_json(rule_dir / "validation_metrics.json", exact_results[rule]["validation"])
+        write_json(rule_dir / "error_examples.json", rule_errors)
+        write_json(rule_dir / "negative_diagnostics.json", rule_diagnostics)
         rule_curve = precision_recall_data(labels_test, test_predictions[rule].astype(float))
         write_json(rule_dir / "precision_recall_curve.json", rule_curve)
         _save_pr_curve(rule_dir / "precision_recall_curve.png", rule_curve)
@@ -749,14 +920,14 @@ def run_variant(
     source_metadata = _source_metadata(train, validation, test)
     _atomic_json(
         variant_dir / "dataset_provenance.json",
-        {"benchmark": config.__dict__, "splits": source_metadata},
+        {"benchmark": config.__dict__, **dataset_provenance},
     )
 
     result: dict[str, Any] = {
         "status": "running",
         "run_signature": run_signature,
         "benchmark": config.__dict__,
-        "dataset_provenance": source_metadata,
+        "dataset_provenance": dataset_provenance,
         "model_config": model_config,
         "seeds": list(seeds),
         "metric_definitions": METRIC_DEFINITIONS,
@@ -789,23 +960,57 @@ def run_benchmark_matrix(
     seeds: tuple[int, ...] = SEEDS,
     model_config: dict[str, Any] | None = None,
     overwrite: bool = False,
+    evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
+    archive_provenance: Mapping[str, Mapping[str, Any]] | None = None,
+    report_path: Path | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Run/resume all 27 variants and persist a completion manifest."""
+    """Run/resume all 27 official cells or a separately signed evaluation subset."""
     _validate_seeds(seeds)
     _validate_model_config(model_config)
-    configs = benchmark_configs(model_config)
+    configs = select_benchmark_configs(model_config, evaluation_modes)
+    selected_modes = tuple(
+        mode for mode in EVALUATIONS if evaluation_modes is None or mode in evaluation_modes
+    )
+    is_full_matrix = evaluation_modes is None
+    variants = [_variant_name(config) for config in configs]
+    expected_count = 27 if is_full_matrix else 9 * len(selected_modes)
+    if len(configs) != expected_count:
+        raise ValueError(f"Selected run expected {expected_count} variants, got {len(configs)}")
+    if archive_provenance is not None:
+        missing = set(variants) - set(archive_provenance)
+        if missing:
+            raise ValueError(f"Missing archive/partition provenance for {sorted(missing)}")
+
     output_root.mkdir(parents=True, exist_ok=True)
     manifest_path = output_root / "matrix_manifest.json"
     implementation = _implementation_provenance()
+    archive_evidence = dict(archive_provenance or {})
     matrix_signature = _signature(
         {
             "matrix": (model_config or {}).get("benchmark_matrix", {}),
             "seeds": seeds,
             "model_config": model_config or {},
-            "variants": [_variant_name(config) for config in configs],
+            "run_scope": "full_27" if is_full_matrix else "evaluation_mode_subset",
+            "evaluation_modes": selected_modes,
+            "variants": variants,
+            "archive_provenance": archive_evidence,
             "implementation": implementation,
         }
     )
+    context = {
+        "run_signature": matrix_signature,
+        "run_scope": "full_27" if is_full_matrix else "evaluation_mode_subset",
+        "evaluation_modes": list(selected_modes),
+        "is_full_matrix": is_full_matrix,
+        "full_matrix_expected_variant_count": 27,
+        "expected_variant_count": expected_count,
+        "expected_variants": variants,
+        "seeds": list(seeds),
+        "model_config": model_config or {},
+        "archive_provenance": archive_evidence,
+        "implementation": implementation,
+    }
+
     manifest: dict[str, Any] = {}
     if manifest_path.exists():
         try:
@@ -818,53 +1023,76 @@ def run_benchmark_matrix(
                 "Use --overwrite after reviewing it."
             )
     else:
-        aggregate_paths = [
-            output_root / name
-            for name in (
-                "exact_match.json",
-                "tfidf_results.json",
-                "magellan_results.json",
-                "xgboost_results.json",
-            )
-        ]
-        if any(path.exists() for path in aggregate_paths) and not overwrite:
+        aggregates = (
+            "exact_match.json",
+            "tfidf_results.json",
+            "magellan_results.json",
+            "xgboost_results.json",
+        )
+        if any((output_root / name).exists() for name in aggregates) and not overwrite:
             raise FileExistsError(
-                "Aggregate classical result files exist without a matching matrix manifest; "
-                "use --overwrite after reviewing the existing results."
+                "Aggregate result files exist without a matching matrix manifest; "
+                "use --overwrite after reviewing existing results."
             )
-
     if overwrite:
         manifest = {}
-    completed_variants = (
+    completed = (
         set(manifest.get("completed_variants", []))
         if manifest.get("run_signature") == matrix_signature
         else set()
     )
+
+    # Load and validate all selected partitions before the first model fit.
+    loaded: dict[
+        str,
+        tuple[list[PairwiseExample], list[PairwiseExample], list[PairwiseExample]],
+    ] = {}
+    for config in configs:
+        variant = _variant_name(config)
+        train = load_split(config, "train")
+        validation = load_split(config, "validation")
+        test = load_split(config, "test")
+        _validate_split(train, config, "train")
+        _validate_split(validation, config, "validation")
+        _validate_split(test, config, "test")
+        raise_for_errors(validate_splits(train, validation, test, config.evaluation))
+
+        if archive_provenance is not None:
+            partitions = archive_provenance[variant].get("partitions", {})
+            observed = _source_metadata(train, validation, test)
+            for split in ("train", "validation", "test"):
+                expected = partitions.get(split, {})
+                current = observed[split]
+                if (
+                    expected.get("sha256") not in current["source_sha256"]
+                    or expected.get("path") not in current["source_files"]
+                    or expected.get("rows") != current["rows"]
+                ):
+                    raise ValueError(
+                        f"Loaded {split} partition provenance disagrees with approved "
+                        f"archive/extraction evidence for {variant}"
+                    )
+        loaded[variant] = (train, validation, test)
+
     _atomic_json(
         manifest_path,
         {
+            **context,
             "status": "running",
-            "run_signature": matrix_signature,
-            "expected_variants": [_variant_name(config) for config in configs],
-            "completed_variants": sorted(completed_variants),
-            "seeds": list(seeds),
-            "model_config": model_config or {},
-            "implementation": implementation,
+            "completed_variants": sorted(completed),
+            "full_matrix_complete": False,
         },
     )
-
-    all_results: dict[str, dict[str, Any]] = {}
-    result_files: dict[str, dict[str, Any]] = {
+    results: dict[str, dict[str, Any]] = {}
+    outputs: dict[str, dict[str, Any]] = {
         "exact_match": {},
         "tfidf_results": {},
         "magellan_results": {},
         "xgboost_results": {},
     }
     for config in configs:
-        train = load_split(config, "train")
-        validation = load_split(config, "validation")
-        test = load_split(config, "test")
         variant = _variant_name(config)
+        train, validation, test = loaded[variant]
         result = run_variant(
             config,
             train,
@@ -874,54 +1102,50 @@ def run_benchmark_matrix(
             seeds,
             model_config,
             overwrite=overwrite,
+            archive_provenance=archive_evidence.get(variant),
         )
-        all_results[variant] = result
-        result_files["exact_match"][variant] = result["exact_match"]
+        results[variant] = result
+        outputs["exact_match"][variant] = result["exact_match"]
         for key, target in (
             ("tfidf", "tfidf_results"),
             ("magellan_random_forest", "magellan_results"),
             ("xgboost", "xgboost_results"),
         ):
-            result_files[target][variant] = result["models"][key]
-        completed_variants.add(variant)
+            outputs[target][variant] = result["models"][key]
+        completed.add(variant)
         _atomic_json(
             manifest_path,
             {
+                **context,
                 "status": "running",
-                "run_signature": matrix_signature,
-                "expected_variants": [_variant_name(item) for item in configs],
-                "completed_variants": sorted(completed_variants),
-                "seeds": list(seeds),
-                "model_config": model_config or {},
-                "implementation": implementation,
+                "completed_variants": sorted(completed),
+                "full_matrix_complete": False,
             },
         )
 
-    for name, result_content in result_files.items():
-        _atomic_json(output_root / f"{name}.json", result_content)
-    report_path = output_root / "classical_comparison_report.md"
-    report_path.write_text(
-        _render_comparison_report(all_results, seeds, matrix_signature),
+    for name, content in outputs.items():
+        _atomic_json(output_root / f"{name}.json", content)
+    final_report = report_path or output_root / "classical_comparison_report.md"
+    final_report.parent.mkdir(parents=True, exist_ok=True)
+    final_report.write_text(
+        _render_comparison_report(results, seeds, matrix_signature, evaluation_modes),
         encoding="utf-8",
     )
     _atomic_json(
         manifest_path,
         {
+            **context,
             "status": "complete",
-            "run_signature": matrix_signature,
-            "expected_variants": [_variant_name(config) for config in configs],
-            "completed_variants": sorted(completed_variants),
-            "seeds": list(seeds),
-            "model_config": model_config or {},
-            "implementation": implementation,
+            "completed_variants": sorted(completed),
+            "full_matrix_complete": bool(is_full_matrix and len(completed) == 27),
             "metric_definitions": METRIC_DEFINITIONS,
             "summary_files": [
                 "exact_match.json",
                 "tfidf_results.json",
                 "magellan_results.json",
                 "xgboost_results.json",
-                "classical_comparison_report.md",
+                str(final_report),
             ],
         },
     )
-    return all_results
+    return results
