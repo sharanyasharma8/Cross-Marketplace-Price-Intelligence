@@ -109,7 +109,12 @@ def validate_split_overlap(
     other_name: str,
     train_name: str = "train",
 ) -> list[str]:
-    """Check offer, pair-ID, and unordered pair disjointness across two splits."""
+    """Check offer/pair disjointness; same product entities may span splits.
+
+    WDC seen and half-seen evaluations deliberately share entity IDs between
+    development and test. Only repeated offer IDs, pair IDs, or unordered pairs
+    are leakage checks here; evaluation mode validates the entity-membership ratio.
+    """
 
     errors: list[str] = []
     train_ids = {offer.offer_id for offer in _offers(train)}
