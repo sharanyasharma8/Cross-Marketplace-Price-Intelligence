@@ -6,9 +6,9 @@ import json
 import math
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast, Literal
 
-import joblib
+import joblib  # type: ignore[import-untyped]
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -22,13 +22,19 @@ from product_resolution.classical.evaluation import (
 from product_resolution.classical.exact import RULE_NAMES, exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.tfidf import fit_tfidf_model
-from product_resolution.schema import BenchmarkConfig, PairwiseExample, SplitName
+from product_resolution.schema import (
+    BenchmarkConfig,
+    DevelopmentSize,
+    EvaluationConfig,
+    PairwiseExample,
+    SplitName,
+)
 from product_resolution.validation import raise_for_errors, validate_splits
 
 SEEDS = (42, 123, 2026)
-CORNER_CASES = (20, 50, 80)
-DEVELOPMENT_SIZES = ("small", "medium", "large")
-EVALUATIONS = ("seen", "half-seen", "unseen")
+CORNER_CASES: tuple[Literal[20, 50, 80], ...] = (20, 50, 80)
+DEVELOPMENT_SIZES: tuple[DevelopmentSize, ...] = ("small", "medium", "large")
+EVALUATIONS: tuple[EvaluationConfig, ...] = ("seen", "half-seen", "unseen")
 
 
 def benchmark_configs() -> list[BenchmarkConfig]:
@@ -220,10 +226,9 @@ def run_variant(
     labels_test = np.asarray([item.label for item in test], dtype=np.int8)
 
     exact_results: dict[str, Any] = {}
-    for rule, validation_predictions, test_predictions in [
-        (name, *[exact_match_predictions(split)[name] for split in (validation, test)])
-        for name in RULE_NAMES
-    ]:
+    for rule in RULE_NAMES:
+        validation_predictions = exact_match_predictions(validation)[rule]
+        test_predictions = exact_match_predictions(test)[rule]
         exact_results[rule] = {
             "validation": _json_safe(
                 binary_metrics(labels_validation, validation_predictions, 0.5)
@@ -285,8 +290,14 @@ def run_variant(
             validation,
             seed,
             tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))),
-            tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
-            tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
+            cast(
+                tuple[int, int],
+                tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
+            ),
+            cast(
+                tuple[int, int],
+                tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
+            ),
         )
         result["models"]["tfidf"]["runs"].append(
             _run_one_model("tfidf", tfidf_model, test, variant_dir, seed)
@@ -312,7 +323,7 @@ def run_variant(
     for model_results in result["models"].values():
         model_results["summary"] = _summarize_runs(model_results["runs"])
     write_json(variant_dir / "variant_results.json", _json_safe(result))
-    return _json_safe(result)
+    return cast(dict[str, Any], _json_safe(result))
 
 
 def run_benchmark_matrix(
@@ -323,7 +334,7 @@ def run_benchmark_matrix(
 ) -> dict[str, dict[str, Any]]:
     """Run all 27 configurations using a caller-supplied shared-contract loader."""
     all_results: dict[str, dict[str, Any]] = {}
-    result_files = {
+    result_files: dict[str, dict[str, Any]] = {
         "exact_match": {},
         "tfidf_results": {},
         "magellan_results": {},
