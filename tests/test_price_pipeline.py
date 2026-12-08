@@ -230,7 +230,6 @@ def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_pric
     assert merged["inferred"] is False
 
 
-
 def test_pipeline_rejects_conflicting_candidate_snapshots_for_same_offer_id():
     import pytest
 
