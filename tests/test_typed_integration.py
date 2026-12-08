@@ -154,7 +154,7 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     assert output_path.exists()
     loaded = json.loads(output_path.read_text(encoding="utf-8"))
     assert loaded["clustering"]["offer_count"] == 4
-    assert loaded["historical_price_comparisons"]
+    assert loaded["observed_offer_price_summaries"]
     assert result["calibration"]["validation"]["brier_score"] >= 0
     assert (
         result["decision_policy"]["match_threshold"] > result["decision_policy"]["reject_threshold"]
