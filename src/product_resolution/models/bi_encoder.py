@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
+from numpy.typing import NDArray
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
@@ -67,24 +68,24 @@ class TransformerBiEncoder(TransformerModule):
     def encode_offer_tensors(self, offers: Sequence[Offer]) -> Tensor:
         return self.encode_texts_tensor([offer_identity_text(offer) for offer in offers])
 
-    def encode_offers(self, offers: Sequence[Offer]) -> np.ndarray:
+    def encode_offers(self, offers: Sequence[Offer]) -> NDArray[np.float32]:
         """Encode offers in input order, batching large catalogues efficiently."""
         rows = list(offers)
         if not rows:
-            return np.empty((0, self.model_config.embedding_dim), dtype=np.float32)
+            return cast(NDArray[np.float32], np.empty((0, self.model_config.embedding_dim), dtype=np.float32))
         was_training = self.training
         self.eval()
-        batches: list[np.ndarray] = []
+        batches: list[NDArray[np.float32]] = []
         try:
             with torch.no_grad():
                 for start in range(0, len(rows), self.model_config.batch_size):
                     embeddings = self.encode_offer_tensors(
                         rows[start : start + self.model_config.batch_size]
                     )
-                    batches.append(embeddings.detach().cpu().numpy().astype(np.float32, copy=False))
+                    batches.append(cast(NDArray[np.float32], embeddings.detach().cpu().numpy().astype(np.float32, copy=False)))
         finally:
             self.train(was_training)
-        result = np.concatenate(batches, axis=0)
+        result = cast(NDArray[np.float32], np.concatenate(batches, axis=0))
         if result.shape != (len(rows), self.model_config.embedding_dim):
             raise RuntimeError("Bi-encoder returned an unexpected embedding shape")
         if not np.isfinite(result).all():
@@ -94,7 +95,7 @@ class TransformerBiEncoder(TransformerModule):
             raise ValueError("Bi-encoder embeddings are not L2-normalized")
         return result
 
-    def forward(self, offers: Sequence[Offer]) -> np.ndarray:
+    def forward(self, offers: Sequence[Offer]) -> NDArray[np.float32]:
         """Callable adapter used by the dense retrieval index."""
         return self.encode_offers(offers)
 
