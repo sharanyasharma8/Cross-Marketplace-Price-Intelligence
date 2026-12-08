@@ -117,6 +117,11 @@ def _validate_model_config(model_config: Mapping[str, Any] | None) -> None:
             "price",
             "price_currency",
             "priceCurrency",
+            "category",
+            "product_type",
+            "model_number",
+            "specifications",
+            "attributes",
         }
         forbidden = set(policy.get("forbidden_predictive_fields", ()))
         missing = required_forbidden - forbidden

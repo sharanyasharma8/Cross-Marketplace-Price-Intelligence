@@ -26,9 +26,9 @@ The only predictive offer attributes permitted for every classical matcher are:
 
 The exact rules, TF-IDF vectorizers, and structured Magellan-style feature builder all use the explicit `identity` offer profile. Prices and currency are not model features. The structured baselines no longer calculate price gaps, currency compatibility or price missingness.
 
-The following fields are excluded from all predictive feature representations: offer IDs, pair IDs, pair labels, cluster/product entity IDs, source fields, source-file metadata, split/evaluation metadata, hard-negative flags, prices and currency. IDs and entity IDs are used only by the shared partition checks and audit outputs; labels are used only as targets and metrics. Hard-negative flags are used only for post-evaluation negative diagnostics.
+The following fields are excluded from all predictive feature representations: offer IDs, pair IDs, pair labels, cluster/product entity IDs, source fields, source-file metadata, split/evaluation metadata, hard-negative flags, prices and currency, category/product type, and separately supplied model-number/specification/attribute fields. IDs and entity IDs are used only by the shared partition checks and audit outputs; labels are used only as targets and metrics. Hard-negative flags are used only for post-evaluation negative diagnostics.
 
-TF-IDF vocabularies and IDF statistics are fitted on **training offers only**. Validation and test records are transformed using those frozen vectorizers. Structured feature construction is deterministic and stateless and consumes only the three permitted identity strings.
+TF-IDF vocabularies and IDF statistics are fitted on **training offers only**. Validation and test records are transformed using those frozen vectorizers. Structured feature construction is deterministic and stateless and consumes only the three permitted identity strings. Model-number and numeric-specification signals are derived by parsing title/description text, never from separate metadata columns.
 
 ## Model fitting and selection
 
