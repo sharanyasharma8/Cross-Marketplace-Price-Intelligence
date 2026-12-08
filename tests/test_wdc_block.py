@@ -21,15 +21,9 @@ def _frames():
                 {"id": 3, "cluster_id": 11, "brand": "LG", "title": "TV"},
             ]
         ),
-        "train.csv": pd.DataFrame(
-            [{"ltable_id": 1, "rtable_id": 2, "label": 1}]
-        ),
-        "valid.csv": pd.DataFrame(
-            [{"ltable_id": 1, "rtable_id": 3, "label": 0}]
-        ),
-        "test.csv": pd.DataFrame(
-            [{"ltable_id": 4, "rtable_id": 2, "label": 1}]
-        ),
+        "train.csv": pd.DataFrame([{"ltable_id": 1, "rtable_id": 2, "label": 1}]),
+        "valid.csv": pd.DataFrame([{"ltable_id": 1, "rtable_id": 3, "label": 0}]),
+        "test.csv": pd.DataFrame([{"ltable_id": 4, "rtable_id": 2, "label": 1}]),
     }
 
 
