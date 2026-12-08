@@ -1,0 +1,43 @@
+name: One-time integration formatting and lockfile repair
+
+on:
+  push:
+    branches: ["integration/end-to-end-v1"]
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/end-to-end-v1
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.11
+      - name: Generate and install the lockfile
+        run: |
+          uv lock
+          uv sync --locked --extra dev
+      - name: Apply safe Ruff fixes
+        run: uv run --locked ruff check . --fix || true
+      - name: Apply Ruff formatting
+        run: uv run --locked ruff format .
+      - name: Record remaining lint findings
+        run: uv run --locked ruff check . --output-format concise || true
+      - name: Commit formatted source and lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply formatting and update dependency lock"
+            git push origin HEAD:integration/end-to-end-v1
+          fi
