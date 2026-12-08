@@ -186,6 +186,7 @@ def evaluate_tfidf_resolution(
         "test_pairwise": pairwise,
         "clustering": clustering,
         "automatic_match_edge_count": len(graph["edges"]),
+        "accepted_match_edges": graph["edges"],
         "resolved_entity_ids": predicted_entities,
         "observed_offer_price_summaries": prices,
         "limitations": [
@@ -291,6 +292,12 @@ def run(
             int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))
         ),
     )
+    download_manifest_path = archive.parent / "download_manifest.json"
+    download_manifest = (
+        json.loads(download_manifest_path.read_text(encoding="utf-8"))
+        if download_manifest_path.exists()
+        else {}
+    )
     source_paths = [
         "scripts/run_wdc_products_tfidf_resolution.py",
         "src/product_resolution/classical/tfidf.py",
@@ -310,6 +317,8 @@ def run(
         "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "archive_file": archive.name,
         "archive_sha256": _sha256(archive),
+        "archive_bytes": archive.stat().st_size,
+        "download_manifest": download_manifest.get("archives", {}).get("80pair"),
         "split_source_files": {
             name: sorted({row.metadata.source_file for row in rows}) for name, rows in splits.items()
         },
