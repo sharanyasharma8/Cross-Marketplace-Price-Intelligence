@@ -297,7 +297,7 @@ def _render_report(results: dict[str, Any]) -> str:
             "| Method | K | Recall@K / pair completeness | Mean query recall@K | "
             "MRR@K | Labelled precision@K | Label coverage@K | Reduction ratio@K | "
             "Candidates returned |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for name, item in results["methods"].items():
