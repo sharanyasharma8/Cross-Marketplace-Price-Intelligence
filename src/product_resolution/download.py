@@ -11,7 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -94,7 +94,7 @@ def download_archive(
             "url": url,
             "retrieved_at": recorded.get(
                 "retrieved_at",
-                datetime.fromtimestamp(destination.stat().st_mtime, timezone.utc).isoformat(),
+                datetime.fromtimestamp(destination.stat().st_mtime, UTC).isoformat(),
             ),
             "sha256": digest,
             "size_bytes": destination.stat().st_size,
@@ -137,7 +137,13 @@ def download_archive(
             return destination
         except (OSError, urllib.error.URLError, ValueError, zipfile.BadZipFile) as error:
             last_error = error
-            LOGGER.warning("Download attempt %s/%s failed for %s: %s", attempt + 1, retries, url, error)
+            LOGGER.warning(
+                "Download attempt %s/%s failed for %s: %s",
+                attempt + 1,
+                retries,
+                url,
+                error,
+            )
             if attempt + 1 < retries:
                 time.sleep(min(2**attempt, 10))
     if last_error is None:
