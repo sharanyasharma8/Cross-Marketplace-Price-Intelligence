@@ -91,9 +91,7 @@ from product_resolution.models import (
 from product_resolution.retrieval.embedding_index import build_embedding_index
 from product_resolution.retrieval.reranker import rerank_candidates
 
-encoder = TransformerBiEncoder.load_pretrained(
-    "artifacts/transformer/wdc_80_small/bi_encoder"
-)
+encoder = TransformerBiEncoder.load_pretrained("artifacts/transformer/wdc_80_small/bi_encoder")
 scorer = TransformerPairwiseScorer.load_pretrained(
     "artifacts/transformer/wdc_80_small/pairwise_scorer"
 )
