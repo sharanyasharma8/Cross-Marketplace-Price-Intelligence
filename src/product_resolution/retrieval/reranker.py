@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import math
 import time
-
-import numpy as np
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from product_resolution.retrieval.common import get_value, identity_features, offer_id, offer_text
+import numpy as np
+
+from product_resolution.retrieval.common import (
+    get_value,
+    identity_features,
+    offer_id,
+    unique_records,
+)
 
 
 def _score_pairs(scorer: Any, pairs: list[tuple[Any, Any]]) -> list[float]:
@@ -20,7 +25,7 @@ def _score_pairs(scorer: Any, pairs: list[tuple[Any, Any]]) -> list[float]:
     else:
         raise TypeError("scorer must be callable or expose score_pairs(pairs).")
     try:
-        values = np.asarray(scores, dtype=float)
+        values = np.asarray(list(scores), dtype=float)
     except (TypeError, ValueError) as exc:
         raise ValueError("Scorer outputs must be a one-dimensional numeric sequence.") from exc
     if values.ndim != 1 or len(values) != len(pairs):
@@ -42,12 +47,13 @@ def rerank_candidates(
     """
     query_id = offer_id(query)
     unique: list[Any] = []
-    seen: dict[str, str] = {}
+    seen: dict[str, tuple[str | None, str | None, str | None]] = {}
     for candidate in candidates:
         candidate_id = offer_id(candidate)
         if candidate_id == query_id:
             continue
-        signature = offer_text(candidate)
+        features = identity_features(candidate)
+        signature = (features.brand, features.title, features.description)
         previous = seen.get(candidate_id)
         if previous is not None:
             if previous != signature:
@@ -110,7 +116,8 @@ def evaluate_reranking(
         raise ValueError("match_threshold must be finite and between 0 and 1.")
     before = evaluate_retrieval(queries, candidates, retrieved, k_values=k_values)
     after = evaluate_retrieval(queries, candidates, reranked, k_values=k_values)
-    candidate_by_id = {offer_id(item): item for item in candidates}
+    unique_candidates, unique_candidate_ids = unique_records(candidates)
+    candidate_by_id = dict(zip(unique_candidate_ids, unique_candidates, strict=True))
     query_ids = [offer_id(query) for query in queries]
     if len(query_ids) != len(set(query_ids)):
         raise ValueError("Query offers must have unique IDs.")

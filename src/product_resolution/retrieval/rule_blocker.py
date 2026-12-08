@@ -24,7 +24,12 @@ _SPEC_RE = re.compile(
 
 
 def _clean(value: Any) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", normalise_text(value)).strip()
+    if value is None:
+        return ""
+    raw = str(value).strip()
+    if not raw or raw.lower() in {"nan", "none", "null", "<na>", "nat"}:
+        return ""
+    return re.sub(r"[^a-z0-9]+", " ", normalise_text(raw)).strip()
 
 
 def _brand(record: Any) -> str:

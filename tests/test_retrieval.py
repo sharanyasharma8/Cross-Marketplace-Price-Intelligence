@@ -172,3 +172,24 @@ def test_retrieval_metrics_use_full_query_population_for_mrr_and_reduction():
     assert at_one["reduction_ratio_at_k"] == 0.5
     assert at_one["queries_in_mrr_denominator"] == 2
     assert at_one["candidate_comparisons_denominator"] == 4
+
+
+
+def test_rule_blocker_does_not_create_shared_blocks_from_missing_values():
+    rows = [
+        {"id": "a", "brand": float("nan"), "category": float("nan"), "title": None},
+        {"id": "b", "brand": float("nan"), "category": float("nan"), "title": None},
+    ]
+    blocker = RuleBlocker().fit(rows)
+    assert blocker.search(rows[0], k=10) == []
+
+
+def test_dense_index_rejects_dimension_mismatch_and_non_finite_embeddings():
+    import pytest
+
+    rows = offers()
+    index = DenseIndex(use_faiss=False).fit(rows, [[1, 0], [0, 1], [1, 1]])
+    with pytest.raises(ValueError, match="dimension"):
+        index.search([1, 2, 3])
+    with pytest.raises(ValueError, match="finite"):
+        DenseIndex(use_faiss=False).fit(rows, [[float("nan"), 0], [0, 1], [1, 1]])
