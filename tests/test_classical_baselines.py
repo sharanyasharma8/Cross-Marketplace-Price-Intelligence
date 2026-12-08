@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,8 @@ from product_resolution.classical.structured import (
     pair_features,
 )
 from product_resolution.classical.tfidf import TfidfFeatureBuilder, fit_tfidf_model
+from product_resolution.classical.normalization import numeric_specs
+from product_resolution.validation import validate_splits
 from product_resolution.schema import (
     BenchmarkConfig,
     BenchmarkSplitMetadata,
@@ -193,6 +196,7 @@ def test_structured_features_cover_missingness_currency_and_specifications() -> 
     )
     assert compatible["price_currency_compatible"] == 1.0
     assert compatible["price_absolute_difference"] == 10.0
+    assert numeric_specs("1.5 L") == {"1.5l"}
     matrix = build_structured_features([pair])
     assert matrix.shape == (1, len(FEATURE_NAMES))
     assert np.isfinite(matrix).all()
@@ -270,18 +274,27 @@ def test_random_forest_and_xgboost_accept_shared_pairwise_examples() -> None:
     )
     rf = fit_random_forest(train, validation, seed=42, candidates=rf_params)
     rf_repeat = fit_random_forest(train, validation, seed=42, candidates=rf_params)
+    xgb_params = (
+        {"max_depth": 3, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9},
+    )
     xgb = fit_xgboost(
         train,
         validation,
         seed=42,
         early_stopping_rounds=5,
-        candidates=(
-            {"max_depth": 3, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9},
-        ),
+        candidates=xgb_params,
+    )
+    xgb_repeat = fit_xgboost(
+        train,
+        validation,
+        seed=42,
+        early_stopping_rounds=5,
+        candidates=xgb_params,
     )
     assert rf.predict_scores(validation).shape == (len(validation),)
     assert np.array_equal(rf.predict_scores(validation), rf_repeat.predict_scores(validation))
     assert xgb.predict_scores(validation).shape == (len(validation),)
+    assert np.allclose(xgb.predict_scores(validation), xgb_repeat.predict_scores(validation))
     assert set(rf.feature_importance()) == set(FEATURE_NAMES)
     assert xgb.feature_importance()
     assert rf.threshold >= 0.0 and xgb.threshold >= 0.0
@@ -300,6 +313,17 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
     assert (variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png").exists()
     with (variant_dir / "tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
         assert len([json.loads(line) for line in stream]) == len(test)
+
+
+def test_runner_rejects_offer_overlap_across_official_splits() -> None:
+    train, validation, test = _splits()
+    leaked = replace(
+        test[0],
+        pair_id=f"{train[0].left.offer_id}#{test[0].right.offer_id}",
+        left=train[0].left,
+    )
+    errors = validate_splits(train, validation, [leaked, *test[1:]], "seen")
+    assert any("train/test offer overlap" in error for error in errors)
 
 
 def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
