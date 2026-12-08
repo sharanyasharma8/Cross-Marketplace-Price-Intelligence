@@ -227,14 +227,14 @@ def _implementation_provenance() -> dict[str, Any]:
     )
     source_paths = {Path(__file__).resolve()}
     for source_object in source_objects:
-        source_path = inspect.getsourcefile(source_object)
-        if source_path:
-            source_paths.add(Path(source_path).resolve())
+        source_file = inspect.getsourcefile(source_object)
+        if source_file:
+            source_paths.add(Path(source_file).resolve())
 
     source_digests = {}
-    for source_path in sorted(source_paths, key=lambda item: str(item)):
-        digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
-        source_digests[source_path.name] = digest
+    for path_obj in sorted(source_paths, key=lambda item: str(item)):
+        digest = hashlib.sha256(path_obj.read_bytes()).hexdigest()
+        source_digests[path_obj.name] = digest
 
     packages = ("numpy", "scipy", "scikit-learn", "xgboost", "matplotlib", "joblib")
     versions: dict[str, str | None] = {}
