@@ -226,7 +226,7 @@ def test_existing_archive_with_mismatched_manifest_is_replaced(tmp_path: Path, m
     (tmp_path / "download_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     requested: list[str] = []
 
-    def fake_urlopen(request, _timeout):
+    def fake_urlopen(request, timeout):
         requested.append(request.full_url)
         return _Response(payload)
 
