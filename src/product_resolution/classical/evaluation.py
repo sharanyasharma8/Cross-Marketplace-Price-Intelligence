@@ -37,9 +37,7 @@ METRIC_NAMES = (
 )
 
 
-def _validated_arrays(
-    labels: np.ndarray, scores: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+def _validated_arrays(labels: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     raw_labels = np.asarray(labels)
     y_score = np.asarray(scores, dtype=np.float64)
     if raw_labels.ndim != 1 or y_score.ndim != 1 or raw_labels.shape != y_score.shape:
@@ -53,9 +51,7 @@ def _validated_arrays(
     return raw_labels.astype(np.int8), y_score
 
 
-def binary_metrics(
-    labels: np.ndarray, scores: np.ndarray, threshold: float
-) -> dict[str, Any]:
+def binary_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, Any]:
     """Compute positive-match metrics with their supports and denominators."""
     y_true, y_score = _validated_arrays(labels, scores)
     if not math.isfinite(float(threshold)):
@@ -96,9 +92,7 @@ def binary_metrics(
     }
 
 
-def select_threshold(
-    labels: np.ndarray, scores: np.ndarray
-) -> tuple[float, dict[str, Any]]:
+def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dict[str, Any]]:
     """Maximise match-class F1 on validation; exact ties choose the higher threshold."""
     y_true, y_score = _validated_arrays(labels, scores)
     if len(np.unique(y_true)) != 2:
@@ -118,9 +112,7 @@ def select_threshold(
     return threshold, binary_metrics(y_true, y_score, threshold)
 
 
-def precision_recall_data(
-    labels: np.ndarray, scores: np.ndarray
-) -> dict[str, list[float]]:
+def precision_recall_data(labels: np.ndarray, scores: np.ndarray) -> dict[str, list[float]]:
     y_true, y_score = _validated_arrays(labels, scores)
     precision, recall, thresholds = precision_recall_curve(y_true, y_score)
     return {
