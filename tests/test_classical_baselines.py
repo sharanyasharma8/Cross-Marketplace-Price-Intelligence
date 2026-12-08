@@ -10,6 +10,7 @@ from scipy.sparse import issparse
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
+from product_resolution.classical.normalization import numeric_specs
 from product_resolution.classical.runner import benchmark_configs, run_variant
 from product_resolution.classical.structured import (
     FEATURE_NAMES,
@@ -17,14 +18,13 @@ from product_resolution.classical.structured import (
     pair_features,
 )
 from product_resolution.classical.tfidf import TfidfFeatureBuilder, fit_tfidf_model
-from product_resolution.classical.normalization import numeric_specs
-from product_resolution.validation import validate_splits
 from product_resolution.schema import (
     BenchmarkConfig,
     BenchmarkSplitMetadata,
     Offer,
     PairwiseExample,
 )
+from product_resolution.validation import validate_splits
 
 
 def _config() -> BenchmarkConfig:
