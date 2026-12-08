@@ -1,0 +1,33 @@
+dataset:
+  name: wdc_block
+  size: small
+  development_size: small
+  source: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
+  download_file: wdcproducts80cc20rnd050un_block_s_train_s.zip
+
+retrieval:
+  top_k: 50
+  validation_target_recall: 0.995
+  methods:
+    - tfidf_word_char
+    - bm25
+    - bm25_char_trigram
+    - rule_blocking
+
+features:
+  identity_only: true
+  fields:
+    - brand
+    - title
+    - description
+  excluded_from_retrieval_features:
+    - id
+    - cluster_id
+    - label
+    - pair_id
+    - unseen
+    - is_hard_negative
+
+output:
+  results: reports/metrics/wdc_block_small.json
+  manifest: reports/metrics/wdc_block_small_manifest.json

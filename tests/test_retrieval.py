@@ -1,0 +1,84 @@
+from product_resolution.retrieval.bm25_index import BM25Index
+from product_resolution.retrieval.dense_index import DenseIndex
+from product_resolution.retrieval.metrics import evaluate_retrieval
+from product_resolution.retrieval.rule_blocker import RuleBlocker
+from product_resolution.retrieval.tfidf_index import TfidfIndex
+
+
+def offers():
+    return [
+        {"id": "a1", "cluster_id": "p1", "brand": "Sony", "title": "Sony WH-1000XM5 headphones", "description": "Wireless noise cancelling"},
+        {"id": "a2", "cluster_id": "p1", "brand": "Sony", "title": "WH1000XM5 wireless headset", "description": "Noise cancelling headphones"},
+        {"id": "a3", "cluster_id": "p2", "brand": "Sony", "title": "Sony WH-1000XM4 headphones", "description": "Wireless noise cancelling"},
+    ]
+
+
+def test_tfidf_search_excludes_query_and_returns_unique_ids():
+    rows = offers()
+    index = TfidfIndex().fit(rows)
+    found = index.search(rows[0], k=10)
+    ids = [row["offer_id"] for row in found]
+    assert "a1" not in ids
+    assert len(ids) == len(set(ids))
+    assert "a2" in ids
+
+
+def test_bm25_search_excludes_query():
+    rows = offers()
+    index = BM25Index().fit(rows)
+    found = index.search(rows[0], k=10)
+    assert found
+    assert all(row["offer_id"] != "a1" for row in found)
+
+
+def test_bm25_trigram_supports_punctuation_variation():
+    rows = offers()
+    index = BM25Index(with_trigrams=True).fit(rows)
+    found = index.search(rows[0], k=2)
+    assert found[0]["offer_id"] == "a2"
+
+
+def test_rule_blocking_finds_model_and_brand_candidate():
+    rows = offers()
+    blocker = RuleBlocker().fit(rows[1:])
+    found = blocker.search(rows[0], k=10)
+    assert "a2" in [row["offer_id"] for row in found]
+
+
+def test_dense_index_exact_numpy_fallback_and_self_exclusion():
+    rows = offers()
+    index = DenseIndex(use_faiss=False).fit(rows, [[1, 0], [0.99, 0.01], [0, 1]])
+    found = index.search([1, 0], k=2, query_id="a1")
+    assert found[0]["offer_id"] == "a2"
+    assert all(row["offer_id"] != "a1" for row in found)
+    assert index.backend == "numpy_exact"
+
+
+def test_dense_index_rejects_zero_vectors():
+    rows = offers()
+    try:
+        DenseIndex(use_faiss=False).fit(rows, [[0, 0], [1, 0], [0, 1]])
+    except ValueError as exc:
+        assert "zero" in str(exc)
+    else:
+        raise AssertionError("Expected zero-vector validation")
+
+
+def test_retrieval_metrics_calculate_recall_and_candidate_precision():
+    rows = offers()
+    retrieved = {
+        "a1": [{"offer_id": "a2", "score": 0.9}, {"offer_id": "a3", "score": 0.2}],
+    }
+    metrics = evaluate_retrieval([rows[0]], rows[1:], retrieved, k_values=(1, 2))
+    assert metrics["by_k"]["1"]["recall_at_k"] == 1.0
+    assert metrics["by_k"]["1"]["candidate_precision_at_k"] == 1.0
+    assert metrics["by_k"]["2"]["candidate_precision_at_k"] == 0.5
+
+
+def test_external_encoder_builds_dense_index():
+    from product_resolution.retrieval.embedding_index import build_embedding_index
+
+    rows = offers()
+    encoder = lambda items: [[1, 0] if item["id"] != "a3" else [0, 1] for item in items]
+    index = build_embedding_index(rows, encoder, use_faiss=False)
+    assert index.search([1, 0], k=1, query_id="a1")[0]["offer_id"] == "a2"

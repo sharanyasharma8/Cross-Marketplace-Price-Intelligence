@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "foundation/**"]
+    branches: [main, "foundation/**", "systems/**", "models/**", "evaluation/**", "integration/**"]
   pull_request:
     branches: [main]
 
@@ -13,6 +13,7 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
@@ -22,15 +23,15 @@ jobs:
           enable-cache: true
       - name: Set up Python
         run: uv python install ${{ matrix.python-version }}
-      - name: Install project
-        run: uv sync --locked --no-dev
-      - name: Install pinned development tools
-        run: uv pip install --python .venv/bin/python -r requirements-dev.lock
+      - name: Resolve and install the project
+        run: |
+          uv lock
+          uv sync --locked --extra dev
       - name: Lint
-        run: uv run --no-sync ruff check .
+        run: uv run --locked ruff check .
       - name: Check formatting
-        run: uv run --no-sync ruff format --check .
+        run: uv run --locked ruff format --check .
       - name: Type check
-        run: uv run --no-sync mypy
+        run: uv run --locked mypy
       - name: Test lightweight fixtures
-        run: uv run --no-sync pytest
+        run: uv run --locked pytest
