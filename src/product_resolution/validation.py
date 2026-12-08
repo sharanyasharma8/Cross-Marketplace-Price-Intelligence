@@ -32,7 +32,7 @@ def _offers(rows: Sequence[PairwiseExample] | Sequence[MulticlassExample]) -> li
 def validate_offer_consistency(
     rows: Sequence[PairwiseExample] | Sequence[MulticlassExample],
 ) -> list[str]:
-    """Find an offer identifier whose attributes differ between repeated records."""
+    """Find offer IDs with inconsistent repeated attributes."""
 
     known: dict[str, tuple[str | None, ...]] = {}
     errors: list[str] = []
@@ -45,7 +45,7 @@ def validate_offer_consistency(
 
 
 def validate_pairwise(rows: Sequence[PairwiseExample]) -> list[str]:
-    """Validate pairwise IDs, labels, hard-negative metadata, and offer consistency."""
+    """Validate pair IDs, binary labels, hard-negative flags, and repeated offers."""
 
     errors: list[str] = []
     pair_ids = [row.pair_id for row in rows]
@@ -75,7 +75,7 @@ def validate_pairwise(rows: Sequence[PairwiseExample]) -> list[str]:
 
 
 def validate_multiclass(rows: Sequence[MulticlassExample]) -> list[str]:
-    """Validate multiclass offer uniqueness, labels, and unseen flags."""
+    """Validate multiclass offer IDs, labels, unseen flags, and repeated attributes."""
 
     errors: list[str] = []
     identifiers = [row.offer.offer_id for row in rows]
@@ -96,7 +96,7 @@ def validate_split_overlap(
     other: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     other_name: str,
 ) -> list[str]:
-    """Check offer, pair identifier, and unordered-pair disjointness across splits."""
+    """Check offer, pair-ID, and unordered pair disjointness across two splits."""
 
     errors: list[str] = []
     train_ids = {offer.offer_id for offer in _offers(train)}
@@ -104,7 +104,12 @@ def validate_split_overlap(
     overlap = train_ids & other_ids
     if overlap:
         errors.append(f"train/{other_name} offer overlap: {sorted(overlap)[:5]}")
-    if train and other and isinstance(train[0], PairwiseExample) and isinstance(other[0], PairwiseExample):
+    if (
+        train
+        and other
+        and isinstance(train[0], PairwiseExample)
+        and isinstance(other[0], PairwiseExample)
+    ):
         train_pairs = {row.pair_id for row in train if isinstance(row, PairwiseExample)}
         other_pairs = {row.pair_id for row in other if isinstance(row, PairwiseExample)}
         shared = train_pairs & other_pairs
@@ -130,7 +135,7 @@ def validate_evaluation_config(
     test: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     evaluation: str,
 ) -> list[str]:
-    """Validate seen, half-seen, or unseen test entity membership against train."""
+    """Validate test entity membership and multiclass unseen flags."""
 
     train_entities = {offer.product_entity_id for offer in _offers(train)}
     train_entities.discard(None)
@@ -147,11 +152,15 @@ def validate_evaluation_config(
         return [f"half-seen evaluation is not approximately balanced ({seen_fraction:.1%} seen)"]
     if evaluation not in {"seen", "half-seen", "unseen"}:
         return [f"unknown evaluation configuration: {evaluation}"]
-    if test and isinstance(test[0], MulticlassExample):
-        expected_unseen = evaluation == "unseen"
-        for row in test:
-            if row.unseen != expected_unseen and evaluation != "half-seen":
-                return [f"unseen metadata disagrees with {evaluation} configuration"]
+    multiclass_rows = [row for row in test if isinstance(row, MulticlassExample)]
+    if multiclass_rows:
+        unseen_fraction = sum(row.unseen for row in multiclass_rows) / len(multiclass_rows)
+        if evaluation == "seen" and unseen_fraction != 0.0:
+            return ["unseen metadata disagrees with seen evaluation"]
+        if evaluation == "unseen" and unseen_fraction != 1.0:
+            return ["unseen metadata disagrees with unseen evaluation"]
+        if evaluation == "half-seen" and not 0.45 <= unseen_fraction <= 0.55:
+            return ["unseen metadata is not approximately balanced for half-seen evaluation"]
     return []
 
 
@@ -175,14 +184,27 @@ def validate_splits(
     test: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     evaluation: str,
 ) -> list[str]:
-    """Run the applicable integrity checks over an official train/validation/test set."""
+    """Run schema, metadata, overlap, and evaluation checks on official partitions."""
 
     errors: list[str] = []
-    for name, rows in (("train", train), ("validation", validation), ("test", test)):
+    for expected_split, rows in (
+        ("train", train),
+        ("validation", validation),
+        ("test", test),
+    ):
+        for row in rows:
+            if row.metadata.split != expected_split:
+                errors.append(
+                    f"row metadata split is {row.metadata.split}, expected {expected_split}"
+                )
+            if row.metadata.config.evaluation != evaluation:
+                errors.append(f"row evaluation metadata does not match {evaluation}")
         if rows and isinstance(rows[0], PairwiseExample):
-            errors.extend(f"{name}: {error}" for error in validate_pairwise(rows))
+            pair_rows = [row for row in rows if isinstance(row, PairwiseExample)]
+            errors.extend(f"{expected_split}: {error}" for error in validate_pairwise(pair_rows))
         elif rows:
-            errors.extend(f"{name}: {error}" for error in validate_multiclass(rows))
+            multi_rows = [row for row in rows if isinstance(row, MulticlassExample)]
+            errors.extend(f"{expected_split}: {error}" for error in validate_multiclass(multi_rows))
     errors.extend(validate_split_overlap(train, validation, "validation"))
     errors.extend(validate_split_overlap(train, test, "test"))
     errors.extend(validate_split_overlap(validation, test, "test"))

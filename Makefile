@@ -19,7 +19,7 @@ typecheck:
 check: lint typecheck test
 
 download:
-	uv run --no-sync python scripts/download_wdc.py --dataset "$$${DATASET:-all}"
+	uv run --no-sync python scripts/download_wdc.py --dataset "$${DATASET:-all}"
 
 profile:
 	uv run --no-sync python scripts/profile_wdc.py $(ARGS)

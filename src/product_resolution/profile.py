@@ -14,9 +14,9 @@ from product_resolution.schema import MulticlassExample, Offer, PairwiseExample
 
 def _rows_offers(
     rows: Sequence[PairwiseExample] | Sequence[MulticlassExample],
-) -> tuple[list[Offer], list[int], list[bool]]:
+) -> tuple[list[Offer], list[str | int], list[bool]]:
     offers: list[Offer] = []
-    labels: list[int] = []
+    labels: list[str | int] = []
     flags: list[bool] = []
     for row in rows:
         if isinstance(row, PairwiseExample):
@@ -25,7 +25,7 @@ def _rows_offers(
             flags.append(row.is_hard_negative)
         else:
             offers.append(row.offer)
-            labels.append(1)
+            labels.append(row.label)
             flags.append(row.unseen)
     return offers, labels, flags
 
@@ -33,12 +33,12 @@ def _rows_offers(
 def profile_dataset(
     rows: Sequence[PairwiseExample] | Sequence[MulticlassExample],
 ) -> dict[str, Any]:
-    """Calculate record counts, coverage, duplicates, class balance, and text lengths."""
+    """Calculate record counts, coverage, duplicate rows, class balance, and text lengths."""
 
     offers, labels, flags = _rows_offers(rows)
     unique_offers = {offer.offer_id for offer in offers}
     entities = {offer.product_entity_id for offer in offers if offer.product_entity_id}
-    signature_counts = Counter(
+    signatures = Counter(
         (offer.brand, offer.title, offer.description, offer.price, offer.price_currency)
         for offer in offers
     )
@@ -46,56 +46,49 @@ def profile_dataset(
         " ".join(value for value in (offer.brand, offer.title, offer.description) if value)
         for offer in offers
     ]
-    lengths = [len(value) for value in text_values]
-    token_lengths = [len(value.split()) for value in text_values]
-    source_hashes = sorted(
-        {
-            row.metadata.source_sha256
-            for row in rows
-            if row.metadata.source_sha256 is not None
-        }
-    )
+    char_lengths = [len(value) for value in text_values]
+    word_lengths = [len(value.split()) for value in text_values]
     result: dict[str, Any] = {
         "record_count": len(rows),
         "offer_occurrences": len(offers),
         "distinct_offer_count": len(unique_offers),
         "distinct_product_entity_count": len(entities),
-        "duplicate_record_count": sum(count - 1 for count in signature_counts.values() if count > 1),
+        "duplicate_record_count": sum(count - 1 for count in signatures.values() if count > 1),
         "missingness": {
-            name: sum(getattr(offer, name) is None or getattr(offer, name) == "" for offer in offers)
+            name: sum(
+                getattr(offer, name) is None or getattr(offer, name) == ""
+                for offer in offers
+            )
             for name in ("brand", "title", "description", "price", "price_currency")
         },
-        "brand_coverage": (
-            sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0
-        ),
+        "brand_coverage": sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0,
         "description_coverage": (
             sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
         ),
         "class_distribution": dict(Counter(labels)),
         "hard_negative_or_unseen_distribution": dict(Counter(flags)),
         "text_length_chars": {
-            "count": len(lengths),
-            "mean": mean(lengths) if lengths else 0.0,
-            "median": median(lengths) if lengths else 0.0,
-            "max": max(lengths, default=0),
+            "count": len(char_lengths),
+            "mean": mean(char_lengths) if char_lengths else 0.0,
+            "median": median(char_lengths) if char_lengths else 0.0,
+            "max": max(char_lengths, default=0),
         },
         "text_length_words": {
-            "count": len(token_lengths),
-            "mean": mean(token_lengths) if token_lengths else 0.0,
-            "median": median(token_lengths) if token_lengths else 0.0,
-            "max": max(token_lengths, default=0),
+            "count": len(word_lengths),
+            "mean": mean(word_lengths) if word_lengths else 0.0,
+            "median": median(word_lengths) if word_lengths else 0.0,
+            "max": max(word_lengths, default=0),
         },
-        "benchmark_configurations": sorted(
-            {
-                f"{row.metadata.config.archive_name}/"
-                f"{row.metadata.config.development_size}/"
-                f"{row.metadata.config.evaluation}"
-                for row in rows
-            }
-        ),
+        "benchmark_configurations": sorted({
+            f"{row.metadata.config.archive_name}/"
+            f"{row.metadata.config.development_size}/{row.metadata.config.evaluation}"
+            for row in rows
+        }),
         "split": sorted({row.metadata.split for row in rows}),
         "source_files": sorted({row.metadata.source_file for row in rows}),
-        "source_sha256": source_hashes,
+        "source_sha256": sorted({
+            row.metadata.source_sha256 for row in rows if row.metadata.source_sha256 is not None
+        }),
     }
     if rows and isinstance(rows[0], PairwiseExample):
         result["pair_count"] = len(rows)
@@ -105,7 +98,7 @@ def profile_dataset(
 
 
 def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path]:
-    """Write a machine-readable JSON profile and a concise Markdown summary."""
+    """Write a JSON profile and a concise Markdown summary."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "profile.json"
