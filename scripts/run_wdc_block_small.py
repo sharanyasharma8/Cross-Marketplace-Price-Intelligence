@@ -104,8 +104,7 @@ def _archive_member_audit(archive_path: Path) -> dict[str, Any]:
                 "columns": [str(column) for column in frame.columns],
                 "dtypes": {str(column): str(dtype) for column, dtype in frame.dtypes.items()},
                 "null_counts": {
-                    str(column): int(count)
-                    for column, count in frame.isna().sum().items()
+                    str(column): int(count) for column, count in frame.isna().sum().items()
                 },
                 "label_counts": label_counts,
             }
@@ -128,9 +127,7 @@ def _split_label_counts(frame: pd.DataFrame) -> dict[str, int]:
     }
 
 
-def _selected_split_counts(
-    frame: pd.DataFrame, query_ids: set[str]
-) -> dict[str, int]:
+def _selected_split_counts(frame: pd.DataFrame, query_ids: set[str]) -> dict[str, int]:
     selected = frame[frame["left_id"].astype(str).isin(query_ids)]
     return _split_label_counts(selected)
 
@@ -343,6 +340,7 @@ def _render_report(results: dict[str, Any]) -> str:
     )
     lines.extend(
         [
+            "",
             "## Results at the validation-selected depth",
         "",
         "| Method | K | Validation pair completeness | Target met | "
