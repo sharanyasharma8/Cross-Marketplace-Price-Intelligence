@@ -75,6 +75,8 @@ def download_archive(
     """
 
     url = archive_url(dataset_name)
+    if retries < 1:
+        raise ValueError("retries must be at least one")
     data_dir.mkdir(parents=True, exist_ok=True)
     destination = data_dir / f"{dataset_name}.zip"
     partial = data_dir / f"{dataset_name}.zip.part"
@@ -86,12 +88,14 @@ def download_archive(
         digest = sha256_file(destination)
         if recorded.get("sha256") == digest:
             return destination
+        retrieved_at = (
+            recorded.get("retrieved_at")
+            if recorded.get("sha256") == digest
+            else datetime.fromtimestamp(destination.stat().st_mtime, UTC).isoformat()
+        )
         manifest["archives"][dataset_name] = {
             "url": url,
-            "retrieved_at": recorded.get(
-                "retrieved_at",
-                datetime.fromtimestamp(destination.stat().st_mtime, UTC).isoformat(),
-            ),
+            "retrieved_at": retrieved_at,
             "sha256": digest,
             "size_bytes": destination.stat().st_size,
             "integrity_check": "zip_crc_and_local_sha256",
@@ -133,6 +137,10 @@ def download_archive(
             return destination
         except (OSError, urllib.error.URLError, ValueError, zipfile.BadZipFile) as error:
             last_error = error
+            if isinstance(error, ValueError) or (
+                isinstance(error, urllib.error.HTTPError) and error.code == 416
+            ):
+                partial.unlink(missing_ok=True)
             LOGGER.warning(
                 "Download attempt %s/%s failed for %s: %s",
                 attempt + 1,
@@ -154,10 +162,22 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
     target_dir = output_dir / archive_path.stem
     marker = target_dir / ".extracted.json"
     if marker.exists():
-        with marker.open("r", encoding="utf-8") as file:
-            state = json.load(file)
+        try:
+            with marker.open("r", encoding="utf-8") as file:
+                state = json.load(file)
+        except (OSError, json.JSONDecodeError):
+            state = {}
         if state.get("archive_sha256") == digest:
-            return [target_dir / name for name in state.get("files", [])]
+            names = state.get("files", [])
+            paths = [target_dir / name for name in names]
+            hashes = state.get("file_sha256", {})
+            files_match = all(
+                path.is_file()
+                and (name not in hashes or sha256_file(path) == hashes[name])
+                for name, path in zip(names, paths, strict=True)
+            )
+            if files_match and len(paths) == len(names):
+                return paths
 
     shutil.rmtree(target_dir, ignore_errors=True)
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -180,8 +200,20 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
                 with archive.open(info) as source, destination.open("wb") as output:
                     shutil.copyfileobj(source, output)
                 extracted.append(info.filename)
+        file_hashes = {
+            name: sha256_file(target_dir / name)
+            for name in extracted
+        }
         with marker.open("w", encoding="utf-8") as file:
-            json.dump({"archive_sha256": digest, "files": extracted}, file, indent=2)
+            json.dump(
+                {
+                    "archive_sha256": digest,
+                    "files": extracted,
+                    "file_sha256": file_hashes,
+                },
+                file,
+                indent=2,
+            )
             file.write("\n")
     except Exception:
         shutil.rmtree(target_dir, ignore_errors=True)

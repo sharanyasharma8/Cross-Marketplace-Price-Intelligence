@@ -43,7 +43,7 @@ def pair(
     return PairwiseExample(
         pair_id,
         make_offer(left, f"entity-{left}"),
-        make_offer(right, f"entity-{right}"),
+        make_offer(right, f"entity-{left}" if label == 1 else f"entity-{right}"),
         label,
         hard,
         meta,
@@ -237,3 +237,76 @@ def test_pairwise_and_multiclass_shared_offer_mismatch_is_detected(metadata) -> 
 def test_pairwise_rejects_reversed_pair_identifier() -> None:
     errors = validate_pairwise([pair("b#a", "a", "b")])
     assert any("does not match" in error for error in errors)
+
+
+
+def test_pairwise_label_must_match_entity_identifiers() -> None:
+    row = pair("a#b", "a", "b", label=0)
+    row = PairwiseExample(
+        row.pair_id,
+        row.left,
+        Offer("b", "Acme", "Phone", "Model X 128 GB, black", "10.00", "USD",
+              row.left.product_entity_id, {}),
+        row.label,
+        row.is_hard_negative,
+        row.metadata,
+        {},
+    )
+    errors = validate_pairwise([row])
+    assert any("label disagrees with entity IDs" in error for error in errors)
+
+
+def test_multiclass_label_must_match_entity_identifier(metadata) -> None:
+    row = MulticlassExample(make_offer("a", "p1"), "different-cluster", False, metadata, {})
+    errors = validate_multiclass([row])
+    assert any("label disagrees with entity ID" in error for error in errors)
+
+
+def test_unseen_flags_must_match_each_offer_entity_in_development() -> None:
+    train = [pair("a#b", "a", "b")]
+    validation = [
+        PairwiseExample(
+            "c#d",
+            make_offer("c", "entity-c"),
+            make_offer("d", "entity-c"),
+            1,
+            False,
+            BenchmarkSplitMetadata(
+                BenchmarkConfig("pairwise", 80), "validation", "valid", None
+            ),
+            {},
+        )
+    ]
+    test_config = BenchmarkConfig("multiclass", 80, evaluation="half-seen")
+    test_meta = BenchmarkSplitMetadata(test_config, "test", "test", None)
+    test = [
+        MulticlassExample(
+            make_offer("e", "entity-c"), "entity-c", True, test_meta, {}
+        ),
+        MulticlassExample(
+            make_offer("f", "entity-new"), "entity-new", False, test_meta, {}
+        ),
+    ]
+    errors = validate_evaluation_config(train, test, "half-seen", validation)
+    assert any("unseen metadata disagrees" in error for error in errors)
+
+
+def test_seen_evaluation_includes_validation_entities() -> None:
+    train = [pair("a#b", "a", "b")]
+    validation = [pair("c#d", "c", "d", metadata=BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80), "validation", "valid", None
+    ))]
+    test_config = BenchmarkConfig("pairwise", 80)
+    test_meta = BenchmarkSplitMetadata(test_config, "test", "test", None)
+    test = [
+        PairwiseExample(
+            "e#f",
+            make_offer("e", "entity-c"),
+            make_offer("f", "entity-c"),
+            1,
+            False,
+            test_meta,
+            {},
+        )
+    ]
+    assert validate_evaluation_config(train, test, "seen", validation) == []
