@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,12 +18,17 @@ from product_resolution.models.common import (
     offer_identity_text,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
-from product_resolution.models.training import TrainingConfig, train_transformer_models
+from product_resolution.models.training import (
+    TrainingConfig,
+    _positive_class_weight,
+    train_transformer_models,
+)
 from product_resolution.retrieval.common import identity_features
 from product_resolution.schema import (
     BenchmarkConfig,
     BenchmarkSplitMetadata,
     Offer,
+    OfferFeatures,
     PairwiseExample,
 )
 
@@ -315,3 +323,204 @@ def test_training_uses_train_and_validation_only_and_saves_both_models(tmp_path:
         assert (model_dir / "training_history.json").exists()
         assert (model_dir / "dataset_provenance.json").exists()
         assert result["models"][name]["best_epoch"] in {1, 2}
+
+
+def test_masked_mean_pool_ignores_padding_and_handles_all_masked_rows() -> None:
+    hidden = torch.tensor(
+        [
+            [[2.0, 4.0], [6.0, 8.0], [100.0, 100.0]],
+            [[5.0, 7.0], [9.0, 11.0], [13.0, 15.0]],
+        ]
+    )
+    mask = torch.tensor([[1, 1, 0], [0, 0, 0]])
+    pooled = TransformerBiEncoder.masked_mean_pool(hidden, mask)
+    assert torch.allclose(pooled[0], torch.tensor([4.0, 6.0]))
+    assert torch.equal(pooled[1], torch.zeros(2))
+
+
+def test_checkpoint_manifest_detects_modified_files(tmp_path: Path) -> None:
+    encoder = TransformerBiEncoder(TinyBackbone(), TinyTokenizer(), _model_config())
+    checkpoint = tmp_path / "tampered"
+    encoder.save_pretrained(checkpoint)
+    model_config_path = checkpoint / "transformer_config.json"
+    model_config_path.write_text(
+        model_config_path.read_text(encoding="utf-8") + " ",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="file hash mismatch"):
+        TransformerBiEncoder.load_pretrained(
+            checkpoint,
+            backbone=TinyBackbone(),
+            tokenizer=TinyTokenizer(),
+        )
+
+
+def test_checkpoint_rejects_missing_weights_and_wrong_model_class(tmp_path: Path) -> None:
+    encoder = TransformerBiEncoder(TinyBackbone(), TinyTokenizer(), _model_config())
+    checkpoint = tmp_path / "bi-encoder"
+    encoder.save_pretrained(checkpoint)
+
+    with pytest.raises(FileNotFoundError, match="missing file"):
+        (checkpoint / "model_state.pt").unlink()
+        TransformerBiEncoder.load_pretrained(
+            checkpoint,
+            backbone=TinyBackbone(),
+            tokenizer=TinyTokenizer(),
+        )
+
+    replacement = tmp_path / "replacement"
+    encoder.save_pretrained(replacement)
+    with pytest.raises(ValueError, match="not 'TransformerPairwiseScorer'"):
+        TransformerPairwiseScorer.load_pretrained(
+            replacement,
+            backbone=TinyBackbone(),
+            tokenizer=TinyTokenizer(),
+        )
+
+
+def test_training_only_positive_class_weighting() -> None:
+    cpu = torch.device("cpu")
+    minority_positive = [_pair("train", index, 1 if index < 2 else 0) for index in range(8)]
+    minority_negative = [_pair("train", index, 1 if index < 6 else 0) for index in range(8)]
+    balanced = [_pair("train", index, index % 2) for index in range(8)]
+    assert _positive_class_weight(minority_positive, cpu, 10.0).item() == pytest.approx(3.0)
+    assert _positive_class_weight(minority_negative, cpu, 10.0).item() == pytest.approx(1.0)
+    assert _positive_class_weight(balanced, cpu, 10.0).item() == pytest.approx(1.0)
+
+
+def test_checkpoint_reload_in_fresh_process_with_local_transformer_components(
+    tmp_path: Path,
+) -> None:
+    transformers = pytest.importorskip("transformers")
+    vocab = [
+        "[PAD]",
+        "[UNK]",
+        "[CLS]",
+        "[SEP]",
+        "[MASK]",
+        "brand:",
+        "acme",
+        "title:",
+        "model",
+        "x100",
+        "description:",
+        "bluetooth",
+        "noise",
+        "cancelling",
+        "portable",
+        "speaker",
+        "product:",
+        "[missing",
+        "identity",
+        "attributes]",
+    ]
+    vocab_path = tmp_path / "vocab.txt"
+    vocab_path.write_text("\n".join(vocab) + "\n", encoding="utf-8")
+    tokenizer = transformers.DistilBertTokenizerFast(
+        vocab_file=str(vocab_path),
+        do_lower_case=True,
+    )
+    backbone_config = transformers.DistilBertConfig(
+        vocab_size=len(vocab),
+        max_position_embeddings=64,
+        n_layers=1,
+        n_heads=2,
+        dim=16,
+        hidden_dim=32,
+        dropout=0.2,
+        attention_dropout=0.2,
+    )
+    config = TransformerModelConfig(
+        model_checkpoint="local-test-distilbert",
+        max_length=32,
+        embedding_dim=8,
+        batch_size=2,
+        temperature=0.5,
+    )
+    torch.manual_seed(101)
+    encoder = TransformerBiEncoder(
+        transformers.DistilBertModel(backbone_config),
+        tokenizer,
+        config,
+    )
+    torch.manual_seed(103)
+    scorer = TransformerPairwiseScorer(
+        transformers.DistilBertModel(backbone_config),
+        tokenizer,
+        config,
+    )
+    offers = [
+        _offer("fresh-a", title="Model X100 headphones"),
+        _offer("fresh-b", title="Portable speaker"),
+    ]
+    feature_pairs = [
+        (identity_features(offers[0]), identity_features(offers[1])),
+        (identity_features(offers[1]), identity_features(offers[0])),
+    ]
+    expected_embeddings = encoder.encode_offers(offers).tolist()
+    expected_logits = scorer.score_pairs(feature_pairs)
+
+    encoder_dir = tmp_path / "fresh-encoder"
+    scorer_dir = tmp_path / "fresh-scorer"
+    encoder.save_pretrained(encoder_dir)
+    scorer.save_pretrained(scorer_dir)
+
+    child_script = """
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd() / "src"))
+from product_resolution.models.bi_encoder import TransformerBiEncoder
+from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
+from product_resolution.retrieval.common import identity_features
+from product_resolution.schema import Offer
+
+root = Path(sys.argv[1])
+offers = [
+    Offer("fresh-a", "Acme", "Model X100 headphones", "Bluetooth noise cancelling", "999.00", "INR", "entity-a"),
+    Offer("fresh-b", "Acme", "Portable speaker", "Bluetooth noise cancelling", "10.00", "USD", "entity-b"),
+]
+encoder = TransformerBiEncoder.load_pretrained(root / "fresh-encoder")
+scorer = TransformerPairwiseScorer.load_pretrained(root / "fresh-scorer")
+pairs = [(identity_features(offers[0]), identity_features(offers[1])), (identity_features(offers[1]), identity_features(offers[0]))]
+print(json.dumps({"embeddings": encoder.encode_offers(offers).tolist(), "logits": scorer.score_pairs(pairs)}))
+"""
+    env = dict(os.environ)
+    env["TOKENIZERS_PARALLELISM"] = "false"
+    completed = subprocess.run(
+        [sys.executable, "-c", child_script, str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    actual = json.loads(completed.stdout.strip().splitlines()[-1])
+    assert np.allclose(actual["embeddings"], expected_embeddings, atol=1e-6)
+    assert actual["logits"] == pytest.approx(expected_logits, abs=1e-6)
+
+
+def test_training_report_contains_data_and_checkpoint_hashes(tmp_path: Path) -> None:
+    train = [_pair("train", index, index % 2) for index in range(6)]
+    validation = [_pair("validation", index, index % 2) for index in range(4)]
+    config = _model_config(batch_size=2)
+    result = train_transformer_models(
+        train,
+        validation,
+        tmp_path,
+        transformer_config=config,
+        training_config=TrainingConfig(epochs=1, batch_size=2, learning_rate=1e-3, seed=43),
+        bi_encoder=TransformerBiEncoder(TinyBackbone(), TinyTokenizer(), config),
+        pairwise_scorer=TransformerPairwiseScorer(TinyBackbone(), TinyTokenizer(), config),
+    )
+    report_path = tmp_path / "reproducibility_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["test_split_loaded"] is False
+    assert report["execution"]["seed"] == 43
+    for name in ("bi_encoder", "pairwise_scorer"):
+        model_dir = tmp_path / name
+        assert (model_dir / "checkpoint_manifest.json").is_file()
+        assert result["models"][name]["checkpoint_manifest_sha256"]
+        assert report["models"][name]["checkpoint_manifest_sha256"]
+    assert report["dataset_provenance"]["train"]["source_sha256"] == ["train-digest"]
