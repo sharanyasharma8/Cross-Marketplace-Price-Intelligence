@@ -86,7 +86,8 @@ def test_integrated_pipeline_routes_and_aggregates():
     assert result["decisions"]["a"][0]["decision"] == "automatic_match"
     assert result["entity_ids"]["a"] == result["entity_ids"]["b"]
     assert result["price_comparisons"]
-    assert result["clustering_metrics"]["offer_count"] == 2
+    assert result["clustering_metrics"]["offer_count"] == 3
+    assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
 
 
 def test_integrated_pipeline_supports_dense_query_encoder():
