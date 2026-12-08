@@ -30,7 +30,7 @@ For a selected query population and cut-off K:
 - **Candidate precision@K** is computed over retrieved candidates that have an explicit label in the corresponding official split. It is therefore labelled-subset precision, not a claim that every unlabelled candidate is negative.
 - **Labelled candidate coverage@K** is labelled retrieved pairs divided by all retrieved candidates. This reports how much of the candidate set has an explicit source label and must accompany labelled-subset precision.
 - **Reduction ratio@K** is one minus all returned candidates divided by the full cross-table query-catalogue comparison population (number of queries × Table B size).
-- Candidate counts, labelled candidate counts, the relevant-pair denominator, query populations, index-build time, query time, index memory estimate and process RSS are retained in the JSON.
+- Candidate counts, labelled candidate counts, the relevant-pair denominator, query populations, index-build time, total and mean query latency, index memory estimate and process RSS are retained in the JSON and report.
 
 The WDC Block test split contains only a sample of labelled pairs, not exhaustive negative annotations over the full Cartesian product. For that reason, the report never treats an unlabelled retrieved pair as a negative when computing candidate precision. Pair completeness is measured only against the explicit positive pairs supplied by the benchmark.
 
