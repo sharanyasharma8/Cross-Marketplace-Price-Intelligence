@@ -80,11 +80,11 @@ A completed matrix writes:
 - `magellan_results.json`
 - `xgboost_results.json`
 - `matrix_manifest.json`
-- `classical_comparison_report.md` (generated only when all 27 variants complete)
+- `classical_comparison_report.md` (generated only when all nine selected unseen variants complete)
 
 The comparison report provides an exact-rule and learned-model comparison table for every matrix cell, with per-seed mean and sample standard deviation for learned models. No report with estimated or partial test results is generated.
 
-Each of the 27 variant directories also contains its dataset provenance (partition file names, SHA-256 hashes and row counts), exact-rule outputs, per-model/per-seed validation and test metrics, predictions, confusion matrices, precision-recall curve data and plots, error examples, hard-vs-random negative diagnostics, model parameters, feature importances where supported, and fitted model artifacts. Keep generated artifacts out of source control unless a project owner specifically approves retaining a small summary report.
+Each of the nine approved unseen variant directories also contains its dataset provenance (partition file names, SHA-256 hashes and row counts), exact-rule outputs, per-model/per-seed validation and test metrics, predictions, confusion matrices, precision-recall curve data and plots, error examples, hard-vs-random negative diagnostics, model parameters, feature importances where supported, and fitted model artifacts. Keep generated artifacts out of source control unless a project owner specifically approves retaining a small summary report.
 
 ## Metric definitions and denominators
 
