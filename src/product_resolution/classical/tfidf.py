@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -17,7 +18,7 @@ FIELDS = ("brand", "title", "description")
 
 def _field_text(offer: Offer, field: str) -> str:
     value = getattr(offer_to_features(offer, profile="identity"), field)
-    return value or ""
+    return value if isinstance(value, str) else ""
 
 
 def _training_offers(examples: list[PairwiseExample]) -> list[Offer]:
@@ -127,7 +128,7 @@ class TfidfModel:
     classifier: LogisticRegression
     selected_c: float
     threshold: float
-    validation_metrics: dict[str, float]
+    validation_metrics: dict[str, Any]
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
         return self.classifier.predict_proba(self.feature_builder.transform(examples))[:, 1]
@@ -152,7 +153,9 @@ def fit_tfidf_model(
     builder = TfidfFeatureBuilder.create(word_ngram_range, character_ngram_range).fit(train)
     x_train = builder.transform(train)
     x_validation = builder.transform(validation)
-    best: tuple[float, float, float, LogisticRegression, dict[str, float]] | None = None
+    best: tuple[
+        float, float, float, LogisticRegression, float, float, dict[str, Any]
+    ] | None = None
     for c_value in c_values:
         classifier = LogisticRegression(
             C=c_value,
@@ -163,10 +166,17 @@ def fit_tfidf_model(
         classifier.fit(x_train, y_train)
         scores = classifier.predict_proba(x_validation)[:, 1]
         threshold, metrics = select_threshold(y_validation, scores)
-        candidate = (metrics["f1"], metrics["pr_auc"], -c_value, classifier, metrics)
+        candidate = (
+            float(metrics["f1"]),
+            float(metrics["pr_auc"]),
+            -c_value,
+            classifier,
+            threshold,
+            c_value,
+            metrics,
+        )
         if best is None or candidate[:3] > best[:3]:
             best = candidate
-            best_threshold = threshold
-            best_c = c_value
-    assert best is not None
-    return TfidfModel(builder, best[3], best_c, best_threshold, best[4])
+    if best is None:
+        raise ValueError("At least one C value is required")
+    return TfidfModel(builder, best[3], best[5], best[4], best[6])
