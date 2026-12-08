@@ -343,6 +343,7 @@ def _split_disjointness(
             "unordered_pair_overlap_count": len(unordered_pair_overlap),
             "offer_ids": sorted(offer_overlap),
             "pair_ids": sorted(pair_id_overlap),
+            "unordered_pairs": [list(pair) for pair in sorted(unordered_pair_overlap)],
         }
     offer_disjoint = all(item["offer_id_overlap_count"] == 0 for item in overlap_summary.values())
     pair_disjoint = all(item["pair_id_overlap_count"] == 0 for item in overlap_summary.values())
