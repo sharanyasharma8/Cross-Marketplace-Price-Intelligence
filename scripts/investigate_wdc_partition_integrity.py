@@ -531,6 +531,12 @@ def main() -> None:
         type=Path,
         default=Path("reports/data-quality/wdc-integrity-investigation"),
     )
+    parser.add_argument(
+        "--matrix-summary",
+        type=Path,
+        default=Path("reports/data-quality/wdc-pairwise-matrix/matrix_summary.json"),
+        help="Current 27-configuration matrix summary for the baseline comparison",
+    )
     args = parser.parse_args()
     setup_logging()
 
@@ -646,9 +652,55 @@ def main() -> None:
     else:
         conclusion = "no cross-partition offer reuse found in the inspected source rows"
 
+    try:
+        current_matrix_summary = json.loads(
+            args.matrix_summary.read_text(encoding="utf-8")
+        )
+    except (OSError, json.JSONDecodeError):
+        current_matrix_summary = None
+
+    baseline = {
+        "branch_head": "a7d99fcd54df00231912d46b73e0ffe4ef7a04f5",
+        "matrix_workflow_run_id": 48131520703,
+        "matrix_artifact_id": 16197569805,
+        "configuration_count": 27,
+        "passed_count": 9,
+        "integrity_failed_count": 18,
+        "incomplete_count": 0,
+        "matrix_artifact_path": "wdc-pairwise-data-quality-matrix-16",
+    }
+    matrix_comparison = {
+        "baseline": baseline,
+        "current": (
+            {
+                "branch_head": "recorded by the workflow run",
+                "configuration_count": current_matrix_summary.get(
+                    "expected_configuration_count"
+                ),
+                "profiled_configuration_count": current_matrix_summary.get(
+                    "profiled_configuration_count"
+                ),
+                "passed_count": current_matrix_summary.get(
+                    "passed_configuration_count"
+                ),
+                "integrity_failed_count": current_matrix_summary.get(
+                    "integrity_failed_configuration_count"
+                ),
+                "incomplete_count": current_matrix_summary.get(
+                    "incomplete_configuration_count"
+                ),
+                "matrix_status": current_matrix_summary.get("status"),
+            }
+            if isinstance(current_matrix_summary, dict)
+            else None
+        ),
+        "summary_path": str(args.matrix_summary),
+    }
+
     report = {
         "report_schema_version": 1,
         "generated_at": datetime.now(UTC).isoformat(),
+        "matrix_comparison": matrix_comparison,
         "baseline": {
             "branch_head": "a7d99fcd54df00231912d46b73e0ffe4ef7a04f5",
             "matrix_workflow_run_id": 48131520703,
