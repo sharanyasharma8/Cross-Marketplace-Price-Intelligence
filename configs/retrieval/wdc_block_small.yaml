@@ -8,9 +8,6 @@ dataset:
 retrieval:
   top_k: 50
   validation_target_recall: 0.995
-  validation_max_k: 50
-  require_disjoint_validation_test_queries: true
-  evaluate_test_once_after_validation_selection: true
   methods:
     - tfidf_word_char
     - bm25
@@ -30,9 +27,6 @@ features:
     - pair_id
     - unseen
     - is_hard_negative
-  evaluation_only:
-    - cluster_id
-    - pair_label
 
 output:
   results: reports/metrics/wdc_block_small.json

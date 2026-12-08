@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "foundation/**", "systems/**", "models/**", "evaluation/**", "integration/**", "account2/**"]
+    branches: [main, "foundation/**", "systems/**", "models/**", "evaluation/**", "integration/**"]
   pull_request:
-    branches: [main, "integration/**"]
+    branches: [main]
 
 permissions:
   contents: read

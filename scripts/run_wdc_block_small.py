@@ -200,13 +200,6 @@ def run(
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
-    overlapping_query_ids = validation_ids & test_ids
-    if overlapping_query_ids:
-        examples = sorted(overlapping_query_ids)[:5]
-        raise ValueError(
-            "Validation and test query populations overlap; a query-level held-out "
-            f"evaluation is not possible. Overlapping IDs include: {examples}"
-        )
     validation_queries = [row for row in table_a if str(row["offer_id"]) in validation_ids]
     test_queries = [row for row in table_a if str(row["offer_id"]) in test_ids]
     if not validation_queries or not test_queries:

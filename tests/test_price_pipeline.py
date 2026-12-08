@@ -129,3 +129,101 @@ def test_integrated_pipeline_supports_dense_query_encoder():
     assert result["decisions"]["a"][0]["offer_id"] == "b"
     assert result["decisions"]["a"][0]["decision"] == "automatic_match"
     assert result["clustering_metrics"]["offer_count"] == 2
+
+
+
+def test_price_parser_rejects_locale_ambiguous_and_malformed_values():
+    assert parse_price("$1,299.50") == 1299.5
+    assert parse_price("10.50 USD") == 10.5
+    assert parse_price("1.234,56") is None
+    assert parse_price(float("inf")) is None
+    assert parse_price(True) is None
+
+
+def test_unknown_currency_and_invalid_prices_are_not_compared():
+    rows = [
+        {"id": "usd-priced", "price": "100", "priceCurrency": "USD"},
+        {"id": "usd-missing", "price": "N/A", "priceCurrency": "USD"},
+        {"id": "currency-missing", "price": "200"},
+    ]
+    result = aggregate_prices(rows, entity_ids={row["id"]: "entity" for row in rows})
+    usd = next(row for row in result if row["currency"] == "USD")
+    unknown = next(row for row in result if row["currency"] is None)
+    assert usd["minimum_price"] == 100.0
+    assert usd["maximum_price"] == 100.0
+    assert usd["missing_or_invalid_price_count"] == 1
+    assert unknown["minimum_price"] is None
+    assert unknown["median_price"] is None
+    assert unknown["comparison_status"] == "not_comparable_missing_or_unknown_currency"
+    assert unknown["inferred"] is False
+    assert unknown["fx_conversion_applied"] is False
+
+
+def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_prices():
+    rows = [
+        {
+            "id": "a",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24 256GB",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "b",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "c",
+            "cluster_id": "p2",
+            "brand": "Samsung",
+            "title": "Galaxy S24 512GB",
+            "price": "120",
+            "priceCurrency": "USD",
+        },
+    ]
+
+    class AllCandidates:
+        def search(self, query, k=10):
+            return [
+                {"offer_id": row["id"], "score": 1.0, "offer": row}
+                for row in rows
+                if row["id"] != query["id"]
+            ][:k]
+
+    class ChainScorer:
+        def score_pairs(self, pairs):
+            values = []
+            for left, right in pairs:
+                left_title = left.title or ""
+                right_title = right.title or ""
+                conflict = (
+                    "256GB" in left_title and "512GB" in right_title
+                ) or ("512GB" in left_title and "256GB" in right_title)
+                values.append(-5.0 if conflict else 5.0)
+            return values
+
+    result = run_resolution_pipeline(
+        rows,
+        AllCandidates(),
+        ChainScorer(),
+        match_threshold=0.98,
+        reject_threshold=0.1,
+        k=10,
+        scores_are_logits=True,
+        clustering_method="constrained_union_find",
+    )
+    assert result["entity_ids"]["a"] == result["entity_ids"]["b"]
+    assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
+    comparisons = result["price_comparisons"]
+    assert len(comparisons) == 2
+    assert {row["currency"] for row in comparisons} == {"USD"}
+    merged = next(row for row in comparisons if row["entity_id"] == result["entity_ids"]["a"])
+    assert merged["minimum_price"] == 100.0
+    assert merged["maximum_price"] == 110.0
+    assert merged["price_basis"] == "observed_marketplace_offers_only"
+    assert merged["inferred"] is False
