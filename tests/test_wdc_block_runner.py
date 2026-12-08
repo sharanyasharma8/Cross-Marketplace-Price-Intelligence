@@ -104,6 +104,7 @@ def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
         for name, frame in frames.items():
             zipped.writestr(name, frame.to_csv(index=False))
 
+
 def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     archive = tmp_path / "sample.zip"
     _synthetic_archive(archive)
@@ -147,6 +148,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         assert value["index_memory_bytes"] >= 0
         assert value["process_rss_bytes_after_search"] >= 0
 
+
 def test_overlapping_wdc_queries_are_split_deterministically_without_labels():
     validation, test, overlap_count = _disjoint_query_ids(
         {"a", "b", "shared-1", "shared-2"},
@@ -155,6 +157,7 @@ def test_overlapping_wdc_queries_are_split_deterministically_without_labels():
     assert overlap_count == 2
     assert validation.isdisjoint(test)
     assert validation | test == {"a", "b", "c", "d", "shared-1", "shared-2"}
+
 
 def test_wdc_runner_records_query_level_holdout_partition(tmp_path):
     archive = tmp_path / "overlapping-query-splits.zip"

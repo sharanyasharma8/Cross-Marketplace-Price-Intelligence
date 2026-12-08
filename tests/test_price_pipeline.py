@@ -14,6 +14,7 @@ class SimpleRetriever:
             if row["id"] != query["id"]
         ][:k]
 
+
 class SimpleScorer:
     def score_pairs(self, pairs):
         return [
@@ -24,10 +25,12 @@ class SimpleScorer:
             for left, right in pairs
         ]
 
+
 def test_price_parser_rejects_invalid_values():
     assert parse_price("1,299.50") == 1299.5
     assert parse_price("N/A") is None
     assert parse_price("-2") is None
+
 
 def test_price_aggregation_separates_currencies():
     rows = [
@@ -41,6 +44,7 @@ def test_price_aggregation_separates_currencies():
     assert usd["minimum_price"] == 10
     assert usd["maximum_price"] == 12
     assert usd["seller_count"] == 2
+
 
 def test_integrated_pipeline_routes_and_aggregates():
     rows = [
@@ -85,6 +89,7 @@ def test_integrated_pipeline_routes_and_aggregates():
     assert result["clustering_metrics"]["offer_count"] == 3
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
 
+
 def test_integrated_pipeline_supports_dense_query_encoder():
     rows = [
         {
@@ -127,12 +132,14 @@ def test_integrated_pipeline_supports_dense_query_encoder():
     assert result["clustering_metrics"]["offer_count"] == 3
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
 
+
 def test_price_parser_rejects_locale_ambiguous_and_malformed_values():
     assert parse_price("$1,299.50") == 1299.5
     assert parse_price("10.50 USD") == 10.5
     assert parse_price("1.234,56") is None
     assert parse_price(float("inf")) is None
     assert parse_price(True) is None
+
 
 def test_unknown_currency_and_invalid_prices_are_not_compared():
     rows = [
@@ -151,6 +158,7 @@ def test_unknown_currency_and_invalid_prices_are_not_compared():
     assert unknown["comparison_status"] == "not_comparable_missing_or_unknown_currency"
     assert unknown["inferred"] is False
     assert unknown["fx_conversion_applied"] is False
+
 
 def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_prices():
     rows = [
