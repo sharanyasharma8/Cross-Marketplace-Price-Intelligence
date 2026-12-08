@@ -101,6 +101,37 @@ offer references in pairwise rows are reported separately from duplicated pair r
 identical feature signatures across different offer IDs are diagnostics, not automatic
 proof of a duplicate marketplace listing.
 
+Run the complete official pairwise matrix (all 27 combinations) with:
+
+~~~bash
+uv run --no-sync python scripts/profile_wdc_matrix.py \
+  --data-dir data/raw/wdc-products \
+  --output-dir reports/data-quality/wdc-pairwise-matrix
+~~~
+
+The matrix runner downloads and extracts the official `20pair`, `50pair`, and
+`80pair` archives using the downloader and its integrity manifest. It profiles
+each corner-case proportion (20%, 50%, 80%), development size (small, medium,
+large), and test entity mode (seen, half-seen, unseen). It writes one JSON and
+Markdown report per configuration plus `matrix_summary.json` and
+`matrix_summary.md`. The matrix summary records archive SHA-256 and byte size,
+ZIP CRC and manifest outcomes, all completed/incomplete configurations, measured
+partition counts, and exact failures. Integrity-failed configurations are still
+fully reported before the command returns non-zero; unavailable archives or
+unloadable partitions are marked incomplete rather than assigned invented values.
+
+Pairwise reports separately count hard negatives and random negatives among
+negative-labelled rows. Test membership is measured by distinct product entities
+in the combined train-plus-validation development set. The report includes the
+seen/unseen entity counts and fractions, membership result, and separate offer-ID,
+pair-ID, and unordered-pair disjointness summaries. Exact overlapping offer IDs
+retain their source partition, entity, title, and pair-ID evidence.
+
+The GitHub Actions workflow `WDC pairwise 27-configuration data quality` runs
+this matrix and uploads only JSON/Markdown reports. Downloaded archives and
+extracted source partitions stay outside Git and are not included in the workflow
+artifact.
+
 
 ## Live archive integrity observation
 
