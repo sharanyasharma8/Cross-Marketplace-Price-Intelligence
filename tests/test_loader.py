@@ -107,7 +107,7 @@ def test_loader_rejects_task_mismatch(tmp_path: Path, config: BenchmarkConfig) -
     from tests.conftest import write_rows
 
     path = write_rows(tmp_path / "rows.jsonl", [PAIR])
-    with pytest.raises(ValueError, match="pairwise BenchmarkConfig"):
+    with pytest.raises(ValueError, match="multiclass BenchmarkConfig"):
         load_multiclass(path, config, "train")
 
 

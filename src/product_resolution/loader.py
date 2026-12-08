@@ -171,7 +171,12 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
     }[config.evaluation]
     matches: list[Path] = []
     for path in files:
-        name = _normalized_name(path.relative_to(root))
+        relative_name = str(path.relative_to(root))
+        for suffix in suffixes:
+            if relative_name.endswith(suffix):
+                relative_name = relative_name[: -len(suffix)]
+                break
+        name = _normalized_name(relative_name)
         if any(marker in name for marker in ("20cc80", "50cc50", "80cc20")):
             if corner_marker not in name:
                 continue
