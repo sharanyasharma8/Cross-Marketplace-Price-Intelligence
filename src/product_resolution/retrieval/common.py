@@ -69,21 +69,13 @@ def identity_features(record: Any) -> OfferFeatures:
     )
 
 
-def offer_text(record: Any, include_price: bool = False) -> str:
-    """Build retrieval text from identity fields; prices are opt-in only."""
-    fields = ("brand", "title", "description", "category", "product_type")
+def offer_text(record: Any) -> str:
+    """Build retrieval text exclusively from brand, title and description."""
     parts = []
-    for field in fields:
+    for field in ("brand", "title", "description"):
         value = _feature_text(get_value(record, field))
         if value is not None:
             parts.append(f"{field}: {value}")
-    if include_price:
-        price = _feature_text(get_value(record, "price"))
-        currency = _feature_text(get_value(record, "price_currency"))
-        if price is not None:
-            parts.append(f"price: {price}")
-        if currency is not None:
-            parts.append(f"currency: {currency}")
     raw_text = " ".join(parts)
     model_codes = re.findall(r"\b[A-Za-z]{1,8}[-]?[A-Za-z0-9]*\d[A-Za-z0-9.-]*\b", raw_text)
     for code in model_codes:

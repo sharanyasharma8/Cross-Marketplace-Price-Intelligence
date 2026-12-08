@@ -248,3 +248,87 @@ def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negati
     assert at_one["candidates_returned"] == 2
     assert at_one["labelled_candidates_returned"] == 1
     assert at_one["reduction_ratio_at_k"] == 1.0 - 2 / 6
+
+
+
+def test_retrieval_text_uses_only_brand_title_and_description() -> None:
+    from product_resolution.retrieval.common import offer_text
+
+    record = {
+        "id": "offer-1",
+        "brand": "Acme",
+        "title": "Router X100",
+        "description": "Wi-Fi 7 128 GB",
+        "category": "different-category",
+        "product_type": "different-type",
+        "model_number": "OTHER-999",
+        "specifications": "999 TB",
+        "attributes": "metadata",
+        "price": "0.01",
+        "price_currency": "JPY",
+    }
+    text = offer_text(record)
+    assert "brand: Acme" in text
+    assert "title: Router X100" in text
+    assert "description: Wi-Fi 7 128 GB" in text
+    for forbidden in (
+        "different-category",
+        "different-type",
+        "OTHER-999",
+        "999 TB",
+        "metadata",
+        "0.01",
+        "JPY",
+    ):
+        assert forbidden not in text
+
+
+def test_rule_blocker_is_invariant_to_non_identity_metadata() -> None:
+    identity_catalogue = [
+        {
+            "id": "candidate-a",
+            "brand": "Acme",
+            "title": "Acme X100 Router 128 GB",
+            "description": "Wi-Fi 7",
+        },
+        {
+            "id": "candidate-b",
+            "brand": "Acme",
+            "title": "Acme X200 Router 256 GB",
+            "description": "Wi-Fi 7",
+        },
+    ]
+    metadata_catalogue = [
+        {
+            **row,
+            "category": "unrelated",
+            "product_type": "unrelated",
+            "model_number": "UNRELATED-999",
+            "specifications": "999 TB",
+            "attributes": "unrelated",
+            "price": "0.01",
+            "price_currency": "JPY",
+        }
+        for row in identity_catalogue
+    ]
+    query = {
+        "id": "query",
+        "brand": "Acme",
+        "title": "Acme X100 Router 128 GB",
+        "description": "Wi-Fi 7",
+    }
+    metadata_query = {
+        **query,
+        "category": "another-category",
+        "product_type": "another-type",
+        "model_number": "DIFFERENT-888",
+        "specifications": "888 TB",
+        "attributes": "another",
+        "price": "99999",
+        "price_currency": "USD",
+    }
+    baseline = RuleBlocker().fit(identity_catalogue).search(query, k=10)
+    altered = RuleBlocker().fit(metadata_catalogue).search(metadata_query, k=10)
+    assert [(row["offer_id"], row["score"]) for row in baseline] == [
+        (row["offer_id"], row["score"]) for row in altered
+    ]

@@ -102,7 +102,7 @@ There are no train/validation pair overlaps. The three train/test duplicate rows
 
 The runner loads and normalizes the train pair file, validates pair endpoints against Table A/Table B IDs, counts its rows, audits exact cross-split pair overlap, and checks that a repeated pair does not carry conflicting labels. It does **not** pass train pairs to the candidate-retrieval metric function or use their labels to fit or tune a retrieval index.
 
-Each of the four candidate generators is fitted on **Table B offer records only**. Retrieval text uses identity fields (brand, title, description, category and product type); IDs, cluster IDs, pair labels and pair IDs are excluded. Price is not included in the benchmark retrieval text. The validation and test pair labels are used only as the corresponding split's relevance annotations for evaluation.
+Each of the four candidate generators is fitted on **Table B offer records only**. Retrieval text and rule features use only brand, title and description. IDs, entity/cluster IDs, pair labels, pair IDs, category, product type, separately supplied model-number/specification/attribute fields, price and currency are excluded. Model-number and numeric-specification signals are parsed only from the allowed title and description text. The validation and test pair labels are used only as the corresponding split's relevance annotations for evaluation.
 
 **Answer:** the three train/test pair overlaps do not affect this unsupervised retrieval experiment's fitted features, fitted indexes, K selection or reported test metrics. They are an integrity/provenance overlap, not supervised training leakage. This does not mean the rows are distinct across the original source files; the duplication is explicitly disclosed above.
 
@@ -134,3 +134,12 @@ This alternative has a smaller validation population and therefore less validati
 - No model, algorithm, candidate K or test score was changed or retuned during this audit.
 
 See [WDC_BLOCK_BENCHMARK_REPORT.md](WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected result tables and metric interpretation.
+
+
+## 7. Feature-manifest discrepancy discovered during maintenance
+
+The archived WDC Block runner's protocol manifest declared `category` and `product_type` in `retrieval_features`, and the historical rule blocker accepted category/product-type, separately supplied `model_number`, `specifications` and `attributes` fields. However, the five archived CSV members contain only the audited source columns listed in the benchmark report; they do not contain those additional fields. The completed benchmark therefore had no values for those fields in its source records. The archived Table A/Table B records include `price` and `pricecurrency`, but the benchmark runner's lexical text call used the default `include_price=False`, so they were not included in lexical retrieval text.
+
+This was both a feature-policy defect in the general-purpose retrieval interface and an over-broad declaration in the run manifest. The maintenance correction removes the price opt-in and category/product-type/separate metadata paths from shared retrieval text and rule blocking. Model identifiers and numeric specifications may be derived only by parsing the permitted title and description text. The manifest emitted by future runs now records exactly `brand`, `title`, and `description`, and explicitly lists the excluded fields.
+
+The original completed benchmark artifact and its checksums are not rewritten. The original run's derived-population metrics remain historical results from its original code revision; this maintenance correction does not retroactively claim that the earlier workflow ran the patched source code.

@@ -62,9 +62,9 @@ Word + character TF-IDF is the strongest of the four evaluated candidate generat
 - **Word + character TF-IDF:** two fitted TF-IDF spaces; word unigrams/bigrams and character 3–5 grams, weighted 0.6/0.4, with deterministic score and offer-ID ordering.
 - **BM25:** lexical token retrieval with the configured BM25 parameters (k1=1.5, b=0.75) and deterministic tie ordering.
 - **BM25 + character trigrams:** BM25 over word tokens augmented with padded character trigrams for each token.
-- **Rule-based blocking:** deterministic blocks for model identifiers, brand+model, brand+category/product type and brand+specification combinations, with weighted hits, de-duplication and deterministic ordering.
+- **Rule-based blocking:** deterministic blocks for model identifiers parsed from title/description, brand+model and brand+specification combinations parsed from title/description, with weighted hits, de-duplication and deterministic ordering.
 
-All four indexes are fitted on Table B. For this benchmark, retrieval text is limited to identity fields (brand, title, description, category and product type); price is not enabled. Offer IDs, cluster IDs, pair labels and pair IDs are not retrieval features. The train pair split is loaded and integrity-checked but is not used to fit the unsupervised candidate generators.
+All four indexes are fitted on Table B. Retrieval text and rule features use exactly brand, title and description. Model-number and numeric-specification signals are parsed from the allowed title/description text only. Category, product type, separately supplied model-number/specification/attribute fields, offer IDs, cluster IDs, pair labels, pair IDs, price and currency are excluded. The train pair split is loaded and integrity-checked but is not used to fit the unsupervised candidate generators.
 
 ### Metric definitions
 
@@ -113,3 +113,8 @@ No FX conversion, inferred or estimated price, live-price assertion, seller-coun
 ## Conclusion
 
 The completed benchmark provides reproducible comparative evidence for four existing candidate generators on a derived query-disjoint population. Word + character TF-IDF is best at K=50, with 96.95% derived-validation pair completeness and 96.58% derived-test pair completeness. The configured 99.5% target is unmet. The current held-out scores are **not** measurements on the complete official WDC Block test partition. No new retrieval algorithm, re-scoring run or test-driven tuning is part of this correction.
+
+
+## Maintenance correction to the retrieval contract
+
+The original benchmark code's protocol manifest over-declared category/product-type fields, and the original general-purpose rule blocker accepted several separately supplied metadata fields. The archived WDC Block source CSV schema did not contain those columns; the original result artifact is preserved unchanged, with its original provenance and limitations. The current retrieval interface and rule blocker have now been tightened to use only brand, title and description, and future run manifests reflect that allow-list. This maintenance change does not alter the historical benchmark numbers or imply that they were recomputed with the corrected code.
