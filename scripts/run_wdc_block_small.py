@@ -257,9 +257,10 @@ def _render_report(results: dict[str, Any]) -> str:
         "## Results at the validation-selected depth",
         "",
         "| Method | K | Validation pair completeness | Target met | "
-        "Test recall@K | Mean query recall@K | MRR@K | Precision@K | "
-        "Reduction ratio@K | Test candidates | Build s | Test query s | Index bytes |",
-        "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
+        "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
+        "Test query s | Index bytes |",
+        "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
     for name, item in results["methods"].items():
@@ -276,7 +277,8 @@ def _render_report(results: dict[str, Any]) -> str:
                     f"{test['recall_at_k']:.4f}",
                     f"{test['mean_query_recall_at_k']:.4f}",
                     f"{test['mrr_at_k']:.4f}",
-                    f"{test['candidate_precision_at_k']:.4f}",
+                    f"{test['candidate_precision_labelled_at_k']:.4f}",
+                    f"{test['labelled_candidate_coverage_at_k']:.4f}",
                     f"{test['reduction_ratio_at_k']:.4f}",
                     f"{test['candidates_returned']:,}",
                     f"{item['index_build_seconds']:.6f}",
@@ -293,7 +295,8 @@ def _render_report(results: dict[str, Any]) -> str:
             "## Test metrics by cut-off",
             "",
             "| Method | K | Recall@K / pair completeness | Mean query recall@K | "
-            "MRR@K | Precision@K | Reduction ratio@K | Candidates returned |",
+            "MRR@K | Labelled precision@K | Label coverage@K | Reduction ratio@K | "
+            "Candidates returned |",
             "|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -303,7 +306,8 @@ def _render_report(results: dict[str, Any]) -> str:
                 f"| {name} | {k} | {metric['recall_at_k']:.4f} | "
                 f"{metric['mean_query_recall_at_k']:.4f} | "
                 f"{metric['mrr_at_k']:.4f} | "
-                f"{metric['candidate_precision_at_k']:.4f} | "
+                f"{metric['candidate_precision_labelled_at_k']:.4f} | "
+                f"{metric['labelled_candidate_coverage_at_k']:.4f} | "
                 f"{metric['reduction_ratio_at_k']:.4f} | "
                 f"{metric['candidates_returned']:,} |"
             )
@@ -315,14 +319,22 @@ def _render_report(results: dict[str, Any]) -> str:
             "- All retrieval indexes are fitted only on Table B offer records. The pairwise "
             "train split is loaded and integrity-checked, but these four candidate generators "
             "are unsupervised and do not fit on pair labels.",
-            "- Offer IDs and cluster IDs are excluded from retrieval text. Cluster IDs are "
-            "used only by the evaluation metrics to establish relevance.",
+            "- The explicit pair labels in the matching validation/test split define "
+            "relevance. Numeric offer IDs are namespaced as A:/B: only for joins and "
+            "self-match filtering; neither IDs nor labels enter retrieval text.",
+            "- Candidate precision is calculated only over retrieved pairs that have an "
+            "explicit split label. Unlabelled retrieved pairs are unknown, not negatives; "
+            "label coverage is reported as labelled retrieved pairs / all retrieved pairs.",
+            "- Cross-table cluster_id equality is retained as an archive diagnostic only. "
+            "It is not used as benchmark relevance because the archive pair labels and "
+            "cluster_id equality do not fully agree.",
             "- Validation chooses the smallest K from 1–50 meeting the 99.5% pair-completeness "
             "target; if none meets it, K=50 is reported with the target marked unmet.",
             "- Test candidate lists are retrieved once per method at the largest reported test "
             "cut-off, after K is selected on validation. No test result is used to select K.",
-            "- Query metrics score queries with at least one relevant Table B offer. The "
-            "difference between query IDs and scored queries is reported below.",
+            "- Mean query recall is averaged over queries with at least one positive "
+            "labelled pair. MRR includes every query in the selected split and gives zero "
+            "to queries with no positive labelled pair.",
             f"- Validation query IDs / scored: {dataset['validation_query_ids']:,} / "
             f"{dataset['validation_queries_scored']:,}.",
             f"- Test query IDs / scored: {dataset['test_query_ids']:,} / "
