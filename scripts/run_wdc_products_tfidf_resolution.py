@@ -20,7 +20,12 @@ from product_resolution.resolution.cluster_metrics import clustering_metrics
 from product_resolution.resolution.clustering import constrained_union_find
 from product_resolution.resolution.graph_builder import build_match_graph
 from product_resolution.schema import BenchmarkConfig, Offer, PairwiseExample
-from product_resolution.validation import raise_for_errors, validate_splits
+from product_resolution.validation import (
+    raise_for_errors,
+    validate_evaluation_config,
+    validate_offer_consistency,
+    validate_pairwise,
+)
 
 
 def _sha256(path: Path) -> str:
@@ -79,6 +84,91 @@ def _test_offers(examples: list[PairwiseExample]) -> list[Offer]:
     return [offers[key] for key in sorted(offers)]
 
 
+def _validate_pairwise_splits(
+    train: list[PairwiseExample],
+    validation: list[PairwiseExample],
+    test: list[PairwiseExample],
+    benchmark: BenchmarkConfig,
+) -> dict[str, Any]:
+    """Validate source pairs while auditing allowed seen-evaluation offer reuse.
+
+    WDC Products seen pairwise partitions can reuse individual offer IDs across
+    train/test. Exact pair reuse and conflicting offer snapshots remain forbidden.
+    """
+    partitions = {
+        "train": train,
+        "validation": validation,
+        "test": test,
+    }
+    errors: list[str] = []
+    for split_name, rows in partitions.items():
+        if not rows:
+            errors.append(f"{split_name} split is empty")
+            continue
+        for row in rows:
+            if row.metadata.split != split_name or row.metadata.config != benchmark:
+                errors.append(f"{split_name} row has mismatched split/config metadata")
+        errors.extend(
+            f"{split_name}: {error}" for error in validate_pairwise(rows)
+        )
+
+    all_rows = [*train, *validation, *test]
+    errors.extend(validate_offer_consistency(all_rows))
+    errors.extend(
+        validate_evaluation_config(train, test, benchmark.evaluation, validation)
+    )
+
+    offer_sets = {
+        name: {
+            offer.offer_id
+            for row in rows
+            for offer in (row.left, row.right)
+        }
+        for name, rows in partitions.items()
+    }
+    pair_ids = {
+        name: {row.pair_id for row in rows} for name, rows in partitions.items()
+    }
+    pair_keys = {
+        name: {
+            tuple(sorted((row.left.offer_id, row.right.offer_id)))
+            for row in rows
+        }
+        for name, rows in partitions.items()
+    }
+    overlaps: dict[str, dict[str, int]] = {}
+    names = tuple(partitions)
+    for index, left_name in enumerate(names):
+        for right_name in names[index + 1 :]:
+            split_name = f"{left_name}_{right_name}"
+            offer_overlap = offer_sets[left_name] & offer_sets[right_name]
+            pair_id_overlap = pair_ids[left_name] & pair_ids[right_name]
+            pair_overlap = pair_keys[left_name] & pair_keys[right_name]
+            overlaps[split_name] = {
+                "offer_id_overlap_count": len(offer_overlap),
+                "pair_id_overlap_count": len(pair_id_overlap),
+                "unordered_pair_overlap_count": len(pair_overlap),
+            }
+            if pair_id_overlap:
+                errors.append(
+                    f"{left_name}/{right_name} share pair IDs: {sorted(pair_id_overlap)[:5]}"
+                )
+            if pair_overlap:
+                errors.append(
+                    f"{left_name}/{right_name} share exact offer pairs: {list(pair_overlap)[:5]}"
+                )
+
+    raise_for_errors(errors)
+    return {
+        "offer_pair_overlap_counts": overlaps,
+        "offer_id_overlap_policy": (
+            "offer-ID reuse is audited and allowed for the official seen condition; "
+            "exact pair-ID and unordered offer-pair overlap are rejected"
+        ),
+        "offer_snapshot_consistency": "all repeated offer IDs have identical source attributes",
+    }
+
+
 def _enrich_cluster_errors(
     metrics: dict[str, Any], offers: list[Offer]
 ) -> dict[str, Any]:
@@ -111,7 +201,9 @@ def evaluate_tfidf_resolution(
     if not train or not validation or not test:
         raise ValueError("Train, validation and test must all be non-empty.")
     benchmark = train[0].metadata.config
-    raise_for_errors(validate_splits(train, validation, test, benchmark.evaluation))
+    split_integrity_audit = _validate_pairwise_splits(
+        train, validation, test, benchmark
+    )
 
     model = fit_tfidf_model(
         train,
@@ -173,6 +265,7 @@ def evaluate_tfidf_resolution(
             "test_pairs": len(test),
             "unique_test_offers": len(offers),
         },
+        "split_integrity_audit": split_integrity_audit,
         "model": {
             "baseline": "existing_classical_tfidf_logistic_regression",
             "implementation": "product_resolution.classical.tfidf.fit_tfidf_model",
