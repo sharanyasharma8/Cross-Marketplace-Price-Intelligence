@@ -66,7 +66,6 @@ def test_invalid_zip_is_not_extracted(tmp_path: Path) -> None:
         extract_archive(archive_path, tmp_path / "extract")
 
 
-
 class _Response(io.BytesIO):
     def __init__(self, data: bytes, status: int = 200) -> None:
         super().__init__(data)
@@ -115,7 +114,7 @@ def test_download_resumes_interrupted_partial_file(tmp_path: Path, monkeypatch) 
         ranges.append(request.get_header("Range"))
         if len(ranges) == 1:
             return _InterruptedResponse(first_chunk)
-        return _Response(payload[len(first_chunk):], status=206)
+        return _Response(payload[len(first_chunk) :], status=206)
 
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(download.time, "sleep", lambda _seconds: None)
@@ -127,9 +126,7 @@ def test_download_resumes_interrupted_partial_file(tmp_path: Path, monkeypatch) 
     assert not (tmp_path / "20pair.zip.part").exists()
 
 
-def test_download_restarts_after_a_corrupt_completed_transfer(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_download_restarts_after_a_corrupt_completed_transfer(tmp_path: Path, monkeypatch) -> None:
     payload = _zip_bytes()
     ranges: list[str | None] = []
 

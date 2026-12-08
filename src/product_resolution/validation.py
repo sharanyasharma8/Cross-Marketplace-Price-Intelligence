@@ -63,9 +63,7 @@ def validate_pairwise(rows: Sequence[PairwiseExample]) -> list[str]:
         if row.left.product_entity_id is None or row.right.product_entity_id is None:
             errors.append(f"pair has a missing product entity ID: pair_id={row.pair_id}")
         else:
-            expected_label = int(
-                row.left.product_entity_id == row.right.product_entity_id
-            )
+            expected_label = int(row.left.product_entity_id == row.right.product_entity_id)
             if row.label != expected_label:
                 errors.append(f"pair label disagrees with entity IDs: pair_id={row.pair_id}")
         if row.left.offer_id == row.right.offer_id:
@@ -221,9 +219,7 @@ def validate_splits(
     )
     reference_rows = next((rows for _, rows in partitions if rows), [])
     reference_config = reference_rows[0].metadata.config if reference_rows else None
-    reference_pairwise = (
-        isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
-    )
+    reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")

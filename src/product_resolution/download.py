@@ -172,8 +172,7 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
             paths = [target_dir / name for name in names]
             hashes = state.get("file_sha256", {})
             files_match = all(
-                path.is_file()
-                and (name not in hashes or sha256_file(path) == hashes[name])
+                path.is_file() and (name not in hashes or sha256_file(path) == hashes[name])
                 for name, path in zip(names, paths, strict=True)
             )
             if files_match and len(paths) == len(names):
@@ -200,10 +199,7 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
                 with archive.open(info) as source, destination.open("wb") as output:
                     shutil.copyfileobj(source, output)
                 extracted.append(info.filename)
-        file_hashes = {
-            name: sha256_file(target_dir / name)
-            for name in extracted
-        }
+        file_hashes = {name: sha256_file(target_dir / name) for name in extracted}
         with marker.open("w", encoding="utf-8") as file:
             json.dump(
                 {

@@ -239,14 +239,21 @@ def test_pairwise_rejects_reversed_pair_identifier() -> None:
     assert any("does not match" in error for error in errors)
 
 
-
 def test_pairwise_label_must_match_entity_identifiers() -> None:
     row = pair("a#b", "a", "b", label=0)
     row = PairwiseExample(
         row.pair_id,
         row.left,
-        Offer("b", "Acme", "Phone", "Model X 128 GB, black", "10.00", "USD",
-              row.left.product_entity_id, {}),
+        Offer(
+            "b",
+            "Acme",
+            "Phone",
+            "Model X 128 GB, black",
+            "10.00",
+            "USD",
+            row.left.product_entity_id,
+            {},
+        ),
         row.label,
         row.is_hard_negative,
         row.metadata,
@@ -271,21 +278,15 @@ def test_unseen_flags_must_match_each_offer_entity_in_development() -> None:
             make_offer("d", "entity-c"),
             1,
             False,
-            BenchmarkSplitMetadata(
-                BenchmarkConfig("pairwise", 80), "validation", "valid", None
-            ),
+            BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "validation", "valid", None),
             {},
         )
     ]
     test_config = BenchmarkConfig("multiclass", 80, evaluation="half-seen")
     test_meta = BenchmarkSplitMetadata(test_config, "test", "test", None)
     test = [
-        MulticlassExample(
-            make_offer("e", "entity-c"), "entity-c", True, test_meta, {}
-        ),
-        MulticlassExample(
-            make_offer("f", "entity-new"), "entity-new", False, test_meta, {}
-        ),
+        MulticlassExample(make_offer("e", "entity-c"), "entity-c", True, test_meta, {}),
+        MulticlassExample(make_offer("f", "entity-new"), "entity-new", False, test_meta, {}),
     ]
     errors = validate_evaluation_config(train, test, "half-seen", validation)
     assert any("unseen metadata disagrees" in error for error in errors)
@@ -293,9 +294,16 @@ def test_unseen_flags_must_match_each_offer_entity_in_development() -> None:
 
 def test_seen_evaluation_includes_validation_entities() -> None:
     train = [pair("a#b", "a", "b")]
-    validation = [pair("c#d", "c", "d", metadata=BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "validation", "valid", None
-    ))]
+    validation = [
+        pair(
+            "c#d",
+            "c",
+            "d",
+            metadata=BenchmarkSplitMetadata(
+                BenchmarkConfig("pairwise", 80), "validation", "valid", None
+            ),
+        )
+    ]
     test_config = BenchmarkConfig("pairwise", 80)
     test_meta = BenchmarkSplitMetadata(test_config, "test", "test", None)
     test = [
