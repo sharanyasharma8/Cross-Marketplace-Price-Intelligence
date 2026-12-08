@@ -12,7 +12,14 @@ from product_resolution.classical.evaluation import binary_metrics, select_thres
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.normalization import numeric_specs
-from product_resolution.classical.runner import benchmark_configs, run_variant
+from product_resolution.classical import runner as classical_runner
+from product_resolution.classical.provenance import verify_approved_unseen_provenance
+from product_resolution.classical.runner import (
+    benchmark_configs,
+    run_benchmark_matrix,
+    run_variant,
+    select_benchmark_configs,
+)
 from product_resolution.classical.structured import (
     FEATURE_NAMES,
     build_structured_features,
@@ -608,3 +615,158 @@ def test_runner_rejects_duplicate_or_negative_seeds(tmp_path: Path) -> None:
         run_variant(_config(), train, validation, test, tmp_path, seeds=(42, 42))
     with pytest.raises(ValueError, match="non-negative"):
         run_variant(_config(), train, validation, test, tmp_path, seeds=(-1,))
+
+
+@pytest.mark.parametrize(
+    ("evaluation_modes", "expected_count", "full_matrix"),
+    [(None, 27, True), (("unseen",), 9, False)],
+)
+def test_matrix_runner_preserves_full_matrix_and_marks_subset_runs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    evaluation_modes: tuple[str, ...] | None,
+    expected_count: int,
+    full_matrix: bool,
+) -> None:
+    base_splits = _splits()
+    loaded_variants: list[str] = []
+    fitted_variants: list[str] = []
+
+    def load_split(config: BenchmarkConfig, split: str) -> list[PairwiseExample]:
+        loaded_variants.append(
+            f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
+        )
+        base = base_splits[{"train": 0, "validation": 1, "test": 2}[split]]
+        return [
+            replace(
+                item,
+                metadata=BenchmarkSplitMetadata(
+                    config,
+                    split,
+                    f"{config.corner_case_percent}_{config.development_size}_{split}.jsonl",
+                    f"{config.corner_case_percent}-{config.development_size}-{split}-sha",
+                ),
+            )
+            for item in base
+        ]
+
+    def fake_run_variant(
+        config: BenchmarkConfig,
+        train: list[PairwiseExample],
+        validation: list[PairwiseExample],
+        test: list[PairwiseExample],
+        output_root: Path,
+        seeds: tuple[int, ...] = (42,),
+        model_config: dict[str, object] | None = None,
+        overwrite: bool = False,
+        archive_provenance: dict[str, object] | None = None,
+    ) -> dict[str, object]:
+        variant = f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
+        fitted_variants.append(variant)
+        metrics = {
+            "n_examples": 4,
+            "positive_support": 2,
+            "negative_support": 2,
+            "predicted_positive": 2,
+            "predicted_negative": 2,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "pr_auc": 0.5,
+            "roc_auc": 0.5,
+            "false_positive_rate": 0.5,
+            "false_negative_rate": 0.5,
+            "confusion_matrix": {"tn": 1, "fp": 1, "fn": 1, "tp": 1},
+        }
+        diagnostics = {
+            "hard_negative": {"count": 2, "false_positives": 1, "false_positive_rate": 0.5},
+            "random_negative": {"count": 2, "false_positives": 1, "false_positive_rate": 0.5},
+        }
+        summary = {
+            metric: {"mean": 0.5, "std": 0.0, "runs": 1}
+            for metric in (
+                "precision",
+                "recall",
+                "f1",
+                "pr_auc",
+                "roc_auc",
+                "false_positive_rate",
+                "false_negative_rate",
+            )
+        }
+        model_result = {
+            "runs": [
+                {
+                    "seed": 42,
+                    "test": metrics,
+                    "error_examples": [],
+                    "negative_diagnostics": diagnostics,
+                }
+            ],
+            "summary": summary,
+        }
+        return {
+            "exact_match": {},
+            "models": {
+                "tfidf": model_result,
+                "magellan_random_forest": model_result,
+                "xgboost": model_result,
+            },
+        }
+
+    monkeypatch.setattr(classical_runner, "validate_splits", lambda *args, **kwargs: [])
+    monkeypatch.setattr(classical_runner, "run_variant", fake_run_variant)
+    output_root = tmp_path / ("subset" if evaluation_modes else "full")
+    results = run_benchmark_matrix(
+        load_split,
+        output_root,
+        seeds=(42,),
+        model_config={},
+        evaluation_modes=evaluation_modes,  # type: ignore[arg-type]
+    )
+
+    assert len(results) == expected_count
+    assert len(set(fitted_variants)) == expected_count
+    assert len(set(loaded_variants)) == expected_count
+    manifest = json.loads((output_root / "matrix_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["expected_variant_count"] == expected_count
+    assert manifest["full_matrix_expected_variant_count"] == 27
+    assert manifest["is_full_matrix"] is full_matrix
+    assert manifest["full_matrix_complete"] is full_matrix
+    assert manifest["status"] == "complete"
+    if full_matrix:
+        assert len(manifest["expected_variants"]) == 27
+    else:
+        assert manifest["evaluation_modes"] == ["unseen"]
+        assert len(manifest["expected_variants"]) == 9
+        assert manifest["full_matrix_complete"] is False
+        report = (output_root / "classical_comparison_report.md").read_text(encoding="utf-8")
+        assert "Selected configurations completed: 9 / 9" in report
+        assert "Full 27-cell matrix completed: no" in report
+
+
+def test_evaluation_subset_selection_keeps_official_27_cell_definition() -> None:
+    full = benchmark_configs()
+    unseen = select_benchmark_configs(evaluation_modes=("unseen",))
+    assert len(full) == 27
+    assert len(unseen) == 9
+    assert {item.evaluation for item in unseen} == {"unseen"}
+    assert {
+        (item.corner_case_percent, item.development_size)
+        for item in unseen
+    } == {
+        (corner, size)
+        for corner in (20, 50, 80)
+        for size in ("small", "medium", "large")
+    }
+    with pytest.raises(ValueError, match="unique"):
+        select_benchmark_configs(evaluation_modes=("unseen", "unseen"))
+    with pytest.raises(ValueError, match="Unsupported evaluation"):
+        select_benchmark_configs(evaluation_modes=("other",))  # type: ignore[arg-type]
+
+
+def test_approved_archive_provenance_requires_exactly_nine_unseen_configs(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(ValueError, match="exactly the nine unseen"):
+        verify_approved_unseen_provenance(tmp_path / "extracted", benchmark_configs()[:8])
