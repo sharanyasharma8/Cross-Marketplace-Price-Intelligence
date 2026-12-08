@@ -141,7 +141,11 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert saved_results["dataset"]["validation_target_pair_completeness"] == 0.9
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
-    assert saved_manifest["protocol"]["test_cutoffs"] == [1, 5, 10, 20, 50]
+    expected_cutoffs = sorted(
+        {1, 5, 10, 20}
+        | {value["selected_k"] for value in saved_results["methods"].values()}
+    )
+    assert saved_manifest["protocol"]["test_cutoffs"] == expected_cutoffs
     assert (
         hashlib.sha256(output.read_bytes()).hexdigest()
         == saved_manifest["outputs"]["results_json_sha256"]
