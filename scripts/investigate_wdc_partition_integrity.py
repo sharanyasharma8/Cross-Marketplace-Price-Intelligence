@@ -714,21 +714,20 @@ def main() -> None:
         "incomplete_count": 0,
         "matrix_artifact_path": "wdc-pairwise-data-quality-matrix-16",
     }
+    current_matrix = None
+    if isinstance(current_matrix_summary, dict):
+        current_matrix = {
+            "branch_head": "recorded by the workflow run",
+            "configuration_count": current_matrix_summary.get("expected_configuration_count"),
+            "profiled_configuration_count": current_matrix_summary.get("profiled_configuration_count"),
+            "passed_count": current_matrix_summary.get("passed_configuration_count"),
+            "integrity_failed_count": current_matrix_summary.get("integrity_failed_configuration_count"),
+            "incomplete_count": current_matrix_summary.get("incomplete_configuration_count"),
+            "matrix_status": current_matrix_summary.get("status"),
+        }
     matrix_comparison = {
         "baseline": baseline,
-        "current": (
-            {
-                "branch_head": "recorded by the workflow run",
-                "configuration_count": current_matrix_summary.get("expected_configuration_count"),
-                "profiled_configuration_count": current_matrix_summary.get("profiled_configuration_count"),
-                "passed_count": current_matrix_summary.get("passed_configuration_count"),
-                "integrity_failed_count": current_matrix_summary.get("integrity_failed_configuration_count"),
-                "incomplete_count": current_matrix_summary.get("incomplete_configuration_count"),
-                "matrix_status": current_matrix_summary.get("status"),
-            }
-            if isinstance(current_matrix_summary, dict)
-            else None
-        ),
+        "current": current_matrix,
         "summary_path": str(args.matrix_summary),
     }
 
