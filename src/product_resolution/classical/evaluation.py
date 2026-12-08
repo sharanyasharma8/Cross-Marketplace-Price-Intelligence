@@ -57,9 +57,7 @@ def binary_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> 
         else float("nan")
     )
     roc_auc = (
-        _safe_auc(roc_auc_score(y_true, y_score))
-        if len(np.unique(y_true)) == 2
-        else float("nan")
+        _safe_auc(roc_auc_score(y_true, y_score)) if len(np.unique(y_true)) == 2 else float("nan")
     )
     return {
         "precision": float(precision),
@@ -83,8 +81,11 @@ def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dic
     if len(thresholds) == 0:
         threshold = 0.5
     else:
-        f1_values = 2 * precision[:-1] * recall[:-1] / np.maximum(
-            precision[:-1] + recall[:-1], np.finfo(float).eps
+        f1_values = (
+            2
+            * precision[:-1]
+            * recall[:-1]
+            / np.maximum(precision[:-1] + recall[:-1], np.finfo(float).eps)
         )
         best = np.flatnonzero(f1_values == f1_values.max())
         threshold = float(thresholds[best[-1]])
@@ -120,9 +121,8 @@ def _error_reason(pair: PairwiseExample, false_positive: bool) -> str:
         return "other_false_positive"
     if not normalize_text(left.brand) or not normalize_text(right.brand):
         return "missing_brand"
-    if (
-        normalize_text(left.title) != normalize_text(right.title)
-        and tokens(left.title) == tokens(right.title)
+    if normalize_text(left.title) != normalize_text(right.title) and tokens(left.title) == tokens(
+        right.title
     ):
         return "different_word_ordering_or_formatting"
     if not normalize_text(left.description) or not normalize_text(right.description):
