@@ -57,7 +57,31 @@ def download_wdc_block(
     output_dir.mkdir(parents=True, exist_ok=True)
     url = _url(dataset_size, development_size)
     archive = output_dir / url.rsplit("/", 1)[-1]
-    if force or not archive.exists() or archive.stat().st_size == 0:
+    manifest_path = output_dir / (archive.stem + ".manifest.json")
+
+    # Reuse an existing archive only when a prior downloader manifest proves
+    # that its URL, byte count and digest match the current file.
+    prior_manifest: dict[str, Any] = {}
+    prior_download_verified = False
+    if archive.exists() and manifest_path.exists():
+        try:
+            prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            archive_digest = _sha256(archive)
+            with zipfile.ZipFile(archive) as zipped:
+                archive_is_valid_zip = zipped.testzip() is None
+            prior_download_verified = (
+                archive_is_valid_zip
+                and prior_manifest.get("source_verified") is True
+                and prior_manifest.get("source_url") == url
+                and prior_manifest.get("archive") == archive.name
+                and prior_manifest.get("sha256") == archive_digest
+                and prior_manifest.get("archive_size_bytes") == archive.stat().st_size
+            )
+        except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError):
+            prior_download_verified = False
+
+    downloaded = force or not prior_download_verified
+    if downloaded:
         request = Request(url, headers={"User-Agent": "Product-Entity-Resolution/1.0"})
         temporary = archive.with_suffix(archive.suffix + ".part")
         try:
@@ -77,28 +101,37 @@ def download_wdc_block(
         except Exception:
             temporary.unlink(missing_ok=True)
             raise
+
     try:
         with zipfile.ZipFile(archive) as zipped:
             bad_file = zipped.testzip()
             if bad_file:
                 raise RuntimeError(f"Existing WDC Block archive failed integrity check: {bad_file}")
     except zipfile.BadZipFile as exc:
-        raise RuntimeError("Existing WDC Block archive is not a valid ZIP file; download it again.") from exc
+        raise RuntimeError("WDC Block archive is not a valid ZIP file; download it again.") from exc
+
     digest = _sha256(archive)
-    manifest = {
-        "dataset": "WDC Block",
-        "dataset_size": dataset_size,
-        "development_size": development_size,
-        "source_url": url,
-        "retrieved_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "archive": archive.name,
-        "archive_size_bytes": archive.stat().st_size,
-        "sha256": digest,
-    }
-    manifest_path = output_dir / (archive.stem + ".manifest.json")
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if downloaded:
+        manifest = {
+            "dataset": "WDC Block",
+            "dataset_size": dataset_size,
+            "development_size": development_size,
+            "source_url": url,
+            "retrieved_at_utc": now,
+            "archive": archive.name,
+            "archive_size_bytes": archive.stat().st_size,
+            "sha256": digest,
+            "source_verified": True,
+            "retrieval_action": "downloaded",
+        }
+    else:
+        manifest = dict(prior_manifest)
+        manifest["last_verified_at_utc"] = now
+        manifest["retrieval_action"] = "reused_verified_download"
+
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return archive, manifest
-
 
 def _kind(name: str) -> str | None:
     stem = Path(name).stem.lower().replace("-", "_")
