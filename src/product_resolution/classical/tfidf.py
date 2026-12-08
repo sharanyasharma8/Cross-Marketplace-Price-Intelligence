@@ -136,7 +136,9 @@ class TfidfModel:
     validation_metrics: dict[str, Any]
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
-        scores = cast(np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples)))
+        scores = cast(
+            np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples))
+        )
         return scores[:, 1]
 
 
