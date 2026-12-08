@@ -247,7 +247,7 @@ def run_pairwise_experiment(
         },
         "clustering": clustering,
         "resolved_entity_ids": predicted_entities,
-        "historical_price_comparisons": prices,
+        "observed_offer_price_summaries": prices,
         "provenance": {
             "train_source_files": sorted({row.metadata.source_file for row in train}),
             "validation_source_files": sorted({row.metadata.source_file for row in validation}),
