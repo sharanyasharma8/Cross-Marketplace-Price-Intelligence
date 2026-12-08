@@ -1,0 +1,52 @@
+name: WDC pairwise 27-configuration data quality
+
+on:
+  push:
+    branches:
+      - integration/account1-data-quality
+    paths:
+      - .github/workflows/wdc-pairwise-quality-matrix.yml
+      - scripts/profile_wdc_matrix.py
+      - scripts/profile_wdc.py
+      - src/product_resolution/download.py
+      - src/product_resolution/loader.py
+      - src/product_resolution/profile.py
+      - src/product_resolution/validation.py
+      - docs/DATA_CONTRACT.md
+      - tests/test_data_quality.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile-official-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install project runtime
+        run: uv sync --locked --no-dev
+
+      - name: Download, verify and profile all 27 official pairwise configurations
+        run: |
+          uv run --no-sync python scripts/profile_wdc_matrix.py \
+            --data-dir data/raw/wdc-products \
+            --output-dir reports/data-quality/wdc-pairwise-matrix
+
+      - name: Upload matrix data-quality reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-pairwise-data-quality-matrix-${{ github.run_number }}
+          path: reports/data-quality/wdc-pairwise-matrix/
+          if-no-files-found: warn
+          retention-days: 30
