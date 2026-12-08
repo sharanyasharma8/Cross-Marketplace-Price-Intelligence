@@ -118,6 +118,13 @@ def _variant_name(config: BenchmarkConfig) -> str:
     return f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
 
 
+def _ngram_range(values: Any, name: str) -> tuple[int, int]:
+    parsed = tuple(int(value) for value in values)
+    if len(parsed) != 2 or parsed[0] < 1 or parsed[1] < parsed[0]:
+        raise ValueError(f"{name} must contain an increasing pair of positive integers")
+    return cast(tuple[int, int], parsed)
+
+
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(key): _json_safe(item) for key, item in value.items()}
@@ -668,8 +675,11 @@ def run_variant(
             validation,
             seed,
             tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))),
-            tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
-            tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
+            _ngram_range(tfidf_settings.get("word_ngram_range", (1, 2)), "word_ngram_range"),
+            _ngram_range(
+                tfidf_settings.get("character_ngram_range", (3, 5)),
+                "character_ngram_range",
+            ),
             feature_mode="word",
             class_weight=tfidf_settings.get("class_weight", "balanced"),
         )
