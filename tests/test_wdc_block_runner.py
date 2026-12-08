@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_wdc_block_small import run
+from run_wdc_block_small import _retrieval_record, run
 
 
 def _synthetic_archive(path: Path) -> None:
@@ -125,3 +125,25 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         assert value["test_query_seconds"] >= 0
         assert value["index_memory_bytes"] >= 0
         assert value["process_rss_bytes_after_search"] >= 0
+
+
+def test_wdc_block_retrieval_projection_excludes_non_configured_fields():
+    projected = _retrieval_record(
+        {
+            "offer_id": "A-1",
+            "brand": "Example",
+            "title": "Model X",
+            "description": "Product description",
+            "price": "19.99",
+            "priceCurrency": "USD",
+            "cluster_id": "entity-1",
+            "category": "Electronics",
+            "product_type": "Headphones",
+        }
+    )
+    assert projected == {
+        "offer_id": "A-1",
+        "brand": "Example",
+        "title": "Model X",
+        "description": "Product description",
+    }
