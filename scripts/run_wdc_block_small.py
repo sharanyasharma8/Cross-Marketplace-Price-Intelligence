@@ -31,6 +31,10 @@ from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
 EXPECTED_ARCHIVE = "wdcproducts80cc20rnd050un_block_s_train_s.zip"
+EXPECTED_SOURCE_URL = (
+    "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/"
+    "wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip"
+)
 VALIDATION_TARGET = 0.995
 VALIDATION_MAX_K = 50
 REPORT_K_VALUES = (1, 5, 10, 20)
@@ -275,6 +279,7 @@ def _render_report(results: dict[str, Any]) -> str:
         "",
         f"- Archive: `{dataset['archive_name']}`",
         f"- Archive SHA-256: `{dataset['archive_sha256']}`",
+        f"- Source URL: {dataset['source_manifest'].get('source_url', 'unavailable')}",
         f"- Git commit: `{dataset['git_commit_sha'] or 'unavailable'}`",
         f"- GitHub Actions run: `{dataset['github_actions_run_id'] or 'unavailable'}`",
         f"- Validation target: {dataset['validation_target_pair_completeness']:.4f}",
@@ -346,8 +351,8 @@ def _render_report(results: dict[str, Any]) -> str:
         "| Method | K | Validation pair completeness | Target met | "
         "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
         "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
-        "Test query s | Index bytes |",
-        "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "Test query s | Mean query ms | Index bytes |",
+        "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
 
@@ -371,6 +376,7 @@ def _render_report(results: dict[str, Any]) -> str:
                     f"{test['candidates_returned']:,}",
                     f"{item['index_build_seconds']:.6f}",
                     f"{item['test_query_seconds']:.6f}",
+                    f"{item['mean_test_query_seconds'] * 1000:.3f}",
                     f"{item['index_memory_bytes']:,}",
                 ]
             )
@@ -463,6 +469,12 @@ def run(
             dataset_size="small", development_size="small", force=force_download
         )
         source_verification = "official_download"
+        if archive_path.name != EXPECTED_ARCHIVE:
+            raise ValueError(f"Official WDC Block archive must be named {EXPECTED_ARCHIVE!r}.")
+        if source_manifest.get("source_url") != EXPECTED_SOURCE_URL:
+            raise ValueError(
+                "Official WDC Block archive source URL does not match the canonical source."
+            )
     else:
         archive_path = Path(archive)
         source_manifest = {
