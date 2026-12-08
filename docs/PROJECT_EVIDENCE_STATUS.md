@@ -14,7 +14,7 @@
 - PR #7: [Harden WDC data integrity and add reproducible quality reporting](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/7)
 - Reviewed head: `b18b299d0521baa6dfc359f34ebcc07fbae9ebe1`; PR was ready for review, not draft.
 - Latest CI on that head: [48151317498](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48151317498), passed.
-- Focused unseen data acceptance: [48150769037](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037), passed on commit `1bfae02c786363b5953c935f5250eb70eacefa9a).
+- Focused unseen data acceptance: [48150769037](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037), passed on commit `1bfae02c786363b5953c935f5250eb70eacefa9a`.
 - Full source investigation: [48144220917](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917): all 27 configurations loaded; nine unseen cells passed, nine seen and nine half-seen cells failed offer/pair disjointness, and zero cells were incomplete.
 - The original archive JSON members contain the cross-partition offer/pair reuse. Archive/member validation, source-to-loader identity mapping and pair-ID construction checks did not identify a loader-originated mismatch.
 - **Disposition:** only the nine unseen configurations may be used for empirical scoring. Keep the 18 seen/half-seen configurations blocked until the publisher provides corrected data or an authoritative explanation. Do not filter or rewrite source rows.
@@ -52,8 +52,9 @@
 
 - PR #12: [Enforce identity-only matching and reconcile benchmark evidence](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/12)
 - Branch: `maintenance/identity-and-docs-audit`
-- Reviewed head: `e54377f28daba8196a0485db39ad2dda979c9cf6`; PR remained draft.
-- CI on the earlier maintenance code head [48153725036](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153725036) and [48153715064](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153715064) passed Python 3.11 and 3.12. CI on current documentation head [48155415302](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48155415302) also passed both versions, including Ruff, strict mypy and the full lightweight test suite.
+- Latest reviewed head: `ae6d2c91e08b9e177b1c6e05f98f8041dcc2b792`; PR remains draft.
+- CI on this exact head [48158616477](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48158616477) passed on Python 3.11 and 3.12, including full dependency installation, Ruff lint/format, strict mypy and the full test suite.
+- The maintenance patch also enforces identity-only retrieval text, rule blocking and clustering compatibility in the integration branch; WDC Block future run manifests now enumerate the exact three-field feature allow-list and expanded excluded source aliases.
 - Code corrections on this branch: reduce model-facing `OfferFeatures` to the three approved identity fields; remove price/currency from classical structured features and canonical serialization; make unseen the safe WDC Products evaluation default; constrain classical benchmark selection to the nine source-integrity-approved unseen configurations; add leakage-invariance tests; align `make install` with CI dependencies; extend CI branch/PR triggers to the integration and maintenance workstreams.
 - Documentation corrections: README, data/integration contracts, experiment protocol, classical and Transformer methodology, calibration, WDC Block evaluation audit/report and this evidence-status document now distinguish planned work, separate-branch work, historical artifacts and current evidence.
 

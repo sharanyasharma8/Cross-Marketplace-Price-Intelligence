@@ -111,16 +111,23 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         "id",
         "product_entity_id",
         "cluster_id",
+        "cluster_id_left",
+        "cluster_id_right",
         "pair_label",
         "pair_id",
+        "ltable_id",
+        "rtable_id",
         "price",
         "price_currency",
         "priceCurrency",
+        "pricecurrency",
         "category",
         "product_type",
         "model_number",
         "specifications",
         "attributes",
+        "is_hard_negative",
+        "hard_negative",
     }
     assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
 
