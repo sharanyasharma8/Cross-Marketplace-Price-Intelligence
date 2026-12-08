@@ -102,7 +102,9 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
         if index % 2:
             train.append(
                 _pair(
-                    "train", index, 1,
+                    "train",
+                    index,
+                    1,
                     title_left=f"Acme X{100 + index} Wireless Headphones 128GB",
                     title_right=f"Acme X{100 + index} Wireless Headphones 128 GB",
                 )
@@ -110,7 +112,9 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
         else:
             train.append(
                 _pair(
-                    "train", index, 0,
+                    "train",
+                    index,
+                    0,
                     title_left=f"Acme X{100 + index} Wireless Headphones 128GB",
                     title_right=f"Acme X{200 + index} Wireless Headphones 256GB",
                     description_right="Bluetooth noise cancelling 256GB",
@@ -120,19 +124,25 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
     validation = [
         _pair("validation", 1, 1),
         _pair(
-            "validation", 2, 0,
+            "validation",
+            2,
+            0,
             title_left="Acme X100 Wireless Headphones 128GB",
             title_right="Acme X200 Wireless Headphones 256GB",
             description_right="Bluetooth noise cancelling 256GB",
             hard_negative=True,
         ),
         _pair(
-            "validation", 3, 1,
+            "validation",
+            3,
+            1,
             title_left="Acme Y200 Bluetooth Speaker 64GB",
             title_right="Acme Y200 Bluetooth Speaker 64 GB",
         ),
         _pair(
-            "validation", 4, 0,
+            "validation",
+            4,
+            0,
             title_left="Acme Y200 Bluetooth Speaker 64GB",
             title_right="Other Z500 Bluetooth Speaker 32GB",
             brand_right="Other",
@@ -142,19 +152,25 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
     test = [
         _pair("test", 1, 1),
         _pair(
-            "test", 2, 0,
+            "test",
+            2,
+            0,
             title_left="Acme X100 Wireless Headphones 128GB",
             title_right="Acme X200 Wireless Headphones 256GB",
             description_right="Bluetooth noise cancelling 256GB",
             hard_negative=True,
         ),
         _pair(
-            "test", 3, 1,
+            "test",
+            3,
+            1,
             title_left="Acme Y200 Bluetooth Speaker 64GB",
             title_right="Acme Y200 Bluetooth Speaker 64 GB",
         ),
         _pair(
-            "test", 4, 0,
+            "test",
+            4,
+            0,
             title_left="Acme Y200 Bluetooth Speaker 64GB",
             title_right="Other Z500 Bluetooth Speaker 32GB",
             brand_right="Other",
@@ -176,7 +192,9 @@ def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
 
 def test_structured_features_cover_missingness_currency_and_specifications() -> None:
     pair = _pair(
-        "train", 1, 0,
+        "train",
+        1,
+        0,
         brand_left=None,
         description_left=None,
         title_right="Acme X200 Wireless Headphones 256GB",
@@ -190,8 +208,13 @@ def test_structured_features_cover_missingness_currency_and_specifications() -> 
     assert features["price_absolute_difference"] == 0.0
     compatible = pair_features(
         _pair(
-            "train", 2, 1, left_price="40", right_price="50",
-            left_currency="USD", right_currency="USD"
+            "train",
+            2,
+            1,
+            left_price="40",
+            right_price="50",
+            left_currency="USD",
+            right_currency="USD",
         )
     )
     assert compatible["price_currency_compatible"] == 1.0
@@ -206,7 +229,9 @@ def test_tfidf_is_sparse_and_fits_vocabulary_from_training_only() -> None:
     train = [_pair("train", 1, 1), _pair("train", 2, 0, title_right="Different Product 22GB")]
     validation = [
         _pair(
-            "validation", 3, 1,
+            "validation",
+            3,
+            1,
             title_left="Zebroid Rare Term",
             title_right="Zebroid Rare Term",
         )
@@ -241,13 +266,23 @@ def test_metadata_identifiers_and_labels_do_not_enter_features() -> None:
     changed = PairwiseExample(
         pair_id="different-pair-id",
         left=Offer(
-            "different-left-id", pair.left.brand, pair.left.title, pair.left.description,
-            pair.left.price, pair.left.price_currency, "different-entity-id",
+            "different-left-id",
+            pair.left.brand,
+            pair.left.title,
+            pair.left.description,
+            pair.left.price,
+            pair.left.price_currency,
+            "different-entity-id",
             {"cluster_id": "different-cluster", "label": 0},
         ),
         right=Offer(
-            "different-right-id", pair.right.brand, pair.right.title, pair.right.description,
-            pair.right.price, pair.right.price_currency, "different-entity-id-2",
+            "different-right-id",
+            pair.right.brand,
+            pair.right.title,
+            pair.right.description,
+            pair.right.price,
+            pair.right.price_currency,
+            "different-entity-id-2",
             {"cluster_id": "different-cluster-2", "label": 0},
         ),
         label=0,
