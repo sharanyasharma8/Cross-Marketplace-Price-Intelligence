@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import math
 import shutil
+from importlib.metadata import PackageNotFoundError, version
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -23,13 +25,17 @@ from product_resolution.classical.evaluation import (
 )
 from product_resolution.classical.exact import RULE_NAMES, exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
+from product_resolution.classical.normalization import normalize_text
+from product_resolution.classical.structured import build_structured_features
 from product_resolution.classical.tfidf import fit_tfidf_model
+from product_resolution.loader import load_benchmark_split
 from product_resolution.schema import (
     BenchmarkConfig,
     DevelopmentSize,
     EvaluationConfig,
     PairwiseExample,
     SplitName,
+    offer_to_features,
 )
 from product_resolution.validation import raise_for_errors, validate_splits
 
@@ -186,6 +192,43 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, np.floating | float):
         return float(value) if math.isfinite(float(value)) else None
     return value
+
+
+def _implementation_provenance() -> dict[str, Any]:
+    """Fingerprint the code paths and runtime libraries that can affect results."""
+    source_objects = (
+        benchmark_configs,
+        fit_random_forest,
+        fit_xgboost,
+        fit_tfidf_model,
+        binary_metrics,
+        exact_match_predictions,
+        build_structured_features,
+        normalize_text,
+        validate_splits,
+        offer_to_features,
+        load_benchmark_split,
+    )
+    source_paths = {Path(__file__).resolve()}
+    for source_object in source_objects:
+        source_path = inspect.getsourcefile(source_object)
+        if source_path:
+            source_paths.add(Path(source_path).resolve())
+
+    source_digests = {}
+    for source_path in sorted(source_paths, key=lambda item: str(item)):
+        digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        source_digests[source_path.name] = digest
+
+    packages = ("numpy", "scipy", "scikit-learn", "xgboost", "matplotlib", "joblib")
+    versions: dict[str, str | None] = {}
+    for package in packages:
+        try:
+            versions[package] = version(package)
+        except PackageNotFoundError:
+            versions[package] = None
+
+    return {"source_file_sha256": source_digests, "package_versions": versions}
 
 
 def _signature(value: Any) -> str:
@@ -386,12 +429,14 @@ def run_variant(
     variant_dir = output_root / _variant_name(config)
     model_config = model_config or {}
     source_metadata = _source_metadata(train, validation, test)
+    implementation = _implementation_provenance()
     run_signature = _signature(
         {
             "benchmark": config.__dict__,
             "seeds": seeds,
             "model_config": model_config,
             "dataset_provenance": source_metadata,
+            "implementation": implementation,
         }
     )
     result_path = variant_dir / "variant_results.json"
@@ -562,6 +607,7 @@ def run_variant(
         "model_config": model_config,
         "seeds": list(seeds),
         "metric_definitions": METRIC_DEFINITIONS,
+        "implementation": implementation,
         "exact_match": exact_results,
         "models": {
             name: {"runs": [], "summary": {}}
@@ -597,12 +643,14 @@ def run_benchmark_matrix(
     configs = benchmark_configs(model_config)
     output_root.mkdir(parents=True, exist_ok=True)
     manifest_path = output_root / "matrix_manifest.json"
+    implementation = _implementation_provenance()
     matrix_signature = _signature(
         {
             "matrix": (model_config or {}).get("benchmark_matrix", {}),
             "seeds": seeds,
             "model_config": model_config or {},
             "variants": [_variant_name(config) for config in configs],
+            "implementation": implementation,
         }
     )
     manifest: dict[str, Any] = {}
@@ -648,6 +696,7 @@ def run_benchmark_matrix(
             "completed_variants": sorted(completed_variants),
             "seeds": list(seeds),
             "model_config": model_config or {},
+            "implementation": implementation,
         },
     )
 
@@ -705,6 +754,7 @@ def run_benchmark_matrix(
             "completed_variants": sorted(completed_variants),
             "seeds": list(seeds),
             "model_config": model_config or {},
+            "implementation": implementation,
             "metric_definitions": METRIC_DEFINITIONS,
             "summary_files": [
                 "exact_match.json",
