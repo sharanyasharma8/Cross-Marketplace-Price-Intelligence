@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.sparse import issparse
 
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
@@ -204,21 +205,20 @@ def test_structured_features_cover_missingness_currency_and_specifications() -> 
     assert tuple(features) == FEATURE_NAMES
     assert features["brand_missing_left"] == 1.0
     assert features["description_missing_left"] == 1.0
-    assert features["price_currency_compatible"] == 0.0
-    assert features["price_absolute_difference"] == 0.0
-    compatible = pair_features(
-        _pair(
-            "train",
-            2,
-            1,
-            left_price="40",
-            right_price="50",
-            left_currency="USD",
-            right_currency="USD",
-        )
+    assert not any("price" in name or "currency" in name for name in features)
+    changed_prices = _pair(
+        "train",
+        1,
+        0,
+        brand_left=None,
+        description_left=None,
+        title_right="Acme X200 Wireless Headphones 256GB",
+        left_price="0.01",
+        right_price="999999.99",
+        left_currency="EUR",
+        right_currency="JPY",
     )
-    assert compatible["price_currency_compatible"] == 1.0
-    assert compatible["price_absolute_difference"] == 10.0
+    assert pair_features(changed_prices) == features
     assert numeric_specs("1.5 L") == {"1.5l"}
     matrix = build_structured_features([pair])
     assert matrix.shape == (1, len(FEATURE_NAMES))
@@ -253,6 +253,14 @@ def test_metric_values_match_hand_calculation() -> None:
     assert metrics["f1"] == 0.5
     assert metrics["false_positive_rate"] == 0.5
     assert metrics["false_negative_rate"] == 0.5
+    assert metrics["n_examples"] == 4
+    assert metrics["positive_support"] == 2
+    assert metrics["negative_support"] == 2
+    assert metrics["precision_denominator_tp_plus_fp"] == 2
+    assert metrics["recall_denominator_tp_plus_fn"] == 2
+    assert metrics["false_positive_rate_denominator_fp_plus_tn"] == 2
+    assert metrics["false_negative_rate_denominator_fn_plus_tp"] == 2
+    assert metrics["pr_auc_definition"] == "average_precision_score"
     threshold, validation_metrics = select_threshold(
         np.array([1, 1, 0, 0]), np.array([0.9, 0.2, 0.8, 0.1])
     )
@@ -333,6 +341,9 @@ def test_random_forest_and_xgboost_accept_shared_pairwise_examples() -> None:
     assert set(rf.feature_importance()) == set(FEATURE_NAMES)
     assert xgb.feature_importance()
     assert rf.threshold >= 0.0 and xgb.threshold >= 0.0
+    assert rf.classifier.class_weight == "balanced_subsample"
+    assert xgb.parameters["scale_pos_weight"] == 1.0
+    assert xgb.classifier.get_params()["n_jobs"] == 1
 
 
 def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
@@ -348,6 +359,13 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
     assert (variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png").exists()
     with (variant_dir / "tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
         assert len([json.loads(line) for line in stream]) == len(test)
+
+    # An identical completed variant is reused; different run inputs are not
+    # allowed to silently overwrite the completed result directory.
+    resumed = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
+    assert resumed["run_signature"] == result["run_signature"]
+    with pytest.raises(FileExistsError, match="different run"):
+        run_variant(_config(), train, validation, test, tmp_path, seeds=(123,))
 
 
 def test_runner_rejects_offer_overlap_across_official_splits() -> None:
@@ -368,3 +386,90 @@ def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
     assert {item.development_size for item in configs} == {"small", "medium", "large"}
     assert {item.evaluation for item in configs} == {"seen", "half-seen", "unseen"}
     assert all(item.task == "pairwise" for item in configs)
+
+
+
+def test_classical_matrix_is_declared_and_validated_from_configuration() -> None:
+    matrix_config = {
+        "benchmark_matrix": {
+            "task": "pairwise",
+            "corner_case_percentages": [20, 50, 80],
+            "development_sizes": ["small", "medium", "large"],
+            "evaluation_modes": ["seen", "half-seen", "unseen"],
+            "expected_variants": 27,
+        }
+    }
+    configs = benchmark_configs(matrix_config)
+    assert len(configs) == 27
+    assert len({(item.corner_case_percent, item.development_size, item.evaluation) for item in configs}) == 27
+
+    invalid = {
+        "benchmark_matrix": {
+            **matrix_config["benchmark_matrix"],
+            "corner_case_percentages": [20, 50, 70],
+        }
+    }
+    with pytest.raises(ValueError, match="corner_case_percentages"):
+        benchmark_configs(invalid)
+
+
+def test_structured_features_exclude_price_currency_and_source_metadata() -> None:
+    baseline = _pair("train", 1, 1)
+    altered = PairwiseExample(
+        pair_id="unrelated-pair-id",
+        left=_offer(
+            "other-left-id",
+            baseline.left.title,
+            baseline.left.brand,
+            baseline.left.description,
+            "0.01",
+            "EUR",
+            "different-entity-left",
+        ),
+        right=_offer(
+            "other-right-id",
+            baseline.right.title,
+            baseline.right.brand,
+            baseline.right.description,
+            "999999.99",
+            "JPY",
+            "different-entity-right",
+        ),
+        label=0,
+        is_hard_negative=True,
+        metadata=baseline.metadata,
+        source_fields={
+            "label": 0,
+            "cluster_id": "changed-source-cluster",
+            "price": "source-only-value",
+            "url": "https://example.invalid/product",
+        },
+    )
+    assert np.array_equal(
+        build_structured_features([baseline]),
+        build_structured_features([altered]),
+    )
+
+
+def test_binary_metrics_return_null_auc_for_single_class_and_reject_invalid_labels() -> None:
+    one_class = binary_metrics(
+        np.array([0, 0, 0]),
+        np.array([0.1, 0.2, 0.3]),
+        0.5,
+    )
+    assert one_class["pr_auc"] is None
+    assert one_class["roc_auc"] is None
+    with pytest.raises(ValueError, match="only 0 or 1"):
+        binary_metrics(
+            np.array([0, 0.5, 1]),
+            np.array([0.1, 0.2, 0.3]),
+            0.5,
+        )
+
+
+def test_runner_rejects_duplicate_or_negative_seeds(tmp_path: Path) -> None:
+    train, validation, test = _splits()
+    with pytest.raises(ValueError, match="unique"):
+        run_variant(_config(), train, validation, test, tmp_path, seeds=(42, 42))
+    with pytest.raises(ValueError, match="non-negative"):
+        run_variant(_config(), train, validation, test, tmp_path, seeds=(-1,))
