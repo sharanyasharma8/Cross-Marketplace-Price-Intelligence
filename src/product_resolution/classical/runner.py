@@ -436,7 +436,10 @@ def _render_comparison_report(
         "",
         "## Test-set comparison",
         "",
-        "| Variant | Baseline | N | Positive / negative support | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |",
+        (
+            "| Variant | Baseline | N | Positive / negative support | Precision | Recall | "
+            "F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |"
+        ),
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     metric_names = (
@@ -482,17 +485,51 @@ def _render_comparison_report(
             "## Methodology and interpretation",
             "",
             "- Exact rules use fixed identity-only comparisons and have no learned threshold.",
-            "- TF-IDF plus logistic regression, Random Forest and XGBoost are fitted on training data; their hyperparameters and thresholds are selected using validation data only.",
-            "- TF-IDF vocabularies are fitted on training offers only. All predictive features use brand, title and description; prices, currency, identifiers, labels, cluster IDs, source metadata and hard-negative flags are excluded.",
-            "- Training class imbalance is handled using balanced logistic regression and Random Forest weights, plus XGBoost `scale_pos_weight` derived only from training labels.",
-            "- For learned models, metric values are the mean across configured seeds and the displayed ± value is the sample standard deviation. Exact-rule metrics are single deterministic evaluations.",
-            "- Precision, recall, F1, false-positive rate and false-negative rate use the positive match class (label 1). PR-AUC is average precision, not trapezoidal area; ROC-AUC is undefined and recorded as null for a one-class test split.",
-            "- Each metric JSON records example count, positive/negative supports, predicted-class counts, confusion-matrix cells and denominator counts.",
-            "- Completed variants are reusable only when benchmark config, seeds, source-file checksums, source-code checksums and relevant package versions match the saved run signature.",
+            (
+                "- TF-IDF plus logistic regression, Random Forest and XGBoost are fitted on "
+                "training data; their hyperparameters and thresholds are selected using "
+                "validation data only."
+            ),
+            (
+                "- TF-IDF vocabularies are fitted on training offers only. All predictive "
+                "features use brand, title and description; prices, currency, identifiers, "
+                "labels, cluster IDs, source metadata and hard-negative flags are excluded."
+            ),
+            (
+                "- Training class imbalance is handled using balanced logistic regression "
+                "and Random Forest weights, plus XGBoost `scale_pos_weight` derived only "
+                "from training labels."
+            ),
+            (
+                "- For learned models, metric values are the mean across configured seeds "
+                "and the displayed ± value is the sample standard deviation. Exact-rule "
+                "metrics are single deterministic evaluations."
+            ),
+            (
+                "- Precision, recall, F1, false-positive rate and false-negative rate use "
+                "the positive match class (label 1). PR-AUC is average precision, not "
+                "trapezoidal area; ROC-AUC is undefined and recorded as null for a one-class "
+                "test split."
+            ),
+            (
+                "- Each metric JSON records example count, positive/negative supports, "
+                "predicted-class counts, confusion-matrix cells and denominator counts."
+            ),
+            (
+                "- Completed variants are reusable only when benchmark config, seeds, "
+                "source-file checksums, source-code checksums and relevant package versions "
+                "match the saved run signature."
+            ),
             "",
             "## Limitations",
             "",
-            "Synthetic unit fixtures validate implementation behaviour only. They are not WDC benchmark evidence. This report contains empirical comparisons only after the official source partitions have been loaded and all 27 matrix cells have completed. Missing or ambiguous partitions must fail visibly; no substitute or estimated result is permitted.",
+            (
+                "Synthetic unit fixtures validate implementation behaviour only. They are "
+                "not WDC benchmark evidence. This report contains empirical comparisons "
+                "only after the official source partitions have been loaded and all 27 matrix "
+                "cells have completed. Missing or ambiguous partitions must fail visibly; "
+                "no substitute or estimated result is permitted."
+            ),
             "",
         ]
     )
