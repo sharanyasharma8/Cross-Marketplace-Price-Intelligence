@@ -154,11 +154,7 @@ def _split_provenance(
         provenance[split] = {
             "source_files": sorted({item.metadata.source_file for item in examples}),
             "source_sha256": sorted(
-                {
-                    item.metadata.source_sha256
-                    for item in examples
-                    if item.metadata.source_sha256
-                }
+                {item.metadata.source_sha256 for item in examples if item.metadata.source_sha256}
             ),
             "rows": len(examples),
             "positive_pairs": sum(item.label == 1 for item in examples),
@@ -340,12 +336,8 @@ def _run_one_model(
         "fit_seconds_including_validation_selection": fit_seconds,
         "test_inference_seconds": inference_seconds,
         "test_pairs": len(test),
-        "test_milliseconds_per_pair": (
-            inference_seconds * 1000.0 / len(test) if test else None
-        ),
-        "test_pairs_per_second": (
-            len(test) / inference_seconds if inference_seconds > 0 else None
-        ),
+        "test_milliseconds_per_pair": (inference_seconds * 1000.0 / len(test) if test else None),
+        "test_pairs_per_second": (len(test) / inference_seconds if inference_seconds > 0 else None),
         "model_artifact": str(model_path),
     }
     write_json(model_dir / "model_config.json", _json_safe(configuration))
@@ -377,11 +369,7 @@ def _summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
         )
         summary[metric] = {
             "mean": float(np.mean(values)) if values else None,
-            "std": (
-                float(np.std(values, ddof=1))
-                if len(values) > 1
-                else (0.0 if values else None)
-            ),
+            "std": float(np.std(values, ddof=1)) if len(values) > 1 else (0.0 if values else None),
             "runs": len(values),
         }
     pair_latencies = [
@@ -437,10 +425,7 @@ def _render_comparison_report(
         count_text = "/".join(
             str(counts.get(name, "n/a")) for name in ("train", "validation", "test")
         )
-        reason = str(
-            item.get("error", "")
-            or "; ".join(item.get("integrity_errors", []))
-        )
+        reason = str(item.get("error", "") or "; ".join(item.get("integrity_errors", [])))
         lines.append(
             f"| {config['corner_case_percent']}% | {config['development_size']} | "
             f"{config['evaluation']} | {item['status']} | {count_text} | {reason[:180]} |"
@@ -688,9 +673,7 @@ def run_variant(
             feature_mode="word",
             class_weight=tfidf_settings.get("class_weight", "balanced"),
         )
-        fitted["word_tfidf"].append(
-            (word_model, seed, time.perf_counter() - fit_start, "primary")
-        )
+        fitted["word_tfidf"].append((word_model, seed, time.perf_counter() - fit_start, "primary"))
 
         fit_start = time.perf_counter()
         character_model = fit_tfidf_model(
@@ -722,9 +705,7 @@ def run_variant(
             (feature_logistic, seed, time.perf_counter() - fit_start, "primary")
         )
 
-        rf_candidates = (
-            tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None
-        )
+        rf_candidates = tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None
         fit_start = time.perf_counter()
         identity_rf = fit_random_forest(
             train,
@@ -738,9 +719,7 @@ def run_variant(
             (identity_rf, seed, time.perf_counter() - fit_start, "primary")
         )
 
-        xgb_candidates = (
-            tuple(xgb_settings["candidates"]) if "candidates" in xgb_settings else None
-        )
+        xgb_candidates = tuple(xgb_settings["candidates"]) if "candidates" in xgb_settings else None
         fit_start = time.perf_counter()
         identity_xgb = fit_xgboost(
             train,
@@ -966,9 +945,7 @@ def run_benchmark_matrix(
                 {
                     "configuration": config.__dict__,
                     "status": "integrity_failed",
-                    "partition_rows": {
-                        name: len(rows) for name, rows in split_rows.items()
-                    },
+                    "partition_rows": {name: len(rows) for name, rows in split_rows.items()},
                     "archive_provenance": archive_provenance,
                     "dataset_provenance": split_provenance,
                     "integrity_errors": integrity_errors,
@@ -1012,12 +989,9 @@ def run_benchmark_matrix(
                 }
             )
 
-    exact_aggregate = {
-        variant: result["exact_match"] for variant, result in completed.items()
-    }
+    exact_aggregate = {variant: result["exact_match"] for variant, result in completed.items()}
     primary_aggregate = {
-        variant: result["primary_identity_only"]
-        for variant, result in completed.items()
+        variant: result["primary_identity_only"] for variant, result in completed.items()
     }
     supplementary_aggregate = {
         variant: result["supplementary_price_aware_ablation"]
@@ -1027,8 +1001,7 @@ def run_benchmark_matrix(
         variant: {
             "exact_match": result["exact_match"],
             "primary_identity_only": {
-                model: value["runs"]
-                for model, value in result["primary_identity_only"].items()
+                model: value["runs"] for model, value in result["primary_identity_only"].items()
             },
             "supplementary_price_aware_ablation": {
                 model: value["runs"]
