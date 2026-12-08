@@ -179,9 +179,7 @@ def test_validate_splits_flags_partition_overlap() -> None:
     validation_meta = BenchmarkSplitMetadata(
         BenchmarkConfig("pairwise", 80), "validation", "validation", None
     )
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "test", "test", None
-    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
     validation = [
         PairwiseExample(
             "c#d",

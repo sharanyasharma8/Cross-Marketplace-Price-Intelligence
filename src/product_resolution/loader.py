@@ -83,10 +83,7 @@ def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     if offer_id is None or entity_id is None:
         raise ValueError(f"Offer id and cluster_id cannot be null in {path}, row {index}")
     offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
-    raw = {
-        key[: -len(suffix)] if suffix else key: row[key]
-        for key in offer_keys
-    }
+    raw = {key[: -len(suffix)] if suffix else key: row[key] for key in offer_keys}
     return Offer(
         offer_id=str(offer_id),
         brand=_as_text(row[f"brand{suffix}"]),
@@ -166,9 +163,7 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
     files = sorted(
         path for path in root.rglob("*") if path.is_file() and path.name.endswith(suffixes)
     )
-    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
-        config.corner_case_percent
-    ]
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[config.corner_case_percent]
     evaluation_marker = {
         "seen": "rnd000un",
         "half-seen": "rnd050un",
