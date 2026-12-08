@@ -274,6 +274,20 @@ def test_data_quality_report_identifies_cross_split_offer_details() -> None:
     ]
 
 
+def test_split_disjointness_records_exact_reversed_pair_overlap() -> None:
+    splits = _valid_splits()
+    splits["test"] = [_pair("test", "b#a", "b", "a", "p1", "p2", 0)]
+    report = build_data_quality_report(
+        splits,
+        BenchmarkConfig("pairwise", 80, "small", "seen"),
+        {},
+        [],
+    )
+    assert report["split_disjointness"]["comparisons"]["train/test"][
+        "unordered_pairs"
+    ] == [["a", "b"]]
+
+
 def test_data_quality_report_records_failed_integrity_checks(tmp_path: Path) -> None:
     report = build_data_quality_report(
         _valid_splits(),
