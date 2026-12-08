@@ -1,3 +1,5 @@
+import pytest
+
 from product_resolution.canonicalize import (
     canonicalize_offer,
     clean_text,
@@ -38,26 +40,21 @@ def test_canonicalize_offer_preserves_metadata() -> None:
 
 
 def test_identity_serialization_never_emits_price_or_currency() -> None:
-    features = OfferFeatures("Acme", "Phone X", "128 GB", "123.45", "USD")
+    features = OfferFeatures("Acme", "Phone X", "128 GB")
     text = serialize_features(features)
     assert "brand" in text and "title" in text and "description" in text
-    assert "123.45" not in text and "USD" not in text
+    assert "price" not in text and "priceCurrency" not in text
 
 
-def test_official_serialization_can_include_price_and_currency() -> None:
-    features = OfferFeatures("Acme", "Phone X", "128 GB", "123.45", "USD")
-    text = serialize_features(features, "official")
-    assert "123.45" in text and "USD" in text
+@pytest.mark.parametrize("profile", ["official", "debug"])
+def test_non_identity_serialization_profiles_are_rejected(profile: str) -> None:
+    features = OfferFeatures("Acme", "Phone X", "128 GB")
+    with pytest.raises(ValueError, match="identity"):
+        serialize_features(features, profile)  # type: ignore[arg-type]
 
 
-def test_serialization_rejects_unknown_profile() -> None:
-    import pytest
-
-    with pytest.raises(ValueError, match="Unsupported feature profile"):
-        serialize_features(OfferFeatures("Acme", "Phone", None), "debug")
-
-
-def test_identity_offer_features_exclude_prices() -> None:
+def test_identity_offer_features_have_no_price_or_currency_attributes() -> None:
     offer = Offer("o1", "Acme", "Phone", None, "123", "USD", "p1", {})
     features = offer_to_features(offer)
-    assert features.price is None and features.price_currency is None
+    assert not hasattr(features, "price")
+    assert not hasattr(features, "price_currency")

@@ -7,7 +7,7 @@ import re
 import unicodedata
 from html.parser import HTMLParser
 
-from product_resolution.schema import Offer, OfferFeatures
+from product_resolution.schema import FeatureProfile, Offer, OfferFeatures
 
 _SPACE = re.compile(r"\s+")
 _SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([,;:!?])")
@@ -59,24 +59,29 @@ def canonicalize_offer(offer: Offer) -> Offer:
     )
 
 
-def serialize_features(features: OfferFeatures, profile: str = "identity") -> str:
-    """Serialize allow-listed fields; identity excludes price and currency."""
+def serialize_features(
+    features: OfferFeatures,
+    profile: FeatureProfile = "identity",
+) -> str:
+    """Serialize only the identity allow-list; price/currency serialization is unsupported."""
 
-    if profile not in {"identity", "official"}:
-        raise ValueError(f"Unsupported feature profile: {profile}")
-    fields: list[tuple[str, str | None]] = [
+    if profile != "identity":
+        raise ValueError("Only the identity serialization profile is supported.")
+    fields = [
         ("brand", features.brand),
         ("title", features.title),
         ("description", features.description),
     ]
-    if profile == "official":
-        fields.extend([("price", features.price), ("priceCurrency", features.price_currency)])
     return " ".join(
         f"[COL] {name} [VAL] {clean_text(value)}" for name, value in fields if clean_text(value)
     )
 
 
-def serialize_pair(left: OfferFeatures, right: OfferFeatures, profile: str = "identity") -> str:
-    """Serialize two feature-safe offers for a pairwise matcher."""
+def serialize_pair(
+    left: OfferFeatures,
+    right: OfferFeatures,
+    profile: FeatureProfile = "identity",
+) -> str:
+    """Serialize two identity-only offers for a pairwise matcher."""
 
     return f"{serialize_features(left, profile)} [SEP] {serialize_features(right, profile)}"
