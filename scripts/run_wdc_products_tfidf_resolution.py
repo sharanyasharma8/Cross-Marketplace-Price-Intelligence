@@ -287,7 +287,7 @@ def evaluate_tfidf_resolution(
             "The test partition was scored once after C and threshold selection on validation.",
             "Only threshold-positive pair predictions entered the accepted match graph.",
             "Clustering metrics use unique offers in the labelled test-pair population.",
-            "Observed prices are grouped by predicted entity and currency only; no history, seller or FX claims are made.",
+            "Prices are grouped by predicted entity and currency; no historical, seller or FX claims are made.",
         ],
     }
 
@@ -340,9 +340,11 @@ def _render_report(result: dict[str, Any]) -> str:
     if not fragments:
         lines.append("No fragmented-entity example was observed in the evaluated test offers.")
     for item in fragments:
+        left = item["left_offer"]
+        right = item["right_offer"]
         lines.append(
-            f"- {item['left_offer_id']} ({item['left_offer'].get('brand')}: {item['left_offer'].get('title')}) "
-            f"↔ {item['right_offer_id']} ({item['right_offer'].get('brand')}: {item['right_offer'].get('title')})"
+            f"- {item['left_offer_id']} ({left.get('brand')}: {left.get('title')}) "
+            f"↔ {item['right_offer_id']} ({right.get('brand')}: {right.get('title')})"
         )
     lines.extend(["", "## Observed offer-price summaries", ""])
     summary_count = len(result["observed_offer_price_summaries"])
