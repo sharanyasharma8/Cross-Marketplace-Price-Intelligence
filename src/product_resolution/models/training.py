@@ -318,7 +318,7 @@ def _train_one(
                 device=logits.device,
             )
             loss = F.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
-            loss.backward()
+            loss.backward()  # type: ignore[no-untyped-call]  # torch is untyped at this method
             nn.utils.clip_grad_norm_(model.parameters(), training_config.gradient_clip)
             optimizer.step()
             total_loss += float(loss.item()) * len(batch)
