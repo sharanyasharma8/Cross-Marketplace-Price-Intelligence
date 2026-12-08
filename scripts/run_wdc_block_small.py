@@ -391,9 +391,7 @@ def run(
     validation_queries = [
         row for row in table_a if str(row["offer_id"]).removeprefix("A:") in validation_ids
     ]
-    test_queries = [
-        row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids
-    ]
+    test_queries = [row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids]
     validation_labelled_pairs = _labelled_pairs(data.validation, validation_ids)
     test_labelled_pairs = _labelled_pairs(data.test, test_ids)
     if not validation_queries or not test_queries:
@@ -531,9 +529,9 @@ def run(
             "test_candidate_count_at_selected_k": test_metrics["by_k"][str(selected_k)][
                 "candidates_returned"
             ],
-            "test_labelled_candidate_coverage_at_selected_k": test_metrics["by_k"][
-                str(selected_k)
-            ]["labelled_candidate_coverage_at_k"],
+            "test_labelled_candidate_coverage_at_selected_k": test_metrics["by_k"][str(selected_k)][
+                "labelled_candidate_coverage_at_k"
+            ],
         }
 
     # Preserve the query counts alongside method-level counts for a clear report.
