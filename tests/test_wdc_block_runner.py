@@ -161,8 +161,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         assert member["dtypes"]
     assert saved_results["dataset"]["source_split_label_counts"]["train"]["negative_pairs"] == 1
     assert (
-        saved_results["dataset"]["selected_query_split_label_counts"]["test"]["positive_pairs"]
-        == 1
+        saved_results["dataset"]["selected_query_split_label_counts"]["test"]["positive_pairs"] == 1
     )
     assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
 
