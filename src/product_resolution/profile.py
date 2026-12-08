@@ -177,6 +177,7 @@ def build_data_quality_report(
     ordered_splits = {name: splits[name] for name in ("train", "validation", "test")}
     per_split = {name: profile_dataset(rows) for name, rows in ordered_splits.items()}
     all_rows = [row for rows in ordered_splits.values() for row in rows]
+    aggregate_rows: list[PairwiseExample] | list[MulticlassExample]
     if config.task == "pairwise":
         aggregate_rows = [row for row in all_rows if isinstance(row, PairwiseExample)]
     else:
