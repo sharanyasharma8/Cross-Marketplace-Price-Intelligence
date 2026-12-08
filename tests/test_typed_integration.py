@@ -130,13 +130,12 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     tmp_path: Path,
 ) -> None:
     train, validation, test = _splits()
+
     class FeatureScorer:
         def score_pairs(self, pairs):
             assert all(isinstance(left, OfferFeatures) for left, _ in pairs)
             assert all(not hasattr(left, "offer_id") for left, _ in pairs)
-            assert all(
-                left.price is None and left.price_currency is None for left, _ in pairs
-            )
+            assert all(left.price is None and left.price_currency is None for left, _ in pairs)
             return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
 
     scorer = FeatureScorer()
