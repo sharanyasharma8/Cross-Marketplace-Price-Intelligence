@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import zipfile
 from collections import defaultdict
@@ -403,6 +404,7 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
         "",
         f"- Overall conclusion: **{report['root_cause_attribution']['conclusion']}**",
         f"- Configurations inspected: {report['configuration_count']}",
+        f"- Source revision: `{report['source_revision'] or 'not supplied'}`",
         f"- Source-to-loader identifier mismatches: "
         f"{report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}",
         f"- Pair ID construction mismatches: "
@@ -722,7 +724,7 @@ def main() -> None:
         failed_count = current_matrix_summary.get("integrity_failed_configuration_count")
         incomplete_count = current_matrix_summary.get("incomplete_configuration_count")
         current_matrix = {
-            "branch_head": "recorded by the workflow run",
+            "branch_head": os.environ.get("GITHUB_SHA"),
             "configuration_count": configuration_count,
             "profiled_configuration_count": profiled_count,
             "passed_count": passed_count,
@@ -739,6 +741,7 @@ def main() -> None:
     report = {
         "report_schema_version": 1,
         "generated_at": datetime.now(UTC).isoformat(),
+        "source_revision": os.environ.get("GITHUB_SHA"),
         "matrix_comparison": matrix_comparison,
         "baseline": {
             "branch_head": "a7d99fcd54df00231912d46b73e0ffe4ef7a04f5",
