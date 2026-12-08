@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
 from typing import Any
+import re
 
 from product_resolution.download import (
     DATASET_NAMES,
@@ -69,6 +70,53 @@ def _source_offer(row: dict[str, Any], suffix: str) -> dict[str, Any]:
 
 def _row_reference(split: str, row_number: int) -> str:
     return f"{split}:{row_number}"
+
+
+def _selection_errors(
+    config: BenchmarkConfig,
+    split_name: str,
+    source_path: Path,
+    archive_member_names: set[str],
+) -> list[str]:
+    """Check the selected source member against the official filename contract."""
+    normalized = re.sub(r"[^a-z0-9]+", "", source_path.name.lower())
+    expected_corner = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
+        config.corner_case_percent
+    ]
+    expected_evaluation = (
+        EVALUATION_MARKERS[config.evaluation]
+        if split_name == "test"
+        else "rnd000un"
+    )
+    errors: list[str] = []
+    if expected_corner not in normalized:
+        errors.append(
+            f"{split_name} selected file has wrong corner-case marker: {source_path.name}"
+        )
+    if expected_evaluation not in normalized:
+        errors.append(
+            f"{split_name} selected file has wrong evaluation marker "
+            f"(expected {expected_evaluation}): {source_path.name}"
+        )
+    if split_name == "train" and "train" not in normalized:
+        errors.append(f"Selected file is not a training member: {source_path.name}")
+    if split_name == "validation" and not any(
+        token in normalized for token in ("validation", "valid", "val", "dev")
+    ):
+        errors.append(f"Selected file is not a validation member: {source_path.name}")
+    if split_name == "test" and not normalized.endswith("gs"):
+        errors.append(f"Selected test file is not a gold-standard member: {source_path.name}")
+    if split_name != "test" and config.development_size not in normalized:
+        errors.append(
+            f"{split_name} selected file does not match development size "
+            f"{config.development_size}: {source_path.name}"
+        )
+    if source_path.name not in archive_member_names:
+        errors.append(
+            f"Selected source is not a top-level member of the configured archive: "
+            f"{source_path.name}"
+        )
+    return errors
 
 
 def _pair_identity(row: dict[str, Any]) -> tuple[str, str]:
