@@ -1,0 +1,197 @@
+"""Download and safely extract official WDC Products benchmark archives."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import shutil
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+LOGGER = logging.getLogger(__name__)
+BASE_URL = "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products"
+DATASET_NAMES = tuple(
+    f"{percent}{task}"
+    for percent in (20, 50, 80)
+    for task in ("pair", "multi")
+)
+
+
+def archive_url(dataset_name: str) -> str:
+    """Return the official URL for a supported WDC archive."""
+
+    if dataset_name not in DATASET_NAMES:
+        raise ValueError(f"Unsupported dataset {dataset_name!r}; expected one of {DATASET_NAMES}")
+    return f"{BASE_URL}/{dataset_name}.zip"
+
+
+def sha256_file(path: Path) -> str:
+    """Calculate a SHA-256 digest without reading the entire file into memory."""
+
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        while chunk := file.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _manifest(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {"source": "WDC Products", "archives": {}}
+    with path.open("r", encoding="utf-8") as file:
+        value = json.load(file)
+    if not isinstance(value, dict) or not isinstance(value.get("archives"), dict):
+        raise ValueError(f"Invalid dataset download manifest: {path}")
+    return value
+
+
+def _save_manifest(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as file:
+        json.dump(value, file, indent=2, sort_keys=True)
+        file.write("\n")
+    temporary.replace(path)
+
+
+def _valid_zip(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.testzip() is None
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def download_archive(
+    dataset_name: str, data_dir: Path, timeout: int = 60, retries: int = 3
+) -> Path:
+    """Download, validate and record provenance for one official archive.
+
+    The WDC download page does not publish upstream checksums. The saved SHA-256
+    records the exact downloaded bytes for local provenance and later verification.
+    """
+
+    url = archive_url(dataset_name)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    destination = data_dir / f"{dataset_name}.zip"
+    partial = data_dir / f"{dataset_name}.zip.part"
+    manifest_path = data_dir / "download_manifest.json"
+    manifest = _manifest(manifest_path)
+    recorded = manifest["archives"].get(dataset_name, {})
+
+    if destination.exists() and _valid_zip(destination):
+        digest = sha256_file(destination)
+        if recorded.get("sha256") == digest:
+            return destination
+        manifest["archives"][dataset_name] = {
+            "url": url,
+            "retrieved_at": recorded.get(
+                "retrieved_at",
+                datetime.fromtimestamp(destination.stat().st_mtime, timezone.utc).isoformat(),
+            ),
+            "sha256": digest,
+            "size_bytes": destination.stat().st_size,
+            "integrity_check": "zip_crc_and_local_sha256",
+        }
+        _save_manifest(manifest_path, manifest)
+        return destination
+
+    if destination.exists():
+        destination.unlink()
+
+    last_error: Exception | None = None
+    for attempt in range(retries):
+        offset = partial.stat().st_size if partial.exists() else 0
+        headers = {"User-Agent": "cross-marketplace-price-intelligence/0.1"}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                append = offset > 0 and getattr(response, "status", 200) == 206
+                with partial.open("ab" if append else "wb") as file:
+                    while chunk := response.read(1024 * 1024):
+                        file.write(chunk)
+                    file.flush()
+                    os.fsync(file.fileno())
+            if not _valid_zip(partial):
+                raise ValueError(f"Downloaded file failed ZIP integrity validation: {url}")
+            digest = sha256_file(partial)
+            partial.replace(destination)
+            manifest["archives"][dataset_name] = {
+                "url": url,
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "sha256": digest,
+                "size_bytes": destination.stat().st_size,
+                "integrity_check": "zip_crc_and_local_sha256",
+            }
+            _save_manifest(manifest_path, manifest)
+            LOGGER.info("Downloaded %s (%s bytes)", dataset_name, destination.stat().st_size)
+            return destination
+        except (OSError, urllib.error.URLError, ValueError, zipfile.BadZipFile) as error:
+            last_error = error
+            LOGGER.warning("Download attempt %s/%s failed for %s: %s", attempt + 1, retries, url, error)
+            if attempt + 1 < retries:
+                time.sleep(min(2**attempt, 10))
+    if last_error is None:
+        raise RuntimeError("Download did not start; retries must be positive")
+    raise RuntimeError(f"Could not download {dataset_name} from {url}") from last_error
+
+
+def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
+    """Extract an archive once, rejecting path traversal and checking CRC values."""
+
+    digest = sha256_file(archive_path)
+    target_dir = output_dir / archive_path.stem
+    marker = target_dir / ".extracted.json"
+    if marker.exists():
+        with marker.open("r", encoding="utf-8") as file:
+            state = json.load(file)
+        if state.get("archive_sha256") == digest:
+            return [target_dir / name for name in state.get("files", [])]
+
+    shutil.rmtree(target_dir, ignore_errors=True)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    extracted: list[str] = []
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            broken = archive.testzip()
+            if broken:
+                raise ValueError(f"Corrupt member {broken!r} in {archive_path}")
+            for info in archive.infolist():
+                member = PurePosixPath(info.filename)
+                if member.is_absolute() or ".." in member.parts:
+                    raise ValueError(f"Unsafe path in archive: {info.filename}")
+                if info.is_dir():
+                    continue
+                destination = target_dir.joinpath(*member.parts)
+                if not destination.resolve().is_relative_to(target_dir.resolve()):
+                    raise ValueError(f"Unsafe path in archive: {info.filename}")
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(info) as source, destination.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+                extracted.append(info.filename)
+        with marker.open("w", encoding="utf-8") as file:
+            json.dump({"archive_sha256": digest, "files": extracted}, file, indent=2)
+            file.write("\n")
+    except Exception:
+        shutil.rmtree(target_dir, ignore_errors=True)
+        raise
+    return [target_dir / name for name in extracted]
+
+
+def download_all(data_dir: Path, extract: bool = True) -> dict[str, list[Path] | Path]:
+    """Download all supported archives and optionally extract each one."""
+
+    result: dict[str, list[Path] | Path] = {}
+    for name in DATASET_NAMES:
+        archive = download_archive(name, data_dir)
+        result[name] = extract_archive(archive, data_dir / "extracted") if extract else archive
+    return result
