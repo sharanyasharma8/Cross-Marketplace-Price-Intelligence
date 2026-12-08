@@ -8,7 +8,7 @@ import json
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from product_resolution.download import archive_url
 from product_resolution.loader import find_split_file
@@ -98,8 +98,8 @@ def verify_approved_unseen_provenance(
             raise ValueError(
                 f"Archive integrity mismatch for {archive_name}: size={size_bytes}, sha256={digest}"
             )
-        with zipfile.ZipFile(archive_path) as archive:
-            broken_member = archive.testzip()
+        with zipfile.ZipFile(archive_path) as archive_zip:
+            broken_member = archive_zip.testzip()
         if broken_member is not None:
             raise ValueError(f"ZIP CRC validation failed for {archive_name}: {broken_member}")
 
@@ -143,17 +143,13 @@ def verify_approved_unseen_provenance(
     provenance: dict[str, dict[str, Any]] = {}
     for config in configs:
         variant = f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
-        archive = verified_archives[config.archive_name]
+        archive_record = verified_archives[config.archive_name]
         partitions: dict[str, dict[str, Any]] = {}
         for split in ("train", "validation", "test"):
-            path = find_split_file(
-                extracted_data_dir,
-                config,
-                cast(SplitName, split),
-            )
+            path = find_split_file(extracted_data_dir, config, split)
             relative = path.relative_to(extracted_data_dir / config.archive_name).as_posix()
             digest = _sha256(path)
-            if archive["extracted_files"].get(relative) != digest:
+            if archive_record["extracted_files"].get(relative) != digest:
                 raise ValueError(f"Partition SHA-256 does not match extraction manifest: {path}")
             partitions[split] = {
                 "path": str(path),
@@ -162,7 +158,11 @@ def verify_approved_unseen_provenance(
                 "sha256": digest,
             }
         provenance[variant] = {
-            "archive": {key: value for key, value in archive.items() if key != "extracted_files"},
+            "archive": {
+                key: value
+                for key, value in archive_record.items()
+                if key != "extracted_files"
+            },
             "partitions": partitions,
         }
     return provenance
