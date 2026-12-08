@@ -1,0 +1,58 @@
+name: WDC Products TF-IDF pairwise resolution evidence
+
+on:
+  push:
+    branches:
+      - account2/retrieval-resolution-hardening-v2
+    paths:
+      - .github/workflows/wdc-products-tfidf-resolution.yml
+      - scripts/run_wdc_products_tfidf_resolution.py
+      - src/product_resolution/classical/tfidf.py
+      - src/product_resolution/classical/normalization.py
+      - src/product_resolution/classical/evaluation.py
+      - src/product_resolution/resolution/**
+      - src/product_resolution/price_intelligence/**
+      - src/product_resolution/retrieval/common.py
+      - config/classical_baselines.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pairwise-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked project and classical runtime
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Download official WDC Products 80pair archive
+        run: uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+      - name: Train existing TF-IDF baseline, select on validation, evaluate test once, and cluster
+        run: |
+          uv run --no-sync python scripts/run_wdc_products_tfidf_resolution.py \
+            --data-dir data/raw/wdc-products/extracted \
+            --config config/classical_baselines.json \
+            --seed 42 \
+            --output reports/metrics/wdc_products_tfidf_resolution.json
+      - name: Upload WDC Products pairwise and clustering evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-products-tfidf-resolution-evidence
+          path: |
+            reports/metrics/wdc_products_tfidf_resolution.json
+            reports/metrics/wdc_products_tfidf_resolution.md
+            data/raw/wdc-products/download_manifest.json
+            data/raw/wdc-products/80pair.zip
+          if-no-files-found: warn
+          retention-days: 30
