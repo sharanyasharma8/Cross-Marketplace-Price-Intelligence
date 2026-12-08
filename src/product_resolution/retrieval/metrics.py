@@ -275,9 +275,7 @@ def evaluate_labeled_retrieval(
 
             if relevant:
                 query_recalls.append(len(hits) / len(relevant))
-            reciprocal_ranks.append(
-                1.0 / (ranked_ids.index(hits[0]) + 1) if hits else 0.0
-            )
+            reciprocal_ranks.append(1.0 / (ranked_ids.index(hits[0]) + 1) if hits else 0.0)
 
         output["by_k"][str(k)] = {
             "recall_at_k": total_hits / total_positive,
