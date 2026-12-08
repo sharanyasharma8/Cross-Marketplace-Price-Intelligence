@@ -473,7 +473,10 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             "",
             "## Results by configuration",
             "",
-            "| Corner | Size | Mode | Shared offer IDs | Shared pair IDs | Shared unordered pairs | Shared entities (train/test) | Source row evidence | Validation errors |",
+            (
+                "| Corner | Size | Mode | Shared offers | Shared pairs | "
+                "Shared unordered pairs | Shared entities | Evidence rows | Errors |"
+            ),
             "|---:|---|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -533,12 +536,30 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
         [
             "## Implementation attribution",
             "",
-            f"- Member selection errors: {report['root_cause_attribution']['partition_selection_error_count']}",
-            f"- Source-to-loader ID mismatches: {report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}",
-            f"- Pair-ID construction mismatches: {report['root_cause_attribution']['pair_id_construction_mismatch_count']}",
-            f"- Distinct affected source rows stored once: {report['distinct_affected_source_row_count']}.",
-            "- Original source row payloads and hashes are in the JSON report's deduplicated evidence index.",
-            "- Entity overlaps are reported as evaluation diagnostics and do not independently fail integrity.",
+            (
+                "- Member selection errors: "
+                f"{report['root_cause_attribution']['partition_selection_error_count']}"
+            ),
+            (
+                "- Source-to-loader ID mismatches: "
+                f"{report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}"
+            ),
+            (
+                "- Pair-ID construction mismatches: "
+                f"{report['root_cause_attribution']['pair_id_construction_mismatch_count']}"
+            ),
+            (
+                "- Distinct affected source rows stored once: "
+                f"{report['distinct_affected_source_row_count']}."
+            ),
+            (
+                "- Original source row payloads and hashes are in the JSON "
+                "report's deduplicated evidence index."
+            ),
+            (
+                "- Entity overlaps are reported as evaluation diagnostics and "
+                "do not independently fail integrity."
+            ),
             "- No source rows are deleted, reassigned, rewritten, or suppressed.",
         ]
     )
