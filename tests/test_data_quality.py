@@ -51,9 +51,7 @@ def _valid_splits(
 ) -> dict[str, list[PairwiseExample]]:
     return {
         "train": [_pair("train", "a#b", "a", "b", "p1", "p2", 0, config=config)],
-        "validation": [
-            _pair("validation", "c#d", "c", "d", "p1", "p2", 0, config=config)
-        ],
+        "validation": [_pair("validation", "c#d", "c", "d", "p1", "p2", 0, config=config)],
         "test": [
             _pair(
                 "test",
@@ -251,9 +249,7 @@ def test_data_quality_report_identifies_cross_split_offer_details() -> None:
         {},
         ["train/test offer overlap: ['a']"],
     )
-    assert report["split_disjointness"]["comparisons"]["train/test"][
-        "offer_id_overlap_count"
-    ] == 1
+    assert report["split_disjointness"]["comparisons"]["train/test"]["offer_id_overlap_count"] == 1
     assert report["split_disjointness"]["offer_ids_disjoint"] is False
     assert report["split_overlap_details"] == [
         {
