@@ -50,14 +50,14 @@ class TfidfFeatureBuilder:
         cls,
         word_ngram_range: tuple[int, int] = (1, 2),
         character_ngram_range: tuple[int, int] = (3, 5),
-    ) -> "TfidfFeatureBuilder":
+    ) -> TfidfFeatureBuilder:
         return cls(
             vectorizers={},
             word_ngram_range=word_ngram_range,
             character_ngram_range=character_ngram_range,
         )
 
-    def fit(self, train_examples: list[PairwiseExample]) -> "TfidfFeatureBuilder":
+    def fit(self, train_examples: list[PairwiseExample]) -> TfidfFeatureBuilder:
         offers = _training_offers(train_examples)
         for field in FIELDS:
             values = [_field_text(offer, field) for offer in offers]
@@ -104,7 +104,7 @@ class TfidfFeatureBuilder:
                     similarity = np.asarray(left_matrix.multiply(right_matrix).sum(axis=1)).ravel()
                 columns.append(similarity)
             columns.append(
-                np.asarray([token_jaccard(a, b) for a, b in zip(left_values, right_values)])
+                np.asarray([token_jaccard(a, b) for a, b in zip(left_values, right_values, strict=True)])
             )
             columns.append(
                 np.asarray(
