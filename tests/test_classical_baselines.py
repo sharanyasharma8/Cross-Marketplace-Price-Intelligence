@@ -178,6 +178,21 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
             description_right="Portable speaker 32GB",
         ),
     ]
+    # Keep a modest but non-trivial negative-class skew to exercise training-only
+    # imbalance handling in the learned baselines.
+    for index in (12, 13, 14):
+        train.append(
+            _pair(
+                "train",
+                index,
+                0,
+                title_left=f"Acme X{300 + index} Wireless Headphones 512GB",
+                title_right=f"Other Z{400 + index} Portable Speaker 64GB",
+                brand_right="Other",
+                description_right="Portable speaker 64GB",
+                hard_negative=index % 2 == 0,
+            )
+        )
     return train, validation, test
 
 
@@ -342,7 +357,7 @@ def test_random_forest_and_xgboost_accept_shared_pairwise_examples() -> None:
     assert xgb.feature_importance()
     assert rf.threshold >= 0.0 and xgb.threshold >= 0.0
     assert rf.classifier.class_weight == "balanced_subsample"
-    assert xgb.parameters["scale_pos_weight"] == 1.0
+    assert xgb.parameters["scale_pos_weight"] == 1.5
     assert xgb.classifier.get_params()["n_jobs"] == 1
 
 
