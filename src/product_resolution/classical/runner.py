@@ -22,6 +22,7 @@ from product_resolution.classical.exact import RULE_NAMES, exact_match_predictio
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.tfidf import fit_tfidf_model
 from product_resolution.schema import BenchmarkConfig, PairwiseExample, SplitName
+from product_resolution.validation import raise_for_errors, validate_splits
 
 SEEDS = (42, 123, 2026)
 CORNER_CASES = (20, 50, 80)
@@ -211,6 +212,7 @@ def run_variant(
     _validate_split(train, config, "train")
     _validate_split(validation, config, "validation")
     _validate_split(test, config, "test")
+    raise_for_errors(validate_splits(train, validation, test, config.evaluation))
     variant_dir = output_root / _variant_name(config)
     model_config = model_config or {}
     labels_validation = np.asarray([item.label for item in validation], dtype=np.int8)
@@ -330,7 +332,7 @@ def run_benchmark_matrix(
         train = load_split(config, "train")
         validation = load_split(config, "validation")
         test = load_split(config, "test")
-        variant = _variant_name(config)
+        variant = f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
         result = run_variant(config, train, validation, test, output_root, seeds, model_config)
         all_results[variant] = result
         result_files["exact_match"][variant] = result["exact_match"]
