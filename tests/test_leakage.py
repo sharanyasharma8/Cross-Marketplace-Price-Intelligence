@@ -39,12 +39,21 @@ def test_identity_feature_allow_list_has_only_safe_fields() -> None:
 
 
 def test_official_profile_adds_only_price_and_currency() -> None:
-    offer = Offer("o", "Acme", "Phone", "128 GB", "10", "USD", "p", {})
+    offer = Offer(
+        "offer-id-secret",
+        "Acme",
+        "Phone",
+        "128 GB",
+        "10",
+        "USD",
+        "cluster-secret",
+        {},
+    )
     features = offer_to_features(offer, "official")
     assert features.price == "10"
     assert features.price_currency == "USD"
-    assert "o" not in repr(features)
-    assert "p" not in repr(features)
+    assert "offer-id-secret" not in repr(features)
+    assert "cluster-secret" not in repr(features)
 
 
 def test_invalid_profile_is_rejected() -> None:

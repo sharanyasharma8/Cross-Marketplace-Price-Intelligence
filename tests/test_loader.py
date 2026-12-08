@@ -97,7 +97,9 @@ def test_load_multiclass_rejects_non_boolean_unseen(tmp_path: Path) -> None:
     config = BenchmarkConfig("multiclass", 20)
     with pytest.raises(ValueError, match="unseen must be boolean"):
         load_multiclass(
-            write_rows(tmp_path / "bad.jsonl", [{**MULTI, "unseen": "false"}]), config, "test"
+            write_rows(tmp_path / "bad.jsonl", [{**MULTI, "unseen": "false"}]),
+            config,
+            "test",
         )
 
 
@@ -105,7 +107,7 @@ def test_loader_rejects_task_mismatch(tmp_path: Path, config: BenchmarkConfig) -
     from tests.conftest import write_rows
 
     path = write_rows(tmp_path / "rows.jsonl", [PAIR])
-    with pytest.raises(ValueError, match="pairwise BenchmarkConfig"):
+    with pytest.raises(ValueError, match="multiclass BenchmarkConfig"):
         load_multiclass(path, config, "train")
 
 
@@ -148,3 +150,17 @@ def test_load_benchmark_split_resolves_partition(tmp_path: Path) -> None:
     write_rows(folder / "train_small.jsonl", [PAIR])
     rows = load_benchmark_split(tmp_path, config, "train")
     assert rows[0].pair_id == "a#b"
+
+
+def test_official_wdc_partition_names_are_resolved(tmp_path: Path) -> None:
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    folder = tmp_path / config.archive_name
+    folder.mkdir()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_train_small.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_valid_small.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd000un_gs.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd050un_gs.json.gz").touch()
+    (folder / "preprocessed_wdcproducts80cc20rnd100un_gs.json.gz").touch()
+    assert find_split_file(tmp_path, config, "train").name.endswith("train_small.json.gz")
+    assert find_split_file(tmp_path, config, "validation").name.endswith("valid_small.json.gz")
+    assert find_split_file(tmp_path, config, "test").name.endswith("rnd100un_gs.json.gz")

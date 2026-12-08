@@ -82,11 +82,8 @@ def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     entity_id = row[f"cluster_id{suffix}"]
     if offer_id is None or entity_id is None:
         raise ValueError(f"Offer id and cluster_id cannot be null in {path}, row {index}")
-    raw = {
-        key[: -len(suffix)] if suffix else key: value
-        for key, value in row.items()
-        if not suffix or key.endswith(suffix)
-    }
+    offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
+    raw = {key[: -len(suffix)] if suffix else key: row[key] for key in offer_keys}
     return Offer(
         offer_id=str(offer_id),
         brand=_as_text(row[f"brand{suffix}"]),
@@ -136,6 +133,10 @@ def load_multiclass(
     for index, row in enumerate(rows, start=1):
         _required(row, ("label", "unseen"), path, index)
         offer = _offer(row, "", path, index)
+        if row["label"] is None:
+            raise ValueError(f"Multiclass label cannot be null at {path}, row {index}")
+        if str(row["label"]) != offer.product_entity_id:
+            raise ValueError(f"Multiclass label does not match cluster_id at {path}, row {index}")
         if not isinstance(row["unseen"], bool):
             raise ValueError(f"unseen must be boolean at {path}, row {index}")
         examples.append(
@@ -149,10 +150,10 @@ def _normalized_name(value: str | Path) -> str:
 
 
 def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -> Path:
-    """Resolve one partition filename, refusing ambiguous and missing matches.
+    """Resolve official WDC partitions, refusing missing or ambiguous files.
 
-    The resolver accepts common train/training, val/validation/dev, and test names.
-    Evaluation test variants must be distinguishable by seen/half-seen/unseen tokens.
+    Training and validation use a development-size suffix. Test members use
+    the gold-standard (gs) suffix and rnd000un/rnd050un/rnd100un evaluation tags.
     """
 
     root = data_dir / config.archive_name
@@ -162,35 +163,56 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
     files = sorted(
         path for path in root.rglob("*") if path.is_file() and path.name.endswith(suffixes)
     )
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[config.corner_case_percent]
+    evaluation_marker = {
+        "seen": "rnd000un",
+        "half-seen": "rnd050un",
+        "unseen": "rnd100un",
+    }[config.evaluation]
     matches: list[Path] = []
     for path in files:
-        name = _normalized_name(path.relative_to(root))
-        if split == "train" and not any(token in name for token in ("train", "training")):
+        relative_name = str(path.relative_to(root))
+        for suffix in suffixes:
+            if relative_name.endswith(suffix):
+                relative_name = relative_name[: -len(suffix)]
+                break
+        name = _normalized_name(relative_name)
+        if any(marker in name for marker in ("20cc80", "50cc50", "80cc20")):
+            if corner_marker not in name:
+                continue
+        if split == "train" and "train" not in name:
             continue
         if split == "validation" and not any(
             token in name for token in ("validation", "valid", "val", "dev")
         ):
             continue
-        if split == "test" and "test" not in name:
+        if split == "test" and not (
+            "test" in name or "goldstandard" in name or name.endswith("gs")
+        ):
             continue
         if split != "test" and config.development_size not in name:
             if any(size in name for size in ("small", "medium", "large")):
                 continue
         if split == "test":
-            half = "halfseen" in name or "50seen" in name
-            unseen = "unseen" in name
-            seen = "seen" in name and not half and not unseen
-            expected = config.evaluation
-            if expected == "half-seen" and not half:
-                continue
-            if expected == "unseen" and not unseen:
-                continue
-            if expected == "seen" and not seen and len(files) > 1:
-                continue
+            markers = ("rnd000un", "rnd050un", "rnd100un")
+            found_marker = next((marker for marker in markers if marker in name), None)
+            if found_marker is not None:
+                if found_marker != evaluation_marker:
+                    continue
+            else:
+                half = "halfseen" in name or "50seen" in name
+                unseen = "unseen" in name
+                seen = "seen" in name and not half and not unseen
+                if config.evaluation == "half-seen" and not half:
+                    continue
+                if config.evaluation == "unseen" and not unseen:
+                    continue
+                if config.evaluation == "seen" and not seen and len(files) > 1:
+                    continue
         matches.append(path)
     if len(matches) != 1:
         raise FileNotFoundError(
-            f"Expected one {split} file for {config}: {[str(p) for p in matches]}"
+            f"Expected one {split} file for {config}: {[str(path) for path in matches]}"
         )
     return matches[0]
 

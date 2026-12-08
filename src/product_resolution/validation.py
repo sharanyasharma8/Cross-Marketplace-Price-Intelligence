@@ -54,19 +54,25 @@ def validate_pairwise(rows: Sequence[PairwiseExample]) -> list[str]:
         errors.append(f"duplicate pair_id values: {duplicates[:5]}")
     seen_pairs: set[tuple[str, str]] = set()
     for row in rows:
-        if row.label not in {0, 1}:
+        if isinstance(row.label, bool) or row.label not in {0, 1}:
             errors.append(f"invalid label for pair_id={row.pair_id}: {row.label!r}")
         if not isinstance(row.is_hard_negative, bool):
             errors.append(f"invalid is_hard_negative for pair_id={row.pair_id}")
         if row.is_hard_negative and row.label != 0:
             errors.append(f"hard negative has positive label: pair_id={row.pair_id}")
+        if row.left.product_entity_id is None or row.right.product_entity_id is None:
+            errors.append(f"pair has a missing product entity ID: pair_id={row.pair_id}")
+        else:
+            expected_label = int(row.left.product_entity_id == row.right.product_entity_id)
+            if row.label != expected_label:
+                errors.append(f"pair label disagrees with entity IDs: pair_id={row.pair_id}")
         if row.left.offer_id == row.right.offer_id:
             errors.append(f"pair contains the same offer twice: pair_id={row.pair_id}")
         expected = f"{row.left.offer_id}#{row.right.offer_id}"
-        reverse = f"{row.right.offer_id}#{row.left.offer_id}"
-        if row.pair_id not in {expected, reverse}:
+        if row.pair_id != expected:
             errors.append(f"pair_id does not match offer identifiers: {row.pair_id}")
-        key = tuple(sorted((row.left.offer_id, row.right.offer_id)))
+        left_id, right_id = row.left.offer_id, row.right.offer_id
+        key = (left_id, right_id) if left_id <= right_id else (right_id, left_id)
         if key in seen_pairs:
             errors.append(f"duplicate offer pair: {key}")
         seen_pairs.add(key)
@@ -85,6 +91,12 @@ def validate_multiclass(rows: Sequence[MulticlassExample]) -> list[str]:
     for row in rows:
         if row.label == "":
             errors.append(f"missing multiclass label for offer_id={row.offer.offer_id}")
+        if row.offer.product_entity_id is None:
+            errors.append(f"missing product entity ID for offer_id={row.offer.offer_id}")
+        elif row.label != row.offer.product_entity_id:
+            errors.append(
+                f"multiclass label disagrees with entity ID for offer_id={row.offer.offer_id}"
+            )
         if not isinstance(row.unseen, bool):
             errors.append(f"invalid unseen flag for offer_id={row.offer.offer_id}")
     errors.extend(validate_offer_consistency(rows))
@@ -134,10 +146,21 @@ def validate_evaluation_config(
     train: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     test: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     evaluation: str,
+    validation: Sequence[PairwiseExample] | Sequence[MulticlassExample] | None = None,
 ) -> list[str]:
-    """Validate test entity membership and multiclass unseen flags."""
+    """Validate test entity membership against the full development split.
 
-    train_entities = {offer.product_entity_id for offer in _offers(train)}
+    Validation is optional for backward compatibility. Full split validation passes
+    both training and validation records because WDC defines unseen entities relative
+    to the development data, not training rows alone.
+    """
+
+    if evaluation not in {"seen", "half-seen", "unseen"}:
+        return [f"unknown evaluation configuration: {evaluation}"]
+    development_offers = _offers(train)
+    if validation is not None:
+        development_offers.extend(_offers(validation))
+    train_entities = {offer.product_entity_id for offer in development_offers}
     train_entities.discard(None)
     test_entities = {offer.product_entity_id for offer in _offers(test)}
     test_entities.discard(None)
@@ -153,14 +176,16 @@ def validate_evaluation_config(
     if evaluation not in {"seen", "half-seen", "unseen"}:
         return [f"unknown evaluation configuration: {evaluation}"]
     multiclass_rows = [row for row in test if isinstance(row, MulticlassExample)]
-    if multiclass_rows:
-        unseen_fraction = sum(row.unseen for row in multiclass_rows) / len(multiclass_rows)
-        if evaluation == "seen" and unseen_fraction != 0.0:
-            return ["unseen metadata disagrees with seen evaluation"]
-        if evaluation == "unseen" and unseen_fraction != 1.0:
-            return ["unseen metadata disagrees with unseen evaluation"]
-        if evaluation == "half-seen" and not 0.45 <= unseen_fraction <= 0.55:
-            return ["unseen metadata is not approximately balanced for half-seen evaluation"]
+    for row in multiclass_rows:
+        entity_id = row.offer.product_entity_id
+        if entity_id is None:
+            return [f"test offer has no product entity ID: {row.offer.offer_id}"]
+        expected_unseen = entity_id not in train_entities
+        if row.unseen != expected_unseen:
+            return [
+                f"unseen metadata disagrees with development membership for "
+                f"offer_id={row.offer.offer_id}"
+            ]
     return []
 
 
@@ -187,12 +212,25 @@ def validate_splits(
     """Run schema, metadata, overlap, and evaluation checks on official partitions."""
 
     errors: list[str] = []
-    for expected_split, rows in (
+    partitions = (
         ("train", train),
         ("validation", validation),
         ("test", test),
-    ):
+    )
+    reference_rows = next((rows for _, rows in partitions if rows), [])
+    reference_config = reference_rows[0].metadata.config if reference_rows else None
+    reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
+    for expected_split, rows in partitions:
+        if not rows:
+            errors.append(f"{expected_split} split is empty")
+            continue
         for row in rows:
+            if reference_pairwise is not None and (
+                isinstance(row, PairwiseExample) != reference_pairwise
+            ):
+                errors.append(f"{expected_split} split mixes pairwise and multiclass records")
+            if reference_config is not None and row.metadata.config != reference_config:
+                errors.append(f"{expected_split} split uses a different benchmark configuration")
             if row.metadata.split != expected_split:
                 errors.append(
                     f"row metadata split is {row.metadata.split}, expected {expected_split}"
@@ -208,7 +246,7 @@ def validate_splits(
     errors.extend(validate_split_overlap(train, validation, "validation"))
     errors.extend(validate_split_overlap(train, test, "test"))
     errors.extend(validate_split_overlap(validation, test, "test"))
-    errors.extend(validate_evaluation_config(train, test, evaluation))
+    errors.extend(validate_evaluation_config(train, test, evaluation, validation))
     return errors
 
 

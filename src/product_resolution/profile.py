@@ -60,14 +60,13 @@ def profile_dataset(
             )
             for name in ("brand", "title", "description", "price", "price_currency")
         },
-        "brand_coverage": sum(bool(offer.brand) for offer in offers) / len(offers)
-        if offers
-        else 0.0,
+        "brand_coverage": (
+            sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0
+        ),
         "description_coverage": (
             sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
         ),
         "class_distribution": dict(Counter(labels)),
-        "hard_negative_or_unseen_distribution": dict(Counter(flags)),
         "text_length_chars": {
             "count": len(char_lengths),
             "mean": mean(char_lengths) if char_lengths else 0.0,
@@ -97,6 +96,9 @@ def profile_dataset(
         result["pair_count"] = len(rows)
         result["positive_count"] = sum(label == 1 for label in labels)
         result["negative_count"] = sum(label == 0 for label in labels)
+        result["hard_negative_distribution"] = dict(Counter(flags))
+    elif rows:
+        result["unseen_distribution"] = dict(Counter(flags))
     return result
 
 
@@ -126,6 +128,18 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
     lines.extend(f"- {key}: {value}" for key, value in profile["class_distribution"].items())
     lines.extend(["", "## Missing values", ""])
     lines.extend(f"- {key}: {value}" for key, value in profile["missingness"].items())
+    lines.extend(["", "## Benchmark configuration", ""])
+    lines.extend(f"- {value}" for value in profile["benchmark_configurations"])
+    lines.extend(["", "## Split", ""])
+    lines.extend(f"- {value}" for value in profile["split"])
+    if "hard_negative_distribution" in profile:
+        lines.extend(["", "## Hard-negative distribution", ""])
+        lines.extend(
+            f"- {key}: {value}" for key, value in profile["hard_negative_distribution"].items()
+        )
+    if "unseen_distribution" in profile:
+        lines.extend(["", "## Unseen distribution", ""])
+        lines.extend(f"- {key}: {value}" for key, value in profile["unseen_distribution"].items())
     lines.extend(["", "## Text lengths", ""])
     lines.append(f"- Characters (mean / median / max): {profile['text_length_chars']}")
     lines.append(f"- Words (mean / median / max): {profile['text_length_words']}")

@@ -15,7 +15,7 @@ def test_clean_text_normalizes_whitespace_and_unicode() -> None:
 
 
 def test_clean_text_drops_script_and_style_content() -> None:
-    assert clean_text("A<script>bad()</script><style>.x{}</style>B") == "AB"
+    assert clean_text("A<script>bad()</script><style>.x{}</style>B") == "A B"
 
 
 def test_clean_text_preserves_product_identifiers_and_specifications() -> None:

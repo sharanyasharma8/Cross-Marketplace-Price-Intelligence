@@ -22,6 +22,16 @@ class BenchmarkConfig:
     development_size: DevelopmentSize = "small"
     evaluation: EvaluationConfig = "seen"
 
+    def __post_init__(self) -> None:
+        if self.task not in {"pairwise", "multiclass"}:
+            raise ValueError(f"Unsupported benchmark task: {self.task}")
+        if self.corner_case_percent not in {20, 50, 80}:
+            raise ValueError(f"Unsupported corner-case percentage: {self.corner_case_percent}")
+        if self.development_size not in {"small", "medium", "large"}:
+            raise ValueError(f"Unsupported development size: {self.development_size}")
+        if self.evaluation not in {"seen", "half-seen", "unseen"}:
+            raise ValueError(f"Unsupported evaluation configuration: {self.evaluation}")
+
     @property
     def archive_name(self) -> str:
         suffix = "pair" if self.task == "pairwise" else "multi"
