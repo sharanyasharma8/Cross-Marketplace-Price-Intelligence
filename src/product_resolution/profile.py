@@ -135,8 +135,7 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
     if "hard_negative_distribution" in profile:
         lines.extend(["", "## Hard-negative distribution", ""])
         lines.extend(
-            f"- {key}: {value}"
-            for key, value in profile["hard_negative_distribution"].items()
+            f"- {key}: {value}" for key, value in profile["hard_negative_distribution"].items()
         )
     if "unseen_distribution" in profile:
         lines.extend(["", "## Unseen distribution", ""])
