@@ -32,6 +32,7 @@ def _pair(
     label: int,
     right_brand: str | None = "Acme",
     config: BenchmarkConfig | None = None,
+    hard: bool = False,
 ) -> PairwiseExample:
     benchmark = config or BenchmarkConfig("pairwise", 80, "small", "seen")
     metadata = BenchmarkSplitMetadata(
@@ -42,7 +43,7 @@ def _pair(
     )
     left = Offer(left_id, "Acme", "Phone", "128 GB", "10", "USD", left_entity, {})
     right = Offer(right_id, right_brand, "Phone", "128 GB", "12", "USD", right_entity, {})
-    return PairwiseExample(pair_id, left, right, label, False, metadata, {})
+    return PairwiseExample(pair_id, left, right, label, hard, metadata, {})
 
 
 def _valid_splits() -> dict[str, list[PairwiseExample]]:
@@ -105,6 +106,14 @@ def test_profile_separates_repeated_offer_mentions_from_duplicate_pairs() -> Non
     assert profile["duplicate_offer_id_occurrences"] == 2
     assert profile["duplicate_record_count"] == 1
     assert profile["conflicting_pair_label_count"] == 1
+    assert profile["duplicate_pair_examples"] == [
+        {
+            "offer_ids": ["a", "b"],
+            "pair_ids": ["a#b", "b#a"],
+            "record_count": 2,
+            "labels": [0, 1],
+        }
+    ]
 
 
 def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_path: Path) -> None:
@@ -121,12 +130,58 @@ def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_pa
     assert report["aggregate"]["positive_count"] == 1
     assert report["aggregate"]["negative_count"] == 2
     assert report["aggregate"]["source_sha256"] == ["a" * 64]
+    assert report["evaluation_membership"] == {
+        "expected_mode": "seen",
+        "development_entity_count": 2,
+        "test_entity_count": 1,
+        "seen_entity_count": 1,
+        "unseen_entity_count": 0,
+        "seen_entity_fraction": 1.0,
+        "unseen_entity_fraction": 0.0,
+        "unseen_flag_mismatch_count": 0,
+        "membership_passed": True,
+    }
+    assert report["split_disjointness"]["offer_ids_disjoint"] is True
+    assert report["split_disjointness"]["pair_ids_disjoint"] is True
+    assert report["split_disjointness"]["unordered_pairs_disjoint"] is True
     json_path, markdown_path = write_data_quality_report(report, tmp_path)
     assert json.loads(json_path.read_text(encoding="utf-8")) == report
     markdown = markdown_path.read_text(encoding="utf-8")
     assert "Archive SHA-256" in markdown
     assert "Aggregate missingness" in markdown
+    assert "Negative sampling" in markdown
+    assert "Test entity membership" in markdown
     assert "train.jsonl" in markdown
+
+
+def test_report_distinguishes_hard_and_random_negative_rows() -> None:
+    splits = _valid_splits()
+    splits["validation"] = [
+        _pair(
+            "validation",
+            "c#d",
+            "c",
+            "d",
+            "p1",
+            "p2",
+            0,
+            hard=True,
+        )
+    ]
+    report = build_data_quality_report(
+        splits,
+        BenchmarkConfig("pairwise", 80, "small", "seen"),
+        {},
+        [],
+    )
+    assert report["per_split"]["validation"]["negative_sampling_distribution"] == {
+        "hard_negative": 1,
+        "random_negative": 0,
+    }
+    assert report["aggregate"]["negative_sampling_distribution"] == {
+        "hard_negative": 1,
+        "random_negative": 1,
+    }
 
 
 def test_data_quality_report_identifies_cross_split_offer_details() -> None:
@@ -138,6 +193,10 @@ def test_data_quality_report_identifies_cross_split_offer_details() -> None:
         {},
         ["train/test offer overlap: ['a']"],
     )
+    assert report["split_disjointness"]["comparisons"]["train/test"][
+        "offer_id_overlap_count"
+    ] == 1
+    assert report["split_disjointness"]["offer_ids_disjoint"] is False
     assert report["split_overlap_details"] == [
         {
             "offer_id": "a",
