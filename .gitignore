@@ -28,3 +28,7 @@ artifacts/*
 !artifacts/.gitkeep
 reports/*
 !reports/.gitkeep
+!reports/results/
+reports/results/**/*.joblib
+reports/results/**/*.png
+reports/results/**/*.jsonl
