@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sklearn.metrics import brier_score_loss, log_loss
 
@@ -50,7 +52,7 @@ def calibration_metrics(
     }
 
 
-def save_reliability_data(metrics: dict, path: str) -> None:
+def save_reliability_data(metrics: dict[str, Any], path: str) -> None:
     import json
     from pathlib import Path
 
