@@ -1,4 +1,4 @@
-"""Currency-safe aggregation of observed marketplace offer prices."""
+"""Currency-safe aggregation of historical offer prices."""
 
 from __future__ import annotations
 
@@ -13,55 +13,32 @@ from product_resolution.retrieval.common import get_value, offer_id
 
 
 def parse_price(value: Any) -> float | None:
-    """Parse an unambiguous positive decimal or comma-grouped price.
-
-    Locale-ambiguous strings such as 1.234,56 are rejected rather than guessed.
-    Currency symbols/codes around an otherwise valid number are okay.
-    """
-    if value is None or isinstance(value, bool):
+    if value is None:
         return None
-    if isinstance(value, (int, float)):
-        try:
-            price = float(value)
-        except (OverflowError, ValueError):
-            return None
-        return price if math.isfinite(price) and price > 0 else None
-
-    raw = str(value).strip().replace(" ", "")
-    if not raw or raw.lower() in {"nan", "none", "null", "<na>", "n/a", "na"}:
-        return None
-    numeric = re.sub(r"^[^0-9+.-]+|[^0-9,.-]+$", "", raw)
-    if not re.fullmatch(r"[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", numeric):
+    text = str(value).strip().replace(",", "")
+    text = re.sub(r"[^0-9eE.+-]", "", text)
+    if not text:
         return None
     try:
-        price = float(numeric.replace(",", ""))
+        price = float(text)
     except ValueError:
         return None
-    return price if math.isfinite(price) and price > 0 else None
+    if not math.isfinite(price) or price <= 0:
+        return None
+    return price
 
 
 def _text_value(value: Any) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
-    if not text or text.lower() in {"nan", "none", "null", "<na>", "nat", "n/a", "na"}:
+    if not text or text.lower() in {"nan", "none", "null", "<na>"}:
         return None
     return text
 
 
-def _currency_code(value: Any) -> str | None:
-    """Return only a three-letter currency code; symbols and unknown text are not comparable."""
-    text = _text_value(value)
-    if text is None:
-        return None
-    code = text.upper()
-    if re.fullmatch(r"[A-Z]{3}", code) and code not in {"NAN", "NUL", "XXX"}:
-        return code
-    return None
-
-
 def _seller(record: Any) -> str | None:
-    for field in ("seller", "merchant", "store"):
+    for field in ("seller", "merchant", "store", "source"):
         value = _text_value(get_value(record, field))
         if value:
             return value
@@ -73,14 +50,9 @@ def aggregate_prices(
     entity_ids: Mapping[str, str] | None = None,
     entity_field: str = "resolved_entity_id",
 ) -> list[dict[str, Any]]:
-    """Summarize observed prices without FX conversion or inferred price estimates.
-
-    Prices are aggregated only when the offer has an explicit three-letter
-    currency code. Missing/invalid currency groups are counted separately and
-    never receive cross-offer price statistics.
-    """
-    groups: dict[tuple[str, str | None], list[tuple[float, str | None]]] = defaultdict(list)
-    offer_counts: dict[tuple[str, str | None], int] = defaultdict(int)
+    """Aggregate observed prices by resolved entity and currency, never across currencies."""
+    groups: dict[tuple[str, str], list[tuple[float, str | None]]] = defaultdict(list)
+    offer_counts: dict[tuple[str, str], int] = defaultdict(int)
     for offer in offers:
         item_id = offer_id(offer)
         entity = (
@@ -88,51 +60,35 @@ def aggregate_prices(
         )
         if entity is None or not str(entity).strip():
             raise ValueError(f"Offer {item_id} does not have a resolved entity identifier.")
-        currency = _currency_code(get_value(offer, "price_currency"))
+        currency_value = _text_value(get_value(offer, "price_currency"))
+        currency = currency_value.upper() if currency_value else "UNKNOWN"
         key = (str(entity), currency)
         offer_counts[key] += 1
         price = parse_price(get_value(offer, "price"))
         if price is not None:
             groups[key].append((price, _seller(offer)))
 
-    output: list[dict[str, Any]] = []
-    for key, offer_count in sorted(
-        offer_counts.items(), key=lambda item: (item[0][0], item[0][1] or "")
-    ):
-        entity, currency = key
-        rows = groups.get(key, [])
+    output = []
+    for (entity, currency), rows in sorted(groups.items()):
+        if not rows:
+            continue
         prices = sorted(row[0] for row in rows)
-        comparable = currency is not None and bool(prices)
+        median_price = float(median(prices))
         sellers = {seller for _, seller in rows if seller}
-        minimum = float(prices[0]) if comparable else None
-        maximum = float(prices[-1]) if comparable else None
-        median_price = float(median(prices)) if comparable else None
         output.append(
             {
                 "entity_id": entity,
                 "currency": currency,
-                "minimum_price": minimum,
-                "maximum_price": maximum,
+                "minimum_price": float(prices[0]),
+                "maximum_price": float(prices[-1]),
                 "median_price": median_price,
-                "offer_count": int(offer_count),
+                "offer_count": int(offer_counts[(entity, currency)]),
                 "priced_offer_count": len(prices),
-                "missing_or_invalid_price_count": int(offer_count - len(prices)),
                 "seller_count": len(sellers) if sellers else None,
                 "relative_price_spread": (
-                    float((prices[-1] - prices[0]) / median_price)
-                    if comparable and median_price
-                    else None
+                    float((prices[-1] - prices[0]) / median_price) if median_price else None
                 ),
-                "comparison_status": (
-                    "observed_prices_comparable_within_currency"
-                    if comparable
-                    else "not_comparable_missing_or_unknown_currency"
-                    if currency is None
-                    else "no_valid_observed_prices"
-                ),
-                "price_basis": "observed_marketplace_offers_only",
-                "inferred": False,
-                "fx_conversion_applied": False,
+                "price_basis": "historical_observed_offer",
             }
         )
     return output

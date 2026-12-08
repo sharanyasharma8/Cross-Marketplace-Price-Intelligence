@@ -11,3 +11,14 @@ Three methods are provided:
 Identity checks cover conflicting model numbers, capacities, dimensions, pack quantities, explicit configurations and product types when both offers provide the relevant attribute. Missing information alone is not treated as a contradiction.
 
 Evaluation reports B-cubed precision, recall and F1, pairwise precision, recall and F1, cluster purity, cluster completeness, false merges and fragmented entities. Ground-truth entity identifiers are used only for evaluation.
+
+## Edge and transitivity safeguards
+
+Graph edges are undirected, duplicate edges retain the highest supplied probability, and all
+edge probabilities must be finite values in [0, 1]. The constrained union-find method checks
+every cross-cluster offer pair for known identity contradictions before merging; this prevents
+a high-scoring A-B / B-C chain from forcing A and C together when their model, capacity,
+dimensions, pack quantity, configuration, generation or product type contradict. Missing
+attributes alone are not treated as contradictions. Connected components is retained as an
+unconstrained baseline and can propagate false positives transitively; it should not be used as
+the conservative production default.

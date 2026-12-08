@@ -27,7 +27,16 @@ All indexes exclude a query offer from its own result set. Returned candidate ID
 
 Candidate depth is selected on validation queries only. The WDC Block runner searches up to 50 candidates and selects the smallest depth that reaches the configured 99.5% validation pair-completeness target. If the target is not reached, it records the maximum tested depth and the achieved validation recall. Test results are then calculated at the selected depth and are not used to tune it.
 
-Retrieval reports Recall@K, mean query recall, MRR, candidate precision, pair completeness, reduction ratio, candidates per query, index-build time, query time, index memory and process RSS.
+Retrieval reports Recall@K, mean query recall, MRR, candidate precision, pair completeness,
+reduction ratio, candidates per query, index-build time, query time, index memory and process
+RSS. Recall@K and pair completeness are micro-averaged over all relevant query-catalogue pairs
+(the denominator is the total number of Table A / Table B pairs sharing an entity ID, excluding
+self-matches). Mean query recall averages only queries with at least one relevant Table B offer.
+MRR averages over every query ID, assigning zero to queries without a relevant catalogue match.
+Candidate precision uses all returned candidates across the query population; such no-match
+queries therefore contribute false positives when candidates are returned. Reduction ratio is
+1 minus returned candidates divided by all possible non-self query-catalogue comparisons.
+The JSON output records each denominator and the number of queries in each population.
 
 ## Matcher interface
 
@@ -41,3 +50,11 @@ The integrated pipeline treats raw scores as logits by default. Set `scores_are_
 - Exact NumPy dense search is intended for the small benchmark; larger catalogues should use an installed Faiss backend.
 - Dense retrieval is only evaluated after actual trained embeddings are supplied.
 - Candidate recall is measured using the benchmark entity identifiers for evaluation, not as model input.
+
+## Input validation and deterministic behaviour
+
+Indexes reject missing/blank offer IDs and conflicting retrieval features under a duplicate
+offer ID. Identical duplicate records are retained once. Dense indexes validate matrix shape,
+finite values, non-zero vectors and query dimension. Exact TF-IDF and NumPy/Faiss ranking uses
+descending score followed by ascending offer ID; approximate Faiss IVF remains approximate and
+is not guaranteed to return the exact global top K.
