@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from product_resolution.schema import Offer, offer_to_features
+from product_resolution.schema import Offer, OfferFeatures, offer_to_features
 
 
 @dataclass(frozen=True)
@@ -41,13 +41,17 @@ class TransformerModelConfig:
         return cls(**{key: value[key] for key in allowed if key in value})
 
 
-def offer_identity_text(offer: Offer) -> str:
+def offer_identity_text(offer: Offer | OfferFeatures) -> str:
     """Build model text only from the typed identity allow-list.
 
     This function deliberately never reads offer IDs, entity IDs, price, currency,
     source fields, or benchmark metadata.
     """
-    features = offer_to_features(offer, profile="identity")
+    features = (
+        offer_to_features(offer, profile="identity")
+        if isinstance(offer, Offer)
+        else offer
+    )
     fields = (
         ("brand", features.brand),
         ("title", features.title),
@@ -61,7 +65,9 @@ def offer_identity_text(offer: Offer) -> str:
     return " ".join(parts) if parts else "product: [missing identity attributes]"
 
 
-def pair_identity_text(left: Offer, right: Offer) -> tuple[str, str]:
+def pair_identity_text(
+    left: Offer | OfferFeatures, right: Offer | OfferFeatures
+) -> tuple[str, str]:
     """Return the two identity-only texts for a cross-encoder pair."""
     return offer_identity_text(left), offer_identity_text(right)
 
