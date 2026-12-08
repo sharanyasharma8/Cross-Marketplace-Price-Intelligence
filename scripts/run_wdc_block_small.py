@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import os
 import platform
 import sys
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ import pandas as pd
 
 from product_resolution.data.wdc_block import (
     WDCBlockData,
+    _kind,
     _normalise_offers,
     _normalise_pairs,
     _read_archive,
@@ -57,6 +60,79 @@ def _disjoint_query_ids(
             "from the supplied WDC Block pair splits."
         )
     return validation_only, test_only, len(overlap)
+
+
+def _archive_member_audit(archive_path: Path) -> dict[str, Any]:
+    """Inspect actual CSV members, types, labels, CRCs and byte checksums."""
+    required = {"table_a", "table_b", "train", "validation", "test"}
+    with zipfile.ZipFile(archive_path) as zipped:
+        bad_member = zipped.testzip()
+        if bad_member is not None:
+            raise ValueError(f"WDC Block ZIP CRC verification failed for {bad_member!r}.")
+        found: dict[str, list[str]] = {}
+        for name in zipped.namelist():
+            if name.lower().endswith(".csv"):
+                kind = _kind(name)
+                if kind in required:
+                    found.setdefault(kind, []).append(name)
+        ambiguous = {kind: names for kind, names in found.items() if len(names) != 1}
+        missing = required - set(found)
+        if ambiguous or missing:
+            raise ValueError(
+                "WDC Block CSV member audit failed: "
+                f"ambiguous={ambiguous}, missing={sorted(missing)}."
+            )
+
+        audit: dict[str, Any] = {}
+        for kind in sorted(required):
+            member_name = found[kind][0]
+            info = zipped.getinfo(member_name)
+            raw = zipped.read(member_name)
+            frame = pd.read_csv(io.BytesIO(raw))
+            label_counts: dict[str, int] = {}
+            if "label" in frame.columns:
+                label_counts = {
+                    str(label): int(count)
+                    for label, count in frame["label"].value_counts(dropna=False).items()
+                }
+            audit[kind] = {
+                "member_name": member_name,
+                "size_bytes": len(raw),
+                "crc32": f"{info.CRC:08x}",
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "row_count": len(frame),
+                "columns": [str(column) for column in frame.columns],
+                "dtypes": {str(column): str(dtype) for column, dtype in frame.dtypes.items()},
+                "null_counts": {
+                    str(column): int(count)
+                    for column, count in frame.isna().sum().items()
+                },
+                "label_counts": label_counts,
+            }
+    return {
+        "zip_crc_verification": "passed_all_members",
+        "csv_member_count": len(audit),
+        "members": audit,
+    }
+
+
+def _split_label_counts(frame: pd.DataFrame) -> dict[str, int]:
+    """Count pair labels and distinct endpoints in one source/selected split."""
+    labels = frame["label"].astype(int)
+    return {
+        "pair_rows": int(len(frame)),
+        "positive_pairs": int((labels == 1).sum()),
+        "negative_pairs": int((labels == 0).sum()),
+        "distinct_query_offers": int(frame["left_id"].astype(str).nunique()),
+        "distinct_catalogue_offers": int(frame["right_id"].astype(str).nunique()),
+    }
+
+
+def _selected_split_counts(
+    frame: pd.DataFrame, query_ids: set[str]
+) -> dict[str, int]:
+    selected = frame[frame["left_id"].astype(str).isin(query_ids)]
+    return _split_label_counts(selected)
 
 
 def _process_memory_bytes() -> tuple[int, str]:
@@ -251,6 +327,57 @@ def _render_report(results: dict[str, Any]) -> str:
         f"- Validation / test query IDs: {dataset['validation_query_ids']:,} / "
         f"{dataset['test_query_ids']:,}",
         "",
+        "## Archive member audit",
+        "",
+        "| Member | Rows | CRC32 | Columns | Labels (0 / 1) |",
+        "|---|---:|---|---:|---:|",
+    ]
+    member_audit = dataset["archive_member_audit"]["members"]
+    for kind in ("table_a", "table_b", "train", "validation", "test"):
+        member = member_audit[kind]
+        labels = member["label_counts"]
+        label_text = f"{labels.get('0', 0):,} / {labels.get('1', 0):,}" if labels else "—"
+        lines.append(
+            f"| {member['member_name']} | {member['row_count']:,} | "
+            f"{member['crc32']} | {len(member['columns'])} | {label_text} |"
+        )
+        dtypes = ", ".join(f"{name}={dtype}" for name, dtype in member["dtypes"].items())
+        lines.append(f"  - columns/dtypes: {dtypes}")
+    raw_counts = dataset["source_split_label_counts"]
+    selected_counts = dataset["selected_query_split_label_counts"]
+    lines.extend(
+        [
+            "",
+            "### Split label populations",
+            "",
+            "| Split | Pair rows | Positive | Negative | Distinct A queries | Distinct B offers |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for split in ("train", "validation", "test"):
+        count = raw_counts[split]
+        lines.append(
+            f"| {split} source | {count['pair_rows']:,} | {count['positive_pairs']:,} | "
+            f"{count['negative_pairs']:,} | {count['distinct_query_offers']:,} | "
+            f"{count['distinct_catalogue_offers']:,} |"
+        )
+    for split in ("validation", "test"):
+        count = selected_counts[split]
+        lines.append(
+            f"| {split} evaluated query population | {count['pair_rows']:,} | "
+            f"{count['positive_pairs']:,} | {count['negative_pairs']:,} | "
+            f"{count['distinct_query_offers']:,} | {count['distinct_catalogue_offers']:,} |"
+        )
+    lines.extend(
+        [
+            "",
+            "All CSV members passed the ZIP CRC check. Full member SHA-256, byte size, "
+            "column names, inferred dtypes and null counts are recorded in the JSON "
+            "results and provenance manifest.",
+            "",
+        ]
+    )
+    lines.extend([
         "## Results at the validation-selected depth",
         "",
         "| Method | K | Validation pair completeness | Target met | "
@@ -381,6 +508,7 @@ def run(
         }
         source_verification = "unverified_local_archive"
 
+    archive_member_audit = _archive_member_audit(archive_path)
     data, split_pair_overlap_counts, pair_label_audit = _load_candidate_benchmark_data(archive_path)
     table_a = _namespace_offers(data.table_a.to_dict(orient="records"), "A")
     table_b = _namespace_offers(data.table_b.to_dict(orient="records"), "B")
@@ -394,6 +522,15 @@ def run(
     test_queries = [row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids]
     validation_labelled_pairs = _labelled_pairs(data.validation, validation_ids)
     test_labelled_pairs = _labelled_pairs(data.test, test_ids)
+    source_split_label_counts = {
+        "train": _split_label_counts(data.train),
+        "validation": _split_label_counts(data.validation),
+        "test": _split_label_counts(data.test),
+    }
+    selected_query_split_label_counts = {
+        "validation": _selected_split_counts(data.validation, validation_ids),
+        "test": _selected_split_counts(data.test, test_ids),
+    }
     if not validation_queries or not test_queries:
         raise ValueError("WDC Block validation or test split contains no query offers.")
 
@@ -423,6 +560,9 @@ def run(
             "pair_label_cluster_id_audit": pair_label_audit,
             "overlapping_query_assignment_policy": "sha256_sorted_alternation",
             "source_manifest": source_manifest,
+            "archive_member_audit": archive_member_audit,
+            "source_split_label_counts": source_split_label_counts,
+            "selected_query_split_label_counts": selected_query_split_label_counts,
             "validation_target_pair_completeness": validation_target,
             "git_commit_sha": os.environ.get("GITHUB_SHA"),
             "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
@@ -576,6 +716,9 @@ def run(
             "sha256": data.archive_sha256,
             "size_bytes": archive_path.stat().st_size,
         },
+        "archive_member_audit": archive_member_audit,
+        "source_split_label_counts": source_split_label_counts,
+        "selected_query_split_label_counts": selected_query_split_label_counts,
         "protocol": {
             "retrieval_features": ["brand", "title", "description", "category", "product_type"],
             "excluded_retrieval_features": [
@@ -608,8 +751,10 @@ def run(
         },
         "outputs": {
             "results_json": str(output_path),
+            "results_json_size_bytes": output_path.stat().st_size,
             "results_json_sha256": _sha256(output_path),
             "report_markdown": str(report_path),
+            "report_markdown_size_bytes": report_path.stat().st_size,
             "report_markdown_sha256": _sha256(report_path),
         },
     }
