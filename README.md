@@ -12,6 +12,7 @@ Python 3.11–3.13 and [uv](https://docs.astral.sh/uv/) are supported.
 
 ```bash
 uv sync --locked --no-dev
+uv pip install --python .venv/bin/python -r requirements-runtime.lock
 uv pip install --python .venv/bin/python -r requirements-dev.lock
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
