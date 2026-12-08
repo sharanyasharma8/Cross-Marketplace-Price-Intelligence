@@ -16,8 +16,9 @@ from product_resolution.models.training import TrainingConfig, train_transformer
 from product_resolution.reproducibility import setup_logging
 from product_resolution.schema import (
     BenchmarkConfig,
+    PairwiseExample,
     require_approved_empirical_evaluation,
-), PairwiseExample
+)
 from product_resolution.validation import (
     raise_for_errors,
     validate_pairwise,
