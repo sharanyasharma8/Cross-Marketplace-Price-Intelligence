@@ -122,9 +122,7 @@ def profile_dataset(
             if unique_offer_rows
             else 0.0
         ),
-        "class_distribution": {
-            str(label): count for label, count in Counter(labels).items()
-        },
+        "class_distribution": {str(label): count for label, count in Counter(labels).items()},
         "text_length_chars": {
             "count": len(char_lengths),
             "mean": mean(char_lengths) if char_lengths else 0.0,
