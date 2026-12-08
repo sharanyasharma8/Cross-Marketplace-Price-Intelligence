@@ -132,14 +132,10 @@ def _metrics(labels: np.ndarray, logits: np.ndarray) -> dict[str, float]:
     false_negative = int(np.sum((y_true == 1) & (predictions == 0)))
     true_negative = int(np.sum((y_true == 0) & (predictions == 0)))
     precision = (
-        true_positive / (true_positive + false_positive)
-        if true_positive + false_positive
-        else 0.0
+        true_positive / (true_positive + false_positive) if true_positive + false_positive else 0.0
     )
     recall = (
-        true_positive / (true_positive + false_negative)
-        if true_positive + false_negative
-        else 0.0
+        true_positive / (true_positive + false_negative) if true_positive + false_negative else 0.0
     )
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
 
@@ -189,9 +185,7 @@ def _roc_auc(labels: np.ndarray, scores: np.ndarray) -> float:
         average_rank = ((start + 1) + end) / 2.0
         rank_sum += average_rank * int(np.sum(sorted_labels[start:end] == 1))
         start = end
-    return float(
-        (rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives)
-    )
+    return float((rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives))
 
 
 def _batches(
@@ -347,8 +341,7 @@ def _train_one(
             best_score = selection_score
             best_epoch = epoch
             best_state = {
-                key: value.detach().cpu().clone()
-                for key, value in model.state_dict().items()
+                key: value.detach().cpu().clone() for key, value in model.state_dict().items()
             }
             epochs_without_improvement = 0
         else:
