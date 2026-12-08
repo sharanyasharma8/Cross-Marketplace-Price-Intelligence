@@ -9,7 +9,7 @@ from typing import Any
 
 def _counts(
     true_ids: Sequence[Any], predicted_ids: Sequence[Any]
-) -> tuple[Counter, Counter, Counter]:
+) -> tuple[Counter[tuple[Any, Any]], Counter[Any], Counter[Any]]:
     if len(true_ids) != len(predicted_ids) or len(true_ids) == 0:
         raise ValueError("true_ids and predicted_ids must have equal non-zero length.")
     table = Counter(zip(true_ids, predicted_ids, strict=True))
