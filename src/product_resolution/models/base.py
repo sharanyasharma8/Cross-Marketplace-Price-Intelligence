@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import torch
 from torch import Tensor, nn
@@ -33,8 +33,8 @@ class TransformerModule(nn.Module):
     @staticmethod
     def last_hidden_state(outputs: Any) -> Tensor:
         if hasattr(outputs, "last_hidden_state"):
-            return outputs.last_hidden_state
-        return outputs[0]
+            return cast(Tensor, outputs.last_hidden_state)
+        return cast(Tensor, outputs[0])
 
     def _tokenize(
         self,
@@ -99,7 +99,7 @@ class TransformerModule(nn.Module):
     ) -> tuple[nn.Module, Any]:
         if backbone is None or tokenizer is None:
             try:
-                from transformers import AutoConfig, AutoModel, AutoTokenizer
+                from transformers import AutoConfig, AutoModel, AutoTokenizer  # type: ignore[import-untyped]
             except ImportError as exc:
                 raise RuntimeError(
                     "Loading a saved Transformer requires transformers; "
