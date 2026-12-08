@@ -37,7 +37,7 @@ src = ["src", "tests", "scripts"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 files = ["src/product_resolution"]
 strict = true
 warn_unused_ignores = true
