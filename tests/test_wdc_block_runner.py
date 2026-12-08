@@ -141,6 +141,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert saved_results["dataset"]["validation_target_pair_completeness"] == 0.9
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
+    assert saved_manifest["protocol"]["test_cutoffs"] == [1, 5, 10, 20, 50]
     assert (
         hashlib.sha256(output.read_bytes()).hexdigest()
         == saved_manifest["outputs"]["results_json_sha256"]
@@ -163,7 +164,10 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert (
         saved_results["dataset"]["selected_query_split_label_counts"]["test"]["positive_pairs"] == 1
     )
-    assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
+    report_text = report.read_text(encoding="utf-8")
+    assert "origin has not been independently verified" in report_text
+    assert "Process RSS MiB" in report_text
+    assert "cluster_id comparison is diagnostic only" not in report_text
 
     assert set(result["methods"]) == {
         "tfidf_word_char",
