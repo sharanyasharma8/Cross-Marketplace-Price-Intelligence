@@ -61,9 +61,10 @@ def fit_random_forest(
             {"n_estimators": 300, "max_depth": None, "min_samples_leaf": 2, "max_features": "sqrt"},
             {"n_estimators": 300, "max_depth": 32, "min_samples_leaf": 2, "max_features": "sqrt"},
         )
-    best: tuple[
-        float, float, int, RandomForestClassifier, float, dict[str, Any], dict[str, Any]
-    ] | None = None
+    best: (
+        tuple[float, float, int, RandomForestClassifier, float, dict[str, Any], dict[str, Any]]
+        | None
+    ) = None
     for index, params in enumerate(candidates):
         classifier = RandomForestClassifier(
             **params,
