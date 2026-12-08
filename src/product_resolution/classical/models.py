@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import RandomForestClassifier  # type: ignore[import-untyped]
 
 from product_resolution.classical.evaluation import select_threshold
 from product_resolution.classical.structured import FEATURE_NAMES, build_structured_features
@@ -24,7 +24,8 @@ class StructuredModel:
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
         features = build_structured_features(examples)
-        return self.classifier.predict_proba(features)[:, 1]
+        scores = np.asarray(self.classifier.predict_proba(features))
+        return scores[:, 1]
 
     def feature_importance(self) -> dict[str, float]:
         values = getattr(self.classifier, "feature_importances_", None)
