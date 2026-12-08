@@ -24,7 +24,6 @@ from product_resolution.loader import find_split_file, load_pairwise, read_jsonl
 from product_resolution.reproducibility import setup_logging
 from product_resolution.schema import BenchmarkConfig
 from product_resolution.validation import validate_splits
-
 from profile_wdc import _verify_archive, _verify_partition_hashes
 
 CORNER_CASE_PERCENTS = (20, 50, 80)
@@ -447,12 +446,29 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             "",
             "## Root-cause findings",
             "",
-            "- Evaluation mode controls the product-entity membership ratio in the test set.",
-            "- Product-entity IDs are allowed to appear in development and test for seen and half-seen modes.",
-            "- The independent leakage boundary is offer-ID disjointness, with pair-ID and unordered-pair reuse checked separately.",
-            "- Every selected test member is checked against its expected rnd000un/rnd050un/rnd100un marker.",
-            "- Raw source JSON identifiers are compared field-by-field with the canonical loader output.",
-            "- Canonical text processing is not part of the loader's identifier projection; no IDs are normalized or regenerated.",
+            (
+                "- Evaluation mode controls product-entity membership in the test set."
+            ),
+            (
+                "- Product-entity IDs may appear in development and test for seen and "
+                "half-seen modes."
+            ),
+            (
+                "- The leakage boundary is offer-ID disjointness. Pair IDs and unordered "
+                "pair identities are checked separately."
+            ),
+            (
+                "- Test members are checked against the expected rnd000un, rnd050un, "
+                "or rnd100un marker."
+            ),
+            (
+                "- Raw source identifiers are compared field-by-field with canonical "
+                "loader output."
+            ),
+            (
+                "- Canonical text processing is not involved in ID projection; IDs are "
+                "not normalized or regenerated."
+            ),
             "",
             "## Results by configuration",
             "",
@@ -612,12 +628,21 @@ def main() -> None:
     }
     source_overlaps_present = offer_overlap_configurations > 0
     selection_errors = len(partition_selection_errors)
-    if source_overlaps_present and source_loader_mismatches == 0 and selection_errors == 0:
-        conclusion = "official source archives contain cross-partition offer reuse"
-    elif source_loader_mismatches or selection_errors:
-        conclusion = "processing or partition-selection defect requires correction"
-    elif incomplete or archive_errors:
+    pair_construction_mismatches = sum(
+        item["counts"]["pair_id_construction_mismatch_count"] or 0
+        for item in complete
+    )
+    partition_hash_errors = sum(
+        len(item.get("partition_hash_errors", [])) for item in complete
+    )
+    if incomplete or archive_errors:
         conclusion = "investigation incomplete because source inputs could not be verified"
+    elif source_loader_mismatches or selection_errors or pair_construction_mismatches:
+        conclusion = "processing or partition-selection defect requires correction"
+    elif partition_hash_errors:
+        conclusion = "partition content changed after loader provenance was recorded"
+    elif source_overlaps_present:
+        conclusion = "official source archives contain cross-partition offer reuse"
     else:
         conclusion = "no cross-partition offer reuse found in the inspected source rows"
 
@@ -644,6 +669,7 @@ def main() -> None:
             "cross_partition_offer_overlap_configuration_count": offer_overlap_configurations,
             "source_to_loader_identifier_mismatch_count": source_loader_mismatches,
             "pair_id_construction_mismatch_count": pair_construction_mismatches,
+            "partition_source_hash_error_count": partition_hash_errors,
             "partition_selection_error_count": selection_errors,
             "archive_integrity_errors": archive_errors,
             "canonicalization_used_for_identifiers": False,
@@ -660,7 +686,14 @@ def main() -> None:
         f"selection errors: {selection_errors}; loader mismatches: "
         f"{source_loader_mismatches}; incomplete: {len(incomplete)}."
     )
-    if incomplete or archive_errors or selection_errors or source_loader_mismatches:
+    if (
+        incomplete
+        or archive_errors
+        or selection_errors
+        or source_loader_mismatches
+        or pair_construction_mismatches
+        or partition_hash_errors
+    ):
         raise SystemExit(1)
 
 
