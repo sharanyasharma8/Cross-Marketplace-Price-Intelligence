@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
-from numpy.typing import NDArray
 import torch
 import torch.nn.functional as F
+from numpy.typing import NDArray
 from torch import Tensor, nn
 
 from product_resolution.models.base import TransformerModule
@@ -72,7 +72,8 @@ class TransformerBiEncoder(TransformerModule):
         """Encode offers in input order, batching large catalogues efficiently."""
         rows = list(offers)
         if not rows:
-            return cast(NDArray[np.float32], np.empty((0, self.model_config.embedding_dim), dtype=np.float32))
+            empty = np.empty((0, self.model_config.embedding_dim), dtype=np.float32)
+            return cast(NDArray[np.float32], empty)
         was_training = self.training
         self.eval()
         batches: list[NDArray[np.float32]] = []
@@ -82,7 +83,8 @@ class TransformerBiEncoder(TransformerModule):
                     embeddings = self.encode_offer_tensors(
                         rows[start : start + self.model_config.batch_size]
                     )
-                    batches.append(cast(NDArray[np.float32], embeddings.detach().cpu().numpy().astype(np.float32, copy=False)))
+                    batch_array = embeddings.detach().cpu().numpy().astype(np.float32, copy=False)
+                    batches.append(cast(NDArray[np.float32], batch_array))
         finally:
             self.train(was_training)
         result = cast(NDArray[np.float32], np.concatenate(batches, axis=0))
