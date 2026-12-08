@@ -14,9 +14,7 @@ def make_pair(left_id: str, right_id: str, label: int = 1, hard: bool = False) -
     metadata = BenchmarkSplitMetadata(config, "train", "fixture.jsonl", "a" * 64)
     left = Offer(left_id, "Acme", "Phone", "128 GB", "10", "USD", f"entity-{left_id}", {})
     right = Offer(right_id, "Acme", "Phone", "128 GB", "11", "USD", f"entity-{right_id}", {})
-    return PairwiseExample(
-        f"{left_id}#{right_id}", left, right, label, hard, metadata, {}
-    )
+    return PairwiseExample(f"{left_id}#{right_id}", left, right, label, hard, metadata, {})
 
 
 def test_profile_reports_measured_pairwise_counts() -> None:

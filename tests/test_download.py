@@ -14,9 +14,7 @@ from product_resolution.download import (
 
 
 def test_all_six_official_archive_names_are_supported() -> None:
-    assert DATASET_NAMES == (
-        "20pair", "20multi", "50pair", "50multi", "80pair", "80multi"
-    )
+    assert DATASET_NAMES == ("20pair", "20multi", "50pair", "50multi", "80pair", "80multi")
 
 
 @pytest.mark.parametrize("name", DATASET_NAMES)
