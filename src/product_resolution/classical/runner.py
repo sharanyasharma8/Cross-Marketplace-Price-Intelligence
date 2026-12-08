@@ -106,8 +106,16 @@ def _validate_model_config(model_config: Mapping[str, Any] | None) -> None:
             "cluster_id",
             "product_entity_id",
             "source_fields",
+            "source_file",
+            "source_sha256",
+            "source_metadata",
+            "source",
+            "url",
+            "split",
+            "evaluation",
             "is_hard_negative",
             "price",
+            "price_currency",
             "priceCurrency",
         }
         forbidden = set(policy.get("forbidden_predictive_fields", ()))
