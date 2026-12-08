@@ -114,7 +114,7 @@ def complete_linkage(
     all_scores: dict[tuple[str, str], float] = {}
     rows = _edge_rows(edges, threshold)
     for left, right, score in rows:
-        all_scores[tuple(sorted((left, right)))] = score
+        all_scores[(min(left, right), max(left, right))] = score
     for left, right, _ in rows:
         if left not in records or right not in records:
             continue
@@ -127,7 +127,7 @@ def complete_linkage(
         valid = True
         for a in left_members:
             for b in right_members:
-                pair = tuple(sorted((a, b)))
+                pair = (min(a, b), max(a, b))
                 if all_scores.get(pair, 0.0) < threshold or not are_compatible(
                     records[a], records[b]
                 ):
