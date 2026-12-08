@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-from scipy.sparse import hstack
+from scipy.sparse import csr_matrix, hstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from product_resolution.retrieval.common import make_result, offer_id, offer_text, unique_records
@@ -37,7 +37,7 @@ class TfidfIndex:
         )
         self.records: list[Any] = []
         self.ids: list[str] = []
-        self.matrix = None
+        self.matrix: csr_matrix | None = None
         self.fit_seconds = 0.0
         self.memory_bytes = 0
 
@@ -51,13 +51,14 @@ class TfidfIndex:
         char = self.char_vectorizer.fit_transform(texts)
         word = word.multiply(self.word_weight)
         char = char.multiply(self.char_weight)
-        self.matrix = hstack([word, char], format="csr", dtype=np.float32)
-        row_sums = np.sqrt(self.matrix.multiply(self.matrix).sum(axis=1)).A1
+        matrix = hstack([word, char], format="csr", dtype=np.float32).tocsr()
+        row_sums = np.sqrt(matrix.multiply(matrix).sum(axis=1)).A1
         row_sums[row_sums == 0] = 1.0
-        self.matrix = self.matrix.multiply((1.0 / row_sums)[:, None]).tocsr()
+        matrix = matrix.multiply((1.0 / row_sums)[:, None]).tocsr()
+        self.matrix = matrix
         self.fit_seconds = time.perf_counter() - start
         self.memory_bytes = int(
-            self.matrix.data.nbytes + self.matrix.indices.nbytes + self.matrix.indptr.nbytes
+            matrix.data.nbytes + matrix.indices.nbytes + matrix.indptr.nbytes
         )
         return self
 
@@ -69,6 +70,7 @@ class TfidfIndex:
     ) -> list[dict[str, Any]]:
         if self.matrix is None:
             raise RuntimeError("Call fit() before search().")
+        matrix = self.matrix
         if k < 1:
             raise ValueError("k must be at least 1.")
         blocked = set(exclude_ids or ())
@@ -87,7 +89,7 @@ class TfidfIndex:
         if norm == 0:
             return []
         vector = vector / norm
-        scores = (self.matrix @ vector.T).toarray().ravel()
+        scores = (matrix @ vector.T).toarray().ravel()
         allowed = [i for i, record_id in enumerate(self.ids) if record_id not in blocked]
         if not allowed:
             return []
