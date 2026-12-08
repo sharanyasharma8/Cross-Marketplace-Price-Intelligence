@@ -48,21 +48,14 @@ def _explicit(record: Any, name: str) -> set[str]:
         values = list(value)
     else:
         values = [value]
-    return {
-        cleaned
-        for item in values
-        if (cleaned := _normalise_optional(item)) is not None
-    }
+    return {cleaned for item in values if (cleaned := _normalise_optional(item)) is not None}
 
 
 def _values(record: Any, field: str, pattern: re.Pattern[str]) -> set[str]:
     values = _explicit(record, field)
     if values:
         return values
-    return {
-        re.sub(r"[^a-z0-9]+", "", normalise_text(value))
-        for value in pattern.findall(_text(record))
-    }
+    return {re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in pattern.findall(_text(record))}
 
 
 def compatibility_conflicts(left: Any, right: Any) -> list[str]:

@@ -128,7 +128,6 @@ def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
     assert groups["large"] != groups["small"]
 
 
-
 def test_missing_non_finite_identity_attributes_are_not_contradictions():
     import math
 
