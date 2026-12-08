@@ -48,7 +48,7 @@ A post-profile assertion step independently loaded all three typed partitions, r
 
 ### Focused acceptance result: 80pair / small / unseen
 
-<badge>PASS</badge>
+**Result: PASS**
 
 | Check | Measured result |
 |---|---|
