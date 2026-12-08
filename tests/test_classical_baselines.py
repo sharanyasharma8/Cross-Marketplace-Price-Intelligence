@@ -520,8 +520,15 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
         "feature_policy": {
             "allowed_identity_fields": ["brand", "title", "description"],
             "forbidden_predictive_fields": [
-                "offer_id", "pair_id", "label", "cluster_id", "product_entity_id",
-                "source_fields", "is_hard_negative", "price", "priceCurrency",
+                "offer_id",
+                "pair_id",
+                "label",
+                "cluster_id",
+                "product_entity_id",
+                "source_fields",
+                "is_hard_negative",
+                "price",
+                "priceCurrency",
             ],
         }
     }
