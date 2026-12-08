@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import platform
 import random
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -54,8 +58,12 @@ def set_training_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
     torch.use_deterministic_algorithms(True, warn_only=True)
 
 
@@ -93,8 +101,9 @@ def _positive_class_weight(
     positives = int(np.sum(labels == 1))
     negatives = int(np.sum(labels == 0))
     ratio = max(positives, negatives) / max(min(positives, negatives), 1)
-    weight = negatives / positives if ratio >= 1.5 else 1.0
-    return torch.tensor(min(weight, maximum), dtype=torch.float32, device=device)
+    # BCEWithLogitsLoss(pos_weight=...) is for under-represented positives only.
+    weight = negatives / positives if positives < negatives and ratio >= 1.5 else 1.0
+    return torch.tensor(min(max(weight, 1.0), maximum), dtype=torch.float32, device=device)
 
 
 def _bi_encoder_logits(
@@ -218,18 +227,20 @@ def _evaluate(
     model.eval()
     all_logits: list[np.ndarray] = []
     weighted_loss = 0.0
-    with torch.no_grad():
-        for batch in _batches(examples, batch_size, seed=0, shuffle=False):
-            logits = logits_fn(model, batch, temperature)
-            labels = torch.tensor(
-                [row.label for row in batch],
-                dtype=torch.float32,
-                device=logits.device,
-            )
-            loss = F.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
-            weighted_loss += float(loss.item()) * len(batch)
-            all_logits.append(logits.detach().cpu().numpy())
-    model.train(was_training)
+    try:
+        with torch.inference_mode():
+            for batch in _batches(examples, batch_size, seed=0, shuffle=False):
+                logits = logits_fn(model, batch, temperature)
+                labels = torch.tensor(
+                    [row.label for row in batch],
+                    dtype=torch.float32,
+                    device=logits.device,
+                )
+                loss = F.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
+                weighted_loss += float(loss.item()) * len(batch)
+                all_logits.append(logits.detach().cpu().numpy())
+    finally:
+        model.train(was_training)
     values = np.concatenate(all_logits)
     labels_array = np.asarray([row.label for row in examples], dtype=np.int64)
     return weighted_loss / len(examples), _metrics(labels_array, values)
@@ -238,6 +249,14 @@ def _evaluate(
 def _save_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _provenance(
@@ -285,7 +304,12 @@ def _train_one(
     dataset_provenance: dict[str, Any],
 ) -> dict[str, Any]:
     set_training_seed(training_config.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        device = torch.device("cuda")
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = torch.device("mps")
+    else:
+        device = torch.device("cpu")
     model.to(device)
     pos_weight = _positive_class_weight(train, device, training_config.class_weight_cap)
     optimizer = torch.optim.AdamW(
@@ -368,6 +392,9 @@ def _train_one(
         "architecture_config_path": str(model_dir / "backbone_config"),
         "weights_path": str(model_dir / "model_state.pt"),
         "tokenizer_path": str(model_dir / "tokenizer"),
+        "checkpoint_manifest_path": str(model_dir / "checkpoint_manifest.json"),
+        "checkpoint_manifest_sha256": _sha256_file(model_dir / "checkpoint_manifest.json"),
+        "device": str(device),
     }
     _save_json(model_dir / "checkpoint_metadata.json", checkpoint_metadata)
     _save_json(model_dir / "training_config.json", asdict(training_config))
@@ -382,6 +409,11 @@ def _train_one(
             "epochs_completed": len(history),
             "history": history,
             "class_pos_weight": float(pos_weight.detach().cpu().item()),
+            "training_device": str(device),
+            "deterministic_algorithms": True,
+            "cudnn_deterministic": bool(
+                torch.backends.cudnn.deterministic if hasattr(torch.backends, "cudnn") else False
+            ),
         },
     )
     return {
@@ -389,6 +421,8 @@ def _train_one(
         "checkpoint_identifier": transformer_config.model_checkpoint,
         "checkpoint_path": str(model_dir),
         "checkpoint_revision": resolved_revision,
+        "checkpoint_manifest_sha256": _sha256_file(model_dir / "checkpoint_manifest.json"),
+        "training_device": str(device),
         "best_epoch": best_epoch,
         "epochs_completed": len(history),
         "runtime_seconds": runtime_seconds,
@@ -430,8 +464,23 @@ def train_transformer_models(
         "model_checkpoint": model_settings.model_checkpoint,
         "training_config": asdict(train_settings),
         "dataset_provenance": provenance,
+        "execution": {
+            "python_version": platform.python_version(),
+            "platform": platform.platform(),
+            "torch_version": torch.__version__,
+            "numpy_version": np.__version__,
+            "cuda_available": torch.cuda.is_available(),
+            "cuda_version": torch.version.cuda,
+            "seed": train_settings.seed,
+            "deterministic_algorithms": True,
+        },
         "models": {},
         "test_split_loaded": False,
+        "limitations": [
+            "Training and checkpoint selection use train and validation partitions only.",
+            "No test partition is loaded or evaluated by this training API.",
+            "Validation PR-AUC is the checkpoint-selection metric.",
+        ],
     }
     result["models"]["bi_encoder"] = _train_one(
         encoder,
@@ -457,5 +506,8 @@ def train_transformer_models(
         model_settings.temperature,
         provenance,
     )
-    _save_json(output / "training_run_summary.json", result)
+    summary_path = output / "training_run_summary.json"
+    _save_json(summary_path, result)
+    result["training_run_summary_sha256"] = _sha256_file(summary_path)
+    _save_json(output / "reproducibility_report.json", result)
     return result
