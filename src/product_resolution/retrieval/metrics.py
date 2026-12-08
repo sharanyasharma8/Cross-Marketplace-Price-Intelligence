@@ -14,65 +14,118 @@ def evaluate_retrieval(
     retrieved: Mapping[str, Sequence[Mapping[str, Any]]],
     k_values: Sequence[int] = (1, 5, 10, 20, 50),
 ) -> dict[str, Any]:
-    """Evaluate candidates against entity IDs reserved for evaluation only."""
-    candidate_by_id = {offer_id(item): item for item in candidates}
-    query_rows = []
-    all_relevant = 0
-    for query in queries:
-        query_id = offer_id(query)
+    """Evaluate ranked candidates with explicit micro/macro populations.
+
+    Recall@K and pair completeness use all known relevant query-catalogue pairs.
+    Mean query recall uses queries with at least one relevant catalogue record.
+    MRR and candidate precision include every query; unmatched queries contribute
+    zero reciprocal rank, and any returned result counts as a false positive.
+    Reduction ratio uses all possible non-self query-catalogue comparisons.
+    """
+    from product_resolution.retrieval.common import unique_records
+
+    if not queries:
+        raise ValueError("At least one query is required.")
+    cutoffs = [int(value) for value in k_values]
+    if not cutoffs or any(value < 1 for value in cutoffs):
+        raise ValueError("k_values must contain positive integers.")
+    if len(cutoffs) != len(set(cutoffs)):
+        raise ValueError("k_values must not contain duplicates.")
+
+    query_ids = [offer_id(query) for query in queries]
+    if len(query_ids) != len(set(query_ids)):
+        raise ValueError("Query offers must have unique IDs.")
+    unique_candidates, candidate_ids = unique_records(candidates)
+    candidate_by_id = dict(zip(candidate_ids, unique_candidates, strict=True))
+
+    relevant_by_query: dict[str, set[str]] = {}
+    total_relevant = 0
+    queries_with_relevant = 0
+    for query, query_id in zip(queries, query_ids, strict=True):
         cluster = get_value(query, "cluster_id")
         if cluster is None:
             raise ValueError("cluster_id is required for retrieval evaluation, not model input.")
-        relevant = {
-            candidate_id
-            for candidate_id, candidate in candidate_by_id.items()
-            if candidate_id != query_id and str(get_value(candidate, "cluster_id")) == str(cluster)
-        }
-        if relevant:
-            query_rows.append((query_id, relevant))
-            all_relevant += len(relevant)
-    if not query_rows:
+        relevant = set()
+        for candidate_id, candidate in candidate_by_id.items():
+            candidate_cluster = get_value(candidate, "cluster_id")
+            if (
+                candidate_id != query_id
+                and candidate_cluster is not None
+                and str(candidate_cluster) == str(cluster)
+            ):
+                relevant.add(candidate_id)
+        relevant_by_query[query_id] = relevant
+        total_relevant += len(relevant)
+        queries_with_relevant += int(bool(relevant))
+
+    if total_relevant == 0:
         raise ValueError("No query offers have a matching offer in the candidate catalogue.")
 
+    possible_pairs = sum(
+        len(candidate_by_id) - int(query_id in candidate_by_id) for query_id in query_ids
+    )
     output: dict[str, Any] = {
-        "queries_scored": len(query_rows),
-        "relevant_pairs": all_relevant,
+        "query_count": len(queries),
+        "queries_scored": queries_with_relevant,
+        "queries_with_relevant_candidates": queries_with_relevant,
+        "queries_without_relevant_candidates": len(queries) - queries_with_relevant,
+        "relevant_pairs": total_relevant,
+        "total_relevant_query_catalogue_pairs": total_relevant,
+        "possible_non_self_pairs": possible_pairs,
         "candidate_catalogue_size": len(candidate_by_id),
         "by_k": {},
     }
-    max_k = max(k_values)
-    for k in k_values:
+
+    for k in cutoffs:
         total_hits = 0
         total_returned = 0
-        total_relevant = 0
-        reciprocal_ranks = []
-        recalls = []
-        for query_id, relevant in query_rows:
-            rows = retrieved.get(query_id, ())[:max_k]
-            ranked_ids = []
-            seen = set()
-            for row in rows:
-                candidate_id = str(row.get("offer_id", row.get("id", "")))
-                if candidate_id and candidate_id not in seen and candidate_id != query_id:
-                    ranked_ids.append(candidate_id)
-                    seen.add(candidate_id)
-                if len(ranked_ids) >= k:
+        query_recalls: list[float] = []
+        reciprocal_ranks: list[float] = []
+        for query_id in query_ids:
+            relevant = relevant_by_query[query_id]
+            ranked_ids: list[str] = []
+            seen: set[str] = set()
+            for row in retrieved.get(query_id, ()):
+                value = row.get("offer_id", row.get("id"))
+                if value is None:
+                    continue
+                candidate_id = str(value).strip()
+                if not candidate_id or candidate_id == query_id or candidate_id in seen:
+                    continue
+                if candidate_id not in candidate_by_id:
+                    raise ValueError(
+                        f"Retrieved offer {candidate_id!r} is absent from the candidate catalogue."
+                    )
+                seen.add(candidate_id)
+                ranked_ids.append(candidate_id)
+                if len(ranked_ids) == k:
                     break
             hits = [candidate_id for candidate_id in ranked_ids if candidate_id in relevant]
             total_hits += len(hits)
             total_returned += len(ranked_ids)
-            total_relevant += len(relevant)
-            recalls.append(len(hits) / len(relevant))
+            if relevant:
+                query_recalls.append(len(hits) / len(relevant))
             reciprocal_ranks.append(1.0 / (ranked_ids.index(hits[0]) + 1) if hits else 0.0)
+
+        pair_completeness = total_hits / total_relevant
         output["by_k"][str(k)] = {
-            "recall_at_k": total_hits / total_relevant if total_relevant else 0.0,
-            "mean_query_recall_at_k": sum(recalls) / len(recalls),
+            "recall_at_k": pair_completeness,
+            "pair_completeness_at_k": pair_completeness,
+            "mean_query_recall_at_k": (
+                sum(query_recalls) / len(query_recalls) if query_recalls else 0.0
+            ),
             "mrr_at_k": sum(reciprocal_ranks) / len(reciprocal_ranks),
             "candidate_precision_at_k": total_hits / total_returned if total_returned else 0.0,
-            "pair_completeness_at_k": total_hits / total_relevant if total_relevant else 0.0,
             "candidates_returned": total_returned,
-            "mean_candidates_per_query": total_returned / len(query_rows),
-            "reduction_ratio_at_k": 1.0 - total_returned / (len(query_rows) * len(candidate_by_id)),
+            "mean_candidates_per_query": total_returned / len(queries),
+            "reduction_ratio_at_k": (
+                1.0 - total_returned / possible_pairs if possible_pairs else 0.0
+            ),
+            "relevant_pairs_retrieved": total_hits,
+            "relevant_pairs_denominator": total_relevant,
+            "queries_in_mrr_denominator": len(queries),
+            "queries_in_mean_recall_denominator": len(query_recalls),
+            "candidate_comparisons_denominator": possible_pairs,
         }
     return output
 
