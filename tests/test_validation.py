@@ -78,9 +78,7 @@ def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
 
 def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
     train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "test", "test", None
-    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
     reversed_test_row = PairwiseExample(
         "b#a",
         train_row.right,
@@ -102,9 +100,7 @@ def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
 
 def test_split_overlap_detects_exact_pair_id_reuse() -> None:
     train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "test", "test", None
-    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
     test_row = PairwiseExample(
         train_row.pair_id,
         train_row.left,
