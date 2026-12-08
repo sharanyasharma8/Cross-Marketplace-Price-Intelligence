@@ -1,0 +1,56 @@
+# Shared data contract
+
+This contract is the interface between data preparation and downstream matching work.
+The internal representation is defined in `src/product_resolution/schema.py` and uses
+Python frozen dataclasses with explicit type aliases.
+
+## Types and fields
+
+- `BenchmarkConfig(task, corner_case_percent, development_size, evaluation)` identifies
+  one WDC benchmark variant. `task` is `pairwise` or `multiclass`; difficulty is 20, 50,
+  or 80; development size is `small`, `medium`, or `large`; test evaluation is `seen`,
+  `half-seen`, or `unseen`. `archive_name` resolves to `20pair` … `80multi`.
+- `BenchmarkSplitMetadata(config, split, source_file, source_sha256)` records the exact
+  input file and split. `split` is `train`, `validation`, or `test`.
+- `Offer(offer_id, brand, title, description, price, price_currency,
+  product_entity_id, source_fields)` represents one marketplace offer. The official
+  source `id` becomes `offer_id`; `cluster_id` becomes `product_entity_id`; `priceCurrency`
+  becomes `price_currency`. All five WDC offer attributes are preserved.
+- `PairwiseExample(pair_id, left, right, label, is_hard_negative, metadata,
+  source_fields)` represents one binary matching example. `label` is 0 or 1.
+- `MulticlassExample(offer, label, unseen, metadata, source_fields)` represents one
+  multiclass example. `label` is kept as a string because the source cluster identifier
+  can be numeric; `unseen` remains evaluation metadata.
+- `OfferFeatures(brand, title, description, price, price_currency)` is the only typed
+  predictive representation. Use `offer_to_features(offer, profile="identity")` by
+  default. The `official` profile explicitly adds price and currency.
+
+## Leakage boundary
+
+`offer_id`, `product_entity_id` / source `cluster_id`, `pair_id`, labels, `is_hard_negative`,
+`unseen`, split information, source filenames, hashes, and arbitrary `source_fields` are
+metadata. They are not accepted by `OfferFeatures` and are never emitted by
+`offer_to_features`. The identity profile does not contain price or currency. A downstream
+pipeline should consume `OfferFeatures`, not raw source dictionaries.
+
+## Loading interfaces
+
+```python
+from pathlib import Path
+from product_resolution.schema import BenchmarkConfig
+from product_resolution.loader import load_pairwise, load_multiclass
+
+config = BenchmarkConfig(task="pairwise", corner_case_percent=80,
+                         development_size="small", evaluation="seen")
+train = load_pairwise(Path("train.json.gz"), config, split="train")
+```
+
+Signatures:
+
+- `load_pairwise(path: Path, config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]`
+- `load_multiclass(path: Path, config: BenchmarkConfig, split: SplitName) -> list[MulticlassExample]`
+- `offer_to_features(offer: Offer, profile: FeatureProfile = "identity") -> OfferFeatures`
+
+The loader preserves raw source columns under `source_fields` and does not rewrite or
+regenerate any official partition. See module docstrings for the acquisition and
+validation interfaces.
