@@ -55,5 +55,7 @@ jobs:
             reports/metrics/wdc_block_small.json
             reports/metrics/wdc_block_small_manifest.json
             reports/metrics/wdc_block_small.md
+            data/raw/wdc_block/*.zip
+            data/raw/wdc_block/*.manifest.json
           if-no-files-found: warn
           retention-days: 30
