@@ -56,3 +56,7 @@ module = [
     "sklearn.*",
 ]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["transformers", "transformers.*", "joblib", "joblib.*"]
+disable_error_code = ["import-untyped"]
