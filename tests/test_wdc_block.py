@@ -93,8 +93,24 @@ def test_loader_rejects_duplicate_offer_ids(tmp_path: Path):
     frames = _frames()
     frames["tableA.csv"] = pd.DataFrame(
         [
-            {"id": 1, "cluster_id": 10, "brand": "Sony", "title": "Headphones"},
-            {"id": 1, "cluster_id": 10, "brand": "Sony", "title": "Headphones"},
+            {
+                "id": 1,
+                "cluster_id": 10,
+                "brand": "Sony",
+                "title": "Headphones",
+                "description": "Wireless headphones",
+                "price": "99.00",
+                "priceCurrency": "USD",
+            },
+            {
+                "id": 1,
+                "cluster_id": 10,
+                "brand": "Sony",
+                "title": "Headphones",
+                "description": "Wireless headphones",
+                "price": "99.00",
+                "priceCurrency": "USD",
+            },
         ]
     )
     with zipfile.ZipFile(archive, "w") as zipped:
