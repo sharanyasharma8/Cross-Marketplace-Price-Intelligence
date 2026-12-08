@@ -127,6 +127,14 @@ def _validate_model_config(model_config: Mapping[str, Any] | None) -> None:
     tfidf = settings.get("tfidf", {})
     if tfidf.get("classifier", "logistic_regression") != "logistic_regression":
         raise ValueError("The configured TF-IDF classifier must be logistic_regression")
+    if tfidf.get("class_weight", "balanced") != "balanced":
+        raise ValueError("TF-IDF logistic regression must use class_weight='balanced'")
+    random_forest = settings.get("random_forest", {})
+    if random_forest.get("class_weight", "balanced_subsample") != "balanced_subsample":
+        raise ValueError("Random Forest must use class_weight='balanced_subsample'")
+    for candidate in random_forest.get("candidates", ()):
+        if candidate.get("class_weight", "balanced_subsample") != "balanced_subsample":
+            raise ValueError("Random Forest candidates must retain balanced_subsample class weights")
     xgboost = settings.get("xgboost", {})
     if xgboost.get("imbalance_strategy", "scale_pos_weight_from_training_labels") != (
         "scale_pos_weight_from_training_labels"
