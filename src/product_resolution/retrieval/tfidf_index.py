@@ -13,7 +13,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from product_resolution.retrieval.common import make_result, offer_id, offer_text, unique_records
 
-
 class TfidfIndex:
     def __init__(
         self,
@@ -103,9 +102,7 @@ class TfidfIndex:
         count = min(k, len(allowed))
         candidates = np.asarray(allowed, dtype=np.int64)
         # Fully sort so ties at the k-th cutoff are deterministic too.
-        ranked = sorted(candidates.tolist(), key=lambda i: (-float(scores[i]), self.ids[i]))[
-            :count
-        ]
+        ranked = sorted(candidates.tolist(), key=lambda i: (-float(scores[i]), self.ids[i]))[:count]
         return [make_result(self.records[i], scores[i]) for i in ranked]
 
     def search_many(self, queries: Sequence[Any], k: int = 10) -> dict[str, list[dict[str, Any]]]:

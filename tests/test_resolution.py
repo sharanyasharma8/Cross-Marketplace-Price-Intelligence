@@ -7,7 +7,6 @@ from product_resolution.resolution.clustering import (
 from product_resolution.resolution.constraints import compatibility_conflicts
 from product_resolution.resolution.graph_builder import build_match_graph
 
-
 def sample_offers():
     return [
         {"id": "a", "cluster_id": "p1", "brand": "Sony", "title": "Sony WH-1000XM5 headphones"},
@@ -21,12 +20,10 @@ def sample_offers():
         {"id": "d", "cluster_id": "p3", "brand": "Samsung", "title": "Samsung Galaxy S24 256GB"},
     ]
 
-
 def test_identity_constraints_detect_conflicting_model_numbers():
     rows = sample_offers()
     assert "model_number" in compatibility_conflicts(rows[0], rows[2])
     assert not compatibility_conflicts(rows[0], rows[1])
-
 
 def test_connected_components_keeps_singletons_and_follows_edges():
     rows = sample_offers()
@@ -41,7 +38,6 @@ def test_connected_components_keeps_singletons_and_follows_edges():
     assert groups["a"] == groups["c"]
     assert groups["d"] not in {groups["a"]}
 
-
 def test_constrained_union_find_prevents_false_positive_chain():
     rows = sample_offers()
     groups = constrained_union_find(
@@ -54,7 +50,6 @@ def test_constrained_union_find_prevents_false_positive_chain():
     )
     assert groups["a"] == groups["b"]
     assert groups["c"] != groups["a"]
-
 
 def test_complete_linkage_requires_all_cross_cluster_edges():
     rows = sample_offers()
@@ -69,7 +64,6 @@ def test_complete_linkage_requires_all_cross_cluster_edges():
     assert groups["a"] == groups["b"]
     assert groups["c"] != groups["a"]
 
-
 def test_cluster_metrics_report_pairwise_and_b_cubed_quality():
     result = clustering_metrics(["p1", "p1", "p2", "p2"], ["c1", "c1", "c2", "c2"])
     assert result["b_cubed_f1"] == 1.0
@@ -77,14 +71,11 @@ def test_cluster_metrics_report_pairwise_and_b_cubed_quality():
     assert result["cluster_purity"] == 1.0
     assert result["cluster_completeness"] == 1.0
 
-
 def test_cluster_metrics_include_offer_ids_in_error_examples():
     result = clustering_metrics(["p1", "p2", "p1"], ["c1", "c1", "c2"], offer_ids=["a", "b", "c"])
     assert result["offer_count"] == 3
     assert result["error_examples"]["incorrect_merges"][0]["left_offer_id"] in {"a", "b"}
     assert result["error_examples"]["fragmented_entities"][0]["left_offer_id"] in {"a", "c"}
-
-
 
 def test_graph_builder_canonicalizes_duplicate_edges_and_keeps_maximum_score():
     rows = sample_offers()[:2]
@@ -98,7 +89,6 @@ def test_graph_builder_canonicalizes_duplicate_edges_and_keeps_maximum_score():
     )
     assert graph["edges"] == [{"left_id": "a", "right_id": "b", "score": 0.94}]
 
-
 def test_graph_and_clustering_reject_non_finite_edge_probabilities():
     import math
 
@@ -109,7 +99,6 @@ def test_graph_and_clustering_reject_non_finite_edge_probabilities():
         build_match_graph(rows, [{"left_id": "a", "right_id": "b", "score": math.nan}])
     with pytest.raises(ValueError, match="finite"):
         connected_components(rows, [{"left_id": "a", "right_id": "b", "score": math.inf}])
-
 
 def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
     rows = [

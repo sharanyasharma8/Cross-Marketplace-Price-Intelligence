@@ -4,7 +4,6 @@ from product_resolution.retrieval.metrics import evaluate_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
-
 def offers():
     return [
         {
@@ -30,7 +29,6 @@ def offers():
         },
     ]
 
-
 def test_tfidf_search_excludes_query_and_returns_unique_ids():
     rows = offers()
     index = TfidfIndex().fit(rows)
@@ -40,7 +38,6 @@ def test_tfidf_search_excludes_query_and_returns_unique_ids():
     assert len(ids) == len(set(ids))
     assert "a2" in ids
 
-
 def test_bm25_search_excludes_query():
     rows = offers()
     index = BM25Index().fit(rows)
@@ -48,20 +45,17 @@ def test_bm25_search_excludes_query():
     assert found
     assert all(row["offer_id"] != "a1" for row in found)
 
-
 def test_bm25_trigram_supports_punctuation_variation():
     rows = offers()
     index = BM25Index(with_trigrams=True).fit(rows)
     found = index.search(rows[0], k=2)
     assert found[0]["offer_id"] == "a2"
 
-
 def test_rule_blocking_finds_model_and_brand_candidate():
     rows = offers()
     blocker = RuleBlocker().fit(rows[1:])
     found = blocker.search(rows[0], k=10)
     assert "a2" in [row["offer_id"] for row in found]
-
 
 def test_dense_index_exact_numpy_fallback_and_self_exclusion():
     rows = offers()
@@ -70,7 +64,6 @@ def test_dense_index_exact_numpy_fallback_and_self_exclusion():
     assert found[0]["offer_id"] == "a2"
     assert all(row["offer_id"] != "a1" for row in found)
     assert index.backend == "numpy_exact"
-
 
 def test_dense_index_rejects_zero_vectors():
     rows = offers()
@@ -81,7 +74,6 @@ def test_dense_index_rejects_zero_vectors():
     else:
         raise AssertionError("Expected zero-vector validation")
 
-
 def test_retrieval_metrics_calculate_recall_and_candidate_precision():
     rows = offers()
     retrieved = {
@@ -91,7 +83,6 @@ def test_retrieval_metrics_calculate_recall_and_candidate_precision():
     assert metrics["by_k"]["1"]["recall_at_k"] == 1.0
     assert metrics["by_k"]["1"]["candidate_precision_at_k"] == 1.0
     assert metrics["by_k"]["2"]["candidate_precision_at_k"] == 0.5
-
 
 def test_external_encoder_builds_dense_index():
     from product_resolution.retrieval.embedding_index import build_embedding_index
@@ -104,8 +95,6 @@ def test_external_encoder_builds_dense_index():
     index = build_embedding_index(rows, encoder, use_faiss=False)
     assert index.search([1, 0], k=1, query_id="a1")[0]["offer_id"] == "a2"
 
-
-
 def test_duplicate_offer_id_with_conflicting_retrieval_text_is_rejected():
     import pytest
 
@@ -116,7 +105,6 @@ def test_duplicate_offer_id_with_conflicting_retrieval_text_is_rejected():
     with pytest.raises(ValueError, match="conflicting retrieval features"):
         TfidfIndex().fit(rows)
 
-
 def test_tfidf_ties_at_top_k_are_broken_by_offer_id():
     query = {"id": "query", "brand": "Acme", "title": "Wireless headphones"}
     rows = [
@@ -125,7 +113,6 @@ def test_tfidf_ties_at_top_k_are_broken_by_offer_id():
     ]
     result = TfidfIndex().fit(rows).search(query, k=1)
     assert [row["offer_id"] for row in result] == ["a-offer"]
-
 
 def test_dense_search_rejects_malformed_query_shapes_and_duplicate_query_ids():
     import pytest
@@ -137,7 +124,6 @@ def test_dense_search_rejects_malformed_query_shapes_and_duplicate_query_ids():
     with pytest.raises(ValueError, match="unique"):
         index.search_many([[1, 0], [0, 1]], query_ids=["same", "same"])
 
-
 def test_bm25_rejects_invalid_hyperparameters():
     import pytest
 
@@ -145,7 +131,6 @@ def test_bm25_rejects_invalid_hyperparameters():
         BM25Index(k1=float("nan"))
     with pytest.raises(ValueError, match="b"):
         BM25Index(b=1.1)
-
 
 def test_retrieval_metrics_use_full_query_population_for_mrr_and_reduction():
     queries = [
@@ -173,8 +158,6 @@ def test_retrieval_metrics_use_full_query_population_for_mrr_and_reduction():
     assert at_one["queries_in_mrr_denominator"] == 2
     assert at_one["candidate_comparisons_denominator"] == 4
 
-
-
 def test_rule_blocker_does_not_create_shared_blocks_from_missing_values():
     rows = [
         {"id": "a", "brand": float("nan"), "category": float("nan"), "title": None},
@@ -182,7 +165,6 @@ def test_rule_blocker_does_not_create_shared_blocks_from_missing_values():
     ]
     blocker = RuleBlocker().fit(rows)
     assert blocker.search(rows[0], k=10) == []
-
 
 def test_dense_index_rejects_dimension_mismatch_and_non_finite_embeddings():
     import pytest

@@ -24,14 +24,12 @@ VALIDATION_TARGET = 0.995
 VALIDATION_MAX_K = 50
 REPORT_K_VALUES = (1, 5, 10, 20)
 
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
 
 def _disjoint_query_ids(
     validation_ids: set[str], test_ids: set[str]
@@ -49,7 +47,6 @@ def _disjoint_query_ids(
             "from the supplied WDC Block pair splits."
         )
     return validation_only, test_only, len(overlap)
-
 
 def _process_memory_bytes() -> tuple[int, str]:
     """Return current RSS when psutil is installed, otherwise portable peak RSS."""
@@ -71,14 +68,12 @@ def _process_memory_bytes() -> tuple[int, str]:
     except (ImportError, OSError):
         return 0, "unavailable"
 
-
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n",
         encoding="utf-8",
     )
-
 
 def _render_report(results: dict[str, Any]) -> str:
     dataset = results["dataset"]
@@ -191,7 +186,6 @@ def _render_report(results: dict[str, Any]) -> str:
     lines.append("")
     return "\n".join(lines)
 
-
 def run(
     archive: str | None,
     output: str,
@@ -218,9 +212,7 @@ def run(
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
-    validation_ids, test_ids, overlap_query_count = _disjoint_query_ids(
-        validation_ids, test_ids
-    )
+    validation_ids, test_ids, overlap_query_count = _disjoint_query_ids(validation_ids, test_ids)
     validation_queries = [row for row in table_a if str(row["offer_id"]) in validation_ids]
     test_queries = [row for row in table_a if str(row["offer_id"]) in test_ids]
     if not validation_queries or not test_queries:
@@ -415,7 +407,6 @@ def run(
     }
     _write_json(manifest_path, manifest)
     return results
-
 
 def main() -> None:
     parser = argparse.ArgumentParser()

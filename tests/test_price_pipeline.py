@@ -2,7 +2,6 @@ from product_resolution.pipeline import run_resolution_pipeline
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.retrieval.dense_index import DenseIndex
 
-
 class SimpleRetriever:
     def __init__(self, rows):
         self.rows = rows
@@ -14,7 +13,6 @@ class SimpleRetriever:
             if row["id"] != query["id"]
         ][:k]
 
-
 class SimpleScorer:
     def score_pairs(self, pairs):
         return [
@@ -25,12 +23,10 @@ class SimpleScorer:
             for left, right in pairs
         ]
 
-
 def test_price_parser_rejects_invalid_values():
     assert parse_price("1,299.50") == 1299.5
     assert parse_price("N/A") is None
     assert parse_price("-2") is None
-
 
 def test_price_aggregation_separates_currencies():
     rows = [
@@ -44,7 +40,6 @@ def test_price_aggregation_separates_currencies():
     assert usd["minimum_price"] == 10
     assert usd["maximum_price"] == 12
     assert usd["seller_count"] == 2
-
 
 def test_integrated_pipeline_routes_and_aggregates():
     rows = [
@@ -89,7 +84,6 @@ def test_integrated_pipeline_routes_and_aggregates():
     assert result["clustering_metrics"]["offer_count"] == 3
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
 
-
 def test_integrated_pipeline_supports_dense_query_encoder():
     rows = [
         {
@@ -132,15 +126,12 @@ def test_integrated_pipeline_supports_dense_query_encoder():
     assert result["clustering_metrics"]["offer_count"] == 3
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
 
-
-
 def test_price_parser_rejects_locale_ambiguous_and_malformed_values():
     assert parse_price("$1,299.50") == 1299.5
     assert parse_price("10.50 USD") == 10.5
     assert parse_price("1.234,56") is None
     assert parse_price(float("inf")) is None
     assert parse_price(True) is None
-
 
 def test_unknown_currency_and_invalid_prices_are_not_compared():
     rows = [
@@ -160,20 +151,31 @@ def test_unknown_currency_and_invalid_prices_are_not_compared():
     assert unknown["inferred"] is False
     assert unknown["fx_conversion_applied"] is False
 
-
 def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_prices():
     rows = [
         {
-            "id": "a", "cluster_id": "p1", "brand": "Samsung",
-            "title": "Galaxy S24 256GB", "price": "100", "priceCurrency": "USD",
+            "id": "a",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24 256GB",
+            "price": "100",
+            "priceCurrency": "USD",
         },
         {
-            "id": "b", "cluster_id": "p1", "brand": "Samsung",
-            "title": "Galaxy S24", "price": "110", "priceCurrency": "USD",
+            "id": "b",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24",
+            "price": "110",
+            "priceCurrency": "USD",
         },
         {
-            "id": "c", "cluster_id": "p2", "brand": "Samsung",
-            "title": "Galaxy S24 512GB", "price": "120", "priceCurrency": "USD",
+            "id": "c",
+            "cluster_id": "p2",
+            "brand": "Samsung",
+            "title": "Galaxy S24 512GB",
+            "price": "120",
+            "priceCurrency": "USD",
         },
     ]
 
@@ -181,7 +183,8 @@ def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_pric
         def search(self, query, k=10):
             return [
                 {"offer_id": row["id"], "score": 1.0, "offer": row}
-                for row in rows if row["id"] != query["id"]
+                for row in rows
+                if row["id"] != query["id"]
             ][:k]
 
     class ChainScorer:
@@ -190,16 +193,21 @@ def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_pric
             for left, right in pairs:
                 left_title = left.title or ""
                 right_title = right.title or ""
-                conflict = (
-                    "256GB" in left_title and "512GB" in right_title
-                ) or ("512GB" in left_title and "256GB" in right_title)
+                conflict = ("256GB" in left_title and "512GB" in right_title) or (
+                    "512GB" in left_title and "256GB" in right_title
+                )
                 values.append(-5.0 if conflict else 5.0)
             return values
 
     result = run_resolution_pipeline(
-        rows, AllCandidates(), ChainScorer(),
-        match_threshold=0.98, reject_threshold=0.1, k=10,
-        scores_are_logits=True, clustering_method="constrained_union_find",
+        rows,
+        AllCandidates(),
+        ChainScorer(),
+        match_threshold=0.98,
+        reject_threshold=0.1,
+        k=10,
+        scores_are_logits=True,
+        clustering_method="constrained_union_find",
     )
     assert result["entity_ids"]["a"] == result["entity_ids"]["b"]
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
