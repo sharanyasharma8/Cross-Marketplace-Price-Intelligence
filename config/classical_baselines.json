@@ -18,10 +18,14 @@
       "source_fields",
       "source_file",
       "source_sha256",
+      "source_metadata",
+      "source",
+      "url",
       "split",
       "evaluation",
       "is_hard_negative",
       "price",
+      "price_currency",
       "priceCurrency"
     ]
   },
