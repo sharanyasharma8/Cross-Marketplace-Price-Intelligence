@@ -149,6 +149,26 @@ def test_split_overlap_reports_both_actual_split_names() -> None:
     assert "validation/test offer overlap: ['a']" in errors
 
 
+def test_shared_entity_ids_are_allowed_when_offer_ids_are_disjoint() -> None:
+    train = [pair("a#b", "a", "b", label=1)]
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="seen"), "test", "test", None
+    )
+    test = [
+        PairwiseExample(
+            "c#d",
+            make_offer("c", "entity-a"),
+            make_offer("d", "entity-a"),
+            1,
+            False,
+            test_meta,
+            {},
+        )
+    ]
+    assert validate_split_overlap(train, test, "test") == []
+    assert validate_evaluation_config(train, test, "seen") == []
+
+
 def test_seen_evaluation_rejects_unseen_entities() -> None:
     train = [pair("a#b", "a", "b")]
     test = [pair("c#d", "c", "d")]
