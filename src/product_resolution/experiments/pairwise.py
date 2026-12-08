@@ -241,9 +241,7 @@ def run_pairwise_experiment(
                 name: decisions.count(name)
                 for name in ("automatic_match", "manual_review", "reject")
             },
-            "risk_coverage": risk_coverage_curve(
-                test_probabilities.tolist(), test_labels.tolist()
-            ),
+            "risk_coverage": risk_coverage_curve(test_probabilities.tolist(), test_labels.tolist()),
         },
         "clustering": clustering,
         "resolved_entity_ids": predicted_entities,
