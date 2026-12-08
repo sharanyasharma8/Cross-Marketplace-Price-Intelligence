@@ -15,7 +15,7 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
-)
+)  # type: ignore[import-untyped]
 
 from product_resolution.classical.normalization import (
     model_numbers,
