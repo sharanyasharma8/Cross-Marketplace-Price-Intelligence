@@ -47,14 +47,10 @@ def build_match_graph(
         key = (min(left, right), max(left, right))
         strongest[key] = max(score, strongest.get(key, -math.inf))
     ranked_edges = sorted(
-        (
-            (left, right, score)
-            for (left, right), score in strongest.items()
-        ),
+        ((left, right, score) for (left, right), score in strongest.items()),
         key=lambda row: (-row[2], row[0], row[1]),
     )
     output = [
-        {"left_id": left, "right_id": right, "score": score}
-        for left, right, score in ranked_edges
+        {"left_id": left, "right_id": right, "score": score} for left, right, score in ranked_edges
     ]
     return {"nodes": nodes, "edges": output}
