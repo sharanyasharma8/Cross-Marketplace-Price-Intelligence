@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "foundation/**"]
+    branches: [main, "foundation/**", "models/transformer-matching"]
   pull_request:
-    branches: [main]
+    branches: [main, "foundation/**"]
 
 permissions:
   contents: read
@@ -24,6 +24,8 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
       - name: Install project
         run: uv sync --locked --no-dev
+      - name: Install pinned Transformer runtime
+        run: uv pip install --index-strategy unsafe-best-match --python .venv/bin/python -r requirements-transformer.lock
       - name: Install pinned development tools
         run: uv pip install --python .venv/bin/python -r requirements-dev.lock
       - name: Lint

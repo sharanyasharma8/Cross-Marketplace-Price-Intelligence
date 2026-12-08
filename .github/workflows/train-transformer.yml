@@ -1,0 +1,41 @@
+name: Transformer WDC training experiment
+
+on:
+  push:
+    branches: [models/transformer-matching]
+    paths:
+      - ".github/workflows/train-transformer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train-wdc-80-small:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.11
+      - name: Install project
+        run: uv sync --locked --no-dev
+      - name: Install CPU Transformer runtime
+        run: uv pip install --index-strategy unsafe-best-match --python .venv/bin/python -r requirements-transformer.lock
+      - name: Download official WDC 80pair archive
+        run: uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+      - name: Train bi-encoder and pairwise scorer using train and validation only
+        run: uv run --no-sync python scripts/train_transformer_models.py --config configs/models/transformer_wdc_80_small.json
+      - name: Upload model checkpoints and training evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transformer-wdc-80-small-${{ github.run_id }}
+          path: |
+            artifacts/transformer/wdc_80_small/
+            data/raw/wdc-products/download_manifest.json
+          if-no-files-found: ignore
+          retention-days: 14
