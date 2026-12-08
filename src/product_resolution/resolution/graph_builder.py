@@ -16,8 +16,8 @@ def build_match_graph(
     if not 0 <= threshold <= 1:
         raise ValueError("threshold must be between 0 and 1.")
     nodes = {offer_id(offer): offer for offer in offers}
-    output = []
-    seen = set()
+    output: list[dict[str, str | float]] = []
+    seen: set[tuple[str, str]] = set()
     for edge in edges:
         left = str(edge.get("left_id", edge.get("query_id", "")))
         right = str(edge.get("right_id", edge.get("offer_id", "")))
@@ -26,10 +26,16 @@ def build_match_graph(
             continue
         if score < threshold:
             continue
-        key = tuple(sorted((left, right)))
+        key = (min(left, right), max(left, right))
         if key in seen:
             continue
         seen.add(key)
         output.append({"left_id": key[0], "right_id": key[1], "score": score})
-    output.sort(key=lambda row: (-row["score"], row["left_id"], row["right_id"]))
+    output.sort(
+        key=lambda row: (
+            -float(row["score"]),
+            str(row["left_id"]),
+            str(row["right_id"]),
+        )
+    )
     return {"nodes": nodes, "edges": output}
