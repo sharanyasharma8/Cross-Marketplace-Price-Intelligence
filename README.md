@@ -30,8 +30,9 @@ The downloader supports all six official archives: 20/50/80 pairwise and 20/50/8
 Files are stored below `data/raw/wdc-products/`, which is ignored by Git. The manifest records
 source URL, UTC retrieval time, byte size, SHA-256 digest, and local ZIP CRC validation. The WDC
 page does not publish upstream checksums, so the digest is local provenance, not an upstream-signed
-checksum. Partial transfers can resume when HTTP range requests are supported, and unchanged
-archives are not extracted twice.
+checksum. Interrupted transfers resume when HTTP range requests are supported; a completed corrupt
+transfer is discarded and retried from the beginning. Extraction markers include hashes of the
+extracted files, so missing or modified files are restored instead of silently reusing them.
 
 Official source: [WDC Products benchmark](https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html).
 
@@ -69,8 +70,9 @@ uv run --no-sync python scripts/validate_wdc.py --task pairwise \
 ```
 
 The validator loads the selected train, validation, and gold-standard test partitions,
-then checks offer and pair separation, repeated attributes, labels, and evaluation
-configuration integrity.
+then checks offer and pair separation, repeated attributes, pairwise labels against entity IDs,
+multiclass labels against entity IDs, and evaluation configuration integrity. Seen/unseen
+membership is checked against both training and validation offers, without changing official splits.
 
 ## Profile a partition
 

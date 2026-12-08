@@ -52,8 +52,23 @@ Signatures:
 - `offer_to_features(offer: Offer, profile: FeatureProfile = "identity") -> OfferFeatures`
 
 The loader preserves raw source columns under `source_fields` and does not rewrite or
-regenerate any official partition. See module docstrings for the acquisition and
-validation interfaces.
+regenerate any official partition.
+
+## Validation semantics
+
+- Pairwise labels are checked against left/right `product_entity_id` values, and
+  `pair_id` must preserve the official `id_left#id_right` ordering.
+- Multiclass labels must equal the offer's `product_entity_id`.
+- Offer IDs must remain disjoint across train, validation, and test. Repeated offer
+  attributes and duplicate pair identifiers are checked within partitions.
+- Seen/half-seen/unseen membership is evaluated against the complete development
+  set (training plus validation), matching the benchmark's development/test boundary.
+  For multiclass test records, each `unseen` flag must agree with that offer's entity
+  membership in the development set.
+- The validator reads the supplied official partitions only; it never regenerates
+  or reshuffles them.
+
+See module docstrings for the acquisition and validation interfaces.
 
 
 ## Official partition file resolution
