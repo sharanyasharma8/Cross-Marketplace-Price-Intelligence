@@ -67,7 +67,7 @@ def _pair(
 ) -> PairwiseExample:
     metadata = BenchmarkSplitMetadata(_config(), split, f"{split}.json.gz", f"{split}-hash")
     return PairwiseExample(
-        pair_id=f"{split}-{index}",
+        pair_id=f"{split}-left-{index}#{split}-right-{index}",
         left=_offer(
             f"{split}-left-{index}",
             title_left,
@@ -75,7 +75,7 @@ def _pair(
             description_left,
             left_price,
             left_currency,
-            f"entity-{index}-left",
+            "entity-positive" if label else "entity-negative-left",
         ),
         right=_offer(
             f"{split}-right-{index}",
@@ -84,7 +84,7 @@ def _pair(
             description_right,
             right_price,
             right_currency,
-            f"entity-{index}-right",
+            "entity-positive" if label else "entity-negative-right",
         ),
         label=label,
         is_hard_negative=hard_negative,
