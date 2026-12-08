@@ -9,10 +9,11 @@ This audit inspects the archived source CSVs, the benchmark runner at the benchm
 - Dataset: WDC Block small, archive `wdcproducts80cc20rnd050un_block_s_train_s.zip`
 - Canonical source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`
-- Completed benchmark: [Actions run 48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579)
-- Evidence artifact: [artifact 16207319431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579/artifacts/16207319431)
-- Benchmark code commit: `74b3f25e8ed93d9e76903d638945edde7a2e9415`
-- Current PR head at audit time: `191677bccc33a38eb87c16d4241ba8beb01045b7`
+- Latest corrected-feature benchmark: [Actions run 48153629785](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
+- Latest evidence artifact: [artifact 16211494120](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
+- Corrected benchmark code commit: `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`
+- Historical earlier run: [Actions run 48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is superseded for feature-contract evidence by the corrected rerun
+- Current PR head at audit time: `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`
 
 All five CSV members passed ZIP CRC verification. The archive has 5,000 Table A offers, 5,000 Table B offers, 674 train pairs, 336 validation pairs and 4,500 test pairs. The archive and per-member hashes, member schemas, inferred dtypes, null counts and label counts are retained in the evidence artifact.
 
@@ -136,10 +137,10 @@ This alternative has a smaller validation population and therefore less validati
 See [WDC_BLOCK_BENCHMARK_REPORT.md](WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected result tables and metric interpretation.
 
 
-## 7. Feature-manifest discrepancy discovered during maintenance
+## 8. Feature-manifest discrepancy and corrected rerun
 
 The archived WDC Block runner's protocol manifest declared `category` and `product_type` in `retrieval_features`, and the historical rule blocker accepted category/product-type, separately supplied `model_number`, `specifications` and `attributes` fields. However, the five archived CSV members contain only the audited source columns listed in the benchmark report; they do not contain those additional fields. The completed benchmark therefore had no values for those fields in its source records. The archived Table A/Table B records include `price` and `pricecurrency`, but the benchmark runner's lexical text call used the default `include_price=False`, so they were not included in lexical retrieval text.
 
 This was both a feature-policy defect in the general-purpose retrieval interface and an over-broad declaration in the run manifest. The maintenance correction removes the price opt-in and category/product-type/separate metadata paths from shared retrieval text and rule blocking. Model identifiers and numeric specifications may be derived only by parsing the permitted title and description text. The manifest emitted by future runs now records exactly `brand`, `title`, and `description`, and explicitly lists the excluded fields.
 
-The original completed benchmark artifact and its checksums are not rewritten. The original run's derived-population metrics remain historical results from its original code revision; this maintenance correction does not retroactively claim that the earlier workflow ran the patched source code.
+The earlier artifact and its checksums are not rewritten. A corrected-feature rerun was completed on commit `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e` in workflow [48153629785](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785), producing artifact [16211494120](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120). Its manifest explicitly records exactly `brand`, `title`, and `description` as retrieval features and excludes IDs, labels, cluster IDs, price/currency, category/product type, separately supplied model-number/specification/attribute fields. The result JSON SHA-256 is `9d6b426b1ba93eefb1f7f7eb6c0f350bfa55a89b432c0853a94430101ae65337`; the report Markdown SHA-256 is `4f391a64613174642b9950c9b1ec37ec8789af9211e5a33d4f7cfa77121d4a26`; the provenance manifest SHA-256 is `6eb22c3b050de869d2a81328e8927954847b4678430032d5dcaca59e85a7f852`; the Actions artifact ZIP digest is `a2f74b1f72e2f8b0bf71c36d7e0c149e080611f4ed185b837531d52a045fa20a`. The corrected rerun reproduced the same candidate metrics on the same derived query populations; the 99.5% validation target remains unmet. The historical earlier artifact remains available and unchanged.
