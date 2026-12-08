@@ -59,3 +59,31 @@ offer ID. Identical duplicate rows are retained once. Dense indexes validate mat
 finite values, non-zero norms and query dimension. Exact TF-IDF and NumPy/exact-Faiss ranking
 uses descending score followed by ascending offer ID. Approximate Faiss IVF remains approximate
 and is not guaranteed to return the exact global top K.
+
+
+## Query-level held-out split policy
+
+WDC pair files can reuse the same Table A query offer in validation and test, even when the
+pair rows themselves are disjoint. To prevent that query from selecting retrieval depth and
+then contributing to held-out test metrics, the runner partitions overlapping left-side IDs
+using a deterministic SHA-256 sort and alternating assignment to validation and test. This
+assignment uses IDs only, never pair labels or test outcomes. Non-overlapping IDs retain their
+original source split. The exact overlap count and policy are saved in the benchmark JSON and
+provenance manifest. The runner fails rather than report metrics if this process leaves either
+query population empty.
+
+## Reproduction
+
+Install the locked project dependencies and run the official small benchmark:
+
+```bash
+uv sync --locked --extra dev --extra monitoring
+uv run --no-sync python scripts/run_wdc_block_small.py --force-download \
+  --output reports/metrics/wdc_block_small.json \
+  --manifest reports/metrics/wdc_block_small_manifest.json \
+  --report reports/metrics/wdc_block_small.md
+```
+
+The same runner can be started from **Actions → WDC Block retrieval benchmark → Run workflow**.
+Its validation target is configurable; the default is 0.995 pair completeness. The workflow
+uploads the report, metrics JSON and checksummed provenance manifest as an artifact.

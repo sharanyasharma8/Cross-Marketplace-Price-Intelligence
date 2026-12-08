@@ -1,0 +1,65 @@
+name: WDC Block retrieval benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      validation_target:
+        description: Target validation pair completeness
+        required: true
+        default: "0.995"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  wdc-block-small:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+      - name: Download and benchmark official WDC Block small archive
+        env:
+          VALIDATION_TARGET: ${{ inputs.validation_target }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+
+          value = os.environ["VALIDATION_TARGET"]
+          if not re.fullmatch(r"(?:0(?:\.\d+)?|1(?:\.0+)?)", value):
+              raise SystemExit("validation_target must be a decimal in [0, 1]")
+          path = Path("scripts/run_wdc_block_small.py")
+          source = path.read_text(encoding="utf-8")
+          source = source.replace(
+              "VALIDATION_TARGET = 0.995",
+              f"VALIDATION_TARGET = {float(value)!r}",
+          )
+          path.write_text(source, encoding="utf-8")
+          PY
+          uv run --no-sync python scripts/run_wdc_block_small.py \
+            --force-download \
+            --output reports/metrics/wdc_block_small.json \
+            --manifest reports/metrics/wdc_block_small_manifest.json \
+            --report reports/metrics/wdc_block_small.md
+      - name: Upload benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-block-small-retrieval-evidence
+          path: |
+            reports/metrics/wdc_block_small.json
+            reports/metrics/wdc_block_small_manifest.json
+            reports/metrics/wdc_block_small.md
+          if-no-files-found: warn
+          retention-days: 30

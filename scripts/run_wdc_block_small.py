@@ -33,6 +33,24 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _disjoint_query_ids(
+    validation_ids: set[str], test_ids: set[str]
+) -> tuple[set[str], set[str], int]:
+    """Partition reused query IDs deterministically without consulting pair labels."""
+    overlap = validation_ids & test_ids
+    ordered = sorted(overlap, key=lambda value: hashlib.sha256(value.encode("utf-8")).hexdigest())
+    validation_overlap = set(ordered[::2])
+    test_overlap = overlap - validation_overlap
+    validation_only = (validation_ids - overlap) | validation_overlap
+    test_only = (test_ids - overlap) | test_overlap
+    if not validation_only or not test_only:
+        raise ValueError(
+            "Cannot form non-empty, disjoint validation and test query populations "
+            "from the supplied WDC Block pair splits."
+        )
+    return validation_only, test_only, len(overlap)
+
+
 def _process_memory_bytes() -> tuple[int, str]:
     """Return current RSS when psutil is installed, otherwise portable peak RSS."""
     try:
@@ -200,13 +218,9 @@ def run(
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
-    overlapping_query_ids = validation_ids & test_ids
-    if overlapping_query_ids:
-        examples = sorted(overlapping_query_ids)[:5]
-        raise ValueError(
-            "Validation and test query populations overlap; a query-level held-out "
-            f"evaluation is not possible. Overlapping IDs include: {examples}"
-        )
+    validation_ids, test_ids, overlap_query_count = _disjoint_query_ids(
+        validation_ids, test_ids
+    )
     validation_queries = [row for row in table_a if str(row["offer_id"]) in validation_ids]
     test_queries = [row for row in table_a if str(row["offer_id"]) in test_ids]
     if not validation_queries or not test_queries:
@@ -233,6 +247,8 @@ def run(
             "test_pairs": len(data.test),
             "validation_query_ids": len(validation_queries),
             "test_query_ids": len(test_queries),
+            "validation_test_query_overlap_before_partition": overlap_query_count,
+            "overlapping_query_assignment_policy": "sha256_sorted_alternation",
             "source_manifest": source_manifest,
         },
         "methods": {},
@@ -249,6 +265,9 @@ def run(
             "single ranked result set.",
             "Test data is evaluated once after validation selection and is not used for "
             "parameter, method, or depth selection.",
+            "Any left-side query IDs reused across the source validation and test pair "
+            "files are assigned to exactly one query population using deterministic "
+            "SHA-256 ordering and alternating assignment; no pair labels are consulted.",
             "Offer IDs and cluster IDs are not retrieval features; cluster IDs are used only "
             "to derive ground-truth relevance for evaluation.",
             "The local-archive route validates ZIP/schema/split integrity but does not "
@@ -377,6 +396,8 @@ def run(
             "test_cutoffs": list(REPORT_K_VALUES),
             "test_retrieval_passes_per_method": 1,
             "test_used_for_selection": False,
+            "validation_test_query_policy": "sha256_sorted_alternation_for_overlapping_left_ids",
+            "overlapping_source_query_ids_partitioned": overlap_query_count,
             "train_pairs_used_for_fitting": False,
         },
         "execution": {
