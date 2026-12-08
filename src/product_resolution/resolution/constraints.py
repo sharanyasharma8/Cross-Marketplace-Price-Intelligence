@@ -55,7 +55,8 @@ def _values(record: Any, field: str, pattern: re.Pattern[str]) -> set[str]:
     values = _explicit(record, field)
     if values:
         return values
-    return {re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in pattern.findall(_text(record))}
+    extracted = pattern.findall(_text(record))
+    return {re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in extracted}
 
 
 def compatibility_conflicts(left: Any, right: Any) -> list[str]:
