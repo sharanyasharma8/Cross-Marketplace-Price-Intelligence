@@ -28,6 +28,8 @@ from product_resolution.retrieval.common import get_value, identity_features, of
 from product_resolution.schema import OfferFeatures, PairwiseExample
 
 FeaturePair = tuple[OfferFeatures, OfferFeatures]
+
+
 def _feature_pair(example: PairwiseExample) -> FeaturePair:
     return identity_features(example.left), identity_features(example.right)
 
