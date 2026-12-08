@@ -38,6 +38,15 @@ class BenchmarkConfig:
         return f"{self.corner_case_percent}{suffix}"
 
 
+def require_approved_empirical_evaluation(config: BenchmarkConfig) -> None:
+    """Reject WDC Products modes with documented source-level split overlap."""
+    if config.task == "pairwise" and config.evaluation != "unseen":
+        raise ValueError(
+            "Only unseen WDC Products configurations are approved for empirical scoring; "
+            "seen and half-seen partitions contain source-level offer/pair overlap."
+        )
+
+
 @dataclass(frozen=True)
 class BenchmarkSplitMetadata:
     """Provenance attached to each loaded split."""

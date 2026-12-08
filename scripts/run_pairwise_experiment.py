@@ -14,7 +14,10 @@ from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.reproducibility import setup_logging
-from product_resolution.schema import BenchmarkConfig, PairwiseExample
+from product_resolution.schema import (
+    BenchmarkConfig,
+    require_approved_empirical_evaluation,
+), PairwiseExample
 from product_resolution.validation import (
     raise_for_errors,
     validate_pairwise,
@@ -40,7 +43,12 @@ def main() -> None:
     )
     parser.add_argument("--corner-case-percent", type=int, choices=(20, 50, 80), default=80)
     parser.add_argument("--development-size", choices=("small", "medium", "large"), default="small")
-    parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="unseen")
+    parser.add_argument(
+        "--evaluation",
+        choices=("unseen",),
+        default="unseen",
+        help="Only unseen WDC Products configurations are approved for empirical scoring.",
+    )
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
     parser.add_argument("--seed", type=int)
     parser.add_argument(
@@ -67,6 +75,7 @@ def main() -> None:
         development_size=args.development_size,
         evaluation=args.evaluation,
     )
+    require_approved_empirical_evaluation(benchmark)
     model_settings = json.loads(args.model_config.read_text(encoding="utf-8"))
     dataset_settings = model_settings["dataset"]
     expected_dataset = {
