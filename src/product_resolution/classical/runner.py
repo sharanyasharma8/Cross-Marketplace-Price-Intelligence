@@ -166,7 +166,6 @@ def benchmark_configs(model_config: Mapping[str, Any] | None = None) -> list[Ben
     return configs
 
 
-
 def select_benchmark_configs(
     model_config: Mapping[str, Any] | None = None,
     evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
@@ -454,7 +453,6 @@ def _format_metric(value: float | None, std: float | None = None) -> str:
     return f"{value:.4f} ± {std:.4f}"
 
 
-
 def _report_text(value: Any, limit: int = 72) -> str:
     text = " ".join(str(value or "").split())
     if len(text) > limit:
@@ -592,8 +590,7 @@ def _render_comparison_report(
                 f"{count_summary(runs, 'predicted_negative')} | "
                 f"{cm_summary} | "
                 + " | ".join(
-                    _format_metric(summary[name]["mean"], summary[name]["std"])
-                    for name in metrics
+                    _format_metric(summary[name]["mean"], summary[name]["std"]) for name in metrics
                 )
                 + " |"
             )
@@ -785,6 +782,8 @@ def _render_comparison_report(
         ]
     )
     return "\n".join(lines)
+
+
 def run_variant(
     config: BenchmarkConfig,
     train: list[PairwiseExample],
