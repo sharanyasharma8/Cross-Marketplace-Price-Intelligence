@@ -16,6 +16,8 @@ on:
       - src/product_resolution/canonicalize.py
       - docs/DATA_CONTRACT.md
       - tests/test_data_quality.py
+      - tests/test_validation.py
+      - docs/WDC_PARTITION_INTEGRITY_INVESTIGATION.md
   workflow_dispatch:
 
 permissions:
