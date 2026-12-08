@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import os
 import platform
 import sys
 import time
@@ -80,6 +82,24 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     )
 
 
+def _source_file_hashes() -> dict[str, str]:
+    """Hash the benchmark runner, retrieval implementation and run configuration."""
+    root = Path(__file__).resolve().parents[1]
+    paths = (
+        "scripts/run_wdc_block_small.py",
+        "src/product_resolution/data/wdc_block.py",
+        "src/product_resolution/retrieval/common.py",
+        "src/product_resolution/retrieval/tfidf_index.py",
+        "src/product_resolution/retrieval/bm25_index.py",
+        "src/product_resolution/retrieval/rule_blocker.py",
+        "src/product_resolution/retrieval/metrics.py",
+        "configs/retrieval/wdc_block_small.yaml",
+        ".github/workflows/wdc-block-benchmark.yml",
+        "uv.lock",
+    )
+    return {name: _sha256(root / name) for name in paths}
+
+
 def _render_report(results: dict[str, Any]) -> str:
     dataset = results["dataset"]
     lines = [
@@ -87,6 +107,9 @@ def _render_report(results: dict[str, Any]) -> str:
         "",
         f"- Archive: `{dataset['archive_name']}`",
         f"- Archive SHA-256: `{dataset['archive_sha256']}`",
+        f"- Git commit: `{dataset['git_commit_sha'] or 'unavailable'}`",
+        f"- GitHub Actions run: `{dataset['github_actions_run_id'] or 'unavailable'}`",
+        f"- Validation target: {dataset['validation_target_pair_completeness']:.4f}",
         f"- Table A / Table B: {dataset['table_a_records']:,} / "
         f"{dataset['table_b_records']:,} offers",
         (
@@ -198,7 +221,10 @@ def run(
     force_download: bool = False,
     manifest_output: str | None = None,
     report_output: str | None = None,
+    validation_target: float = VALIDATION_TARGET,
 ) -> dict:
+    if not math.isfinite(validation_target) or not 0 <= validation_target <= 1:
+        raise ValueError("validation_target must be finite and between 0 and 1.")
     if archive is None:
         archive_path, source_manifest = download_wdc_block(
             dataset_size="small", development_size="small", force=force_download
@@ -248,6 +274,10 @@ def run(
             "validation_test_query_overlap_before_partition": overlap_query_count,
             "overlapping_query_assignment_policy": "sha256_sorted_alternation",
             "source_manifest": source_manifest,
+            "validation_target_pair_completeness": validation_target,
+            "git_commit_sha": os.environ.get("GITHUB_SHA"),
+            "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         },
         "methods": {},
         "notes": [
@@ -295,7 +325,7 @@ def run(
             (
                 k
                 for k in range(1, VALIDATION_MAX_K + 1)
-                if validation_metrics["by_k"][str(k)]["pair_completeness_at_k"] >= VALIDATION_TARGET
+                if validation_metrics["by_k"][str(k)]["pair_completeness_at_k"] >= validation_target
             ),
             None,
         )
@@ -320,7 +350,7 @@ def run(
 
         results["methods"][name] = {
             "selected_k": selected_k,
-            "validation_target_pair_completeness": VALIDATION_TARGET,
+            "validation_target_pair_completeness": validation_target,
             "validation_target_reached": target_reached,
             "validation_pair_completeness_at_selected_k": validation_completeness,
             "validation_queries_scored": validation_metrics["queries_scored"],
@@ -371,6 +401,12 @@ def run(
 
     manifest = {
         "benchmark": "WDC Block small",
+        "source_file_sha256": _source_file_hashes(),
+        "run": {
+            "git_commit_sha": os.environ.get("GITHUB_SHA"),
+            "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
+            "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        },
         "dataset_size": "small",
         "development_size": "small",
         "source_verification": source_verification,
@@ -389,7 +425,7 @@ def run(
                 "pair_id",
             ],
             "index_fit_corpus": "Table B",
-            "validation_target_pair_completeness": VALIDATION_TARGET,
+            "validation_target_pair_completeness": validation_target,
             "validation_k_range": [1, VALIDATION_MAX_K],
             "test_cutoffs": list(REPORT_K_VALUES),
             "test_retrieval_passes_per_method": 1,
@@ -430,6 +466,12 @@ def main() -> None:
         help="Path for the Markdown benchmark report.",
     )
     parser.add_argument("--force-download", action="store_true")
+    parser.add_argument(
+        "--validation-target",
+        type=float,
+        default=VALIDATION_TARGET,
+        help="Required validation pair-completeness target in [0, 1].",
+    )
     args = parser.parse_args()
     result = run(
         args.archive,
@@ -437,6 +479,7 @@ def main() -> None:
         args.force_download,
         manifest_output=args.manifest,
         report_output=args.report,
+        validation_target=args.validation_target,
     )
     print(
         json.dumps(
