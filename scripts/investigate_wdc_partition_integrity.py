@@ -315,6 +315,17 @@ def _partition_evidence(
         config.evaluation,
     )
     partition_hash_errors = _verify_partition_hashes(splits)
+    selected_partitions: dict[str, dict[str, str]] = {}
+    for split_name, path in paths.items():
+        expected_marker = "rnd000un"
+        if split_name == "test":
+            expected_marker = EVALUATION_MARKERS[config.evaluation]
+        selected_partitions[split_name] = {
+            "file_name": path.name,
+            "relative_path": str(path),
+            "sha256": partition_summary[split_name]["source_sha256"],
+            "evaluation_marker": expected_marker,
+        }
 
     return {
         "configuration": {
@@ -323,19 +334,7 @@ def _partition_evidence(
             "evaluation": config.evaluation,
             "archive_name": config.archive_name,
         },
-        "selected_partitions": {
-            split_name: {
-                "file_name": path.name,
-                "relative_path": str(path),
-                "sha256": partition_summary[split_name]["source_sha256"],
-                "evaluation_marker": (
-                    EVALUATION_MARKERS[config.evaluation]
-                    if split_name == "test"
-                    else "rnd000un"
-                ),
-            }
-            for split_name, path in paths.items()
-        },
+        "selected_partitions": selected_partitions,
         "partition_summary": partition_summary,
         "split_boundary_entity_diagnostics": overlap_boundary_summary,
         "offer_overlap_groups": offer_overlaps,
@@ -546,9 +545,7 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
     return json_path, markdown_path
 
 
-def _sum_configuration_counts(
-    configurations: list[dict[str, Any]], field: str
-) -> int:
+def _sum_configuration_counts(configurations: list[dict[str, Any]], field: str) -> int:
     """Sum one integer diagnostic across completed matrix configurations."""
     return sum(item["counts"][field] or 0 for item in configurations)
 
@@ -644,11 +641,10 @@ def main() -> None:
     pair_construction_mismatches = _sum_configuration_counts(
         complete, "pair_id_construction_mismatch_count"
     )
-    offer_overlap_configurations = sum(
-        1
-        for item in complete
-        if item["counts"]["offer_ids_shared_across_splits"] > 0
-    )
+    offer_overlap_configurations = 0
+    for item in complete:
+        if item["counts"]["offer_ids_shared_across_splits"] > 0:
+            offer_overlap_configurations += 1
     archive_errors = {
         name: state["integrity_errors"]
         for name, state in archive_states.items()
@@ -688,10 +684,9 @@ def main() -> None:
             )
         item["affected_source_row_keys"] = row_keys
         item["affected_source_row_reasons"] = row_reasons
-    partition_hash_errors = sum(
-        len(item.get("partition_hash_errors", []))
-        for item in complete
-    )
+    partition_hash_errors = 0
+    for item in complete:
+        partition_hash_errors += len(item.get("partition_hash_errors", []))
     if incomplete or archive_errors:
         conclusion = "investigation incomplete because source inputs could not be verified"
     elif source_loader_mismatches or selection_errors or pair_construction_mismatches:
@@ -704,9 +699,8 @@ def main() -> None:
         conclusion = "no cross-partition offer reuse found in the inspected source rows"
 
     try:
-        current_matrix_summary = json.loads(
-            args.matrix_summary.read_text(encoding="utf-8")
-        )
+        matrix_summary_text = args.matrix_summary.read_text(encoding="utf-8")
+        current_matrix_summary = json.loads(matrix_summary_text)
     except (OSError, json.JSONDecodeError):
         current_matrix_summary = None
 
@@ -725,21 +719,11 @@ def main() -> None:
         "current": (
             {
                 "branch_head": "recorded by the workflow run",
-                "configuration_count": current_matrix_summary.get(
-                    "expected_configuration_count"
-                ),
-                "profiled_configuration_count": current_matrix_summary.get(
-                    "profiled_configuration_count"
-                ),
-                "passed_count": current_matrix_summary.get(
-                    "passed_configuration_count"
-                ),
-                "integrity_failed_count": current_matrix_summary.get(
-                    "integrity_failed_configuration_count"
-                ),
-                "incomplete_count": current_matrix_summary.get(
-                    "incomplete_configuration_count"
-                ),
+                "configuration_count": current_matrix_summary.get("expected_configuration_count"),
+                "profiled_configuration_count": current_matrix_summary.get("profiled_configuration_count"),
+                "passed_count": current_matrix_summary.get("passed_configuration_count"),
+                "integrity_failed_count": current_matrix_summary.get("integrity_failed_configuration_count"),
+                "incomplete_count": current_matrix_summary.get("incomplete_configuration_count"),
                 "matrix_status": current_matrix_summary.get("status"),
             }
             if isinstance(current_matrix_summary, dict)
