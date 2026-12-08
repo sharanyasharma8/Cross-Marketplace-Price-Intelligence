@@ -170,14 +170,16 @@ def _load_candidate_benchmark_data(
             )
             label_cluster_counts[key] += 1
             if not is_agreement and len(mismatch_examples) < 20:
-                mismatch_examples.append({
-                    "split": name,
-                    "left_id": str(row.left_id),
-                    "right_id": str(row.right_id),
-                    "pair_label": label,
-                    "left_cluster_id": str(cluster_a.loc[str(row.left_id)]),
-                    "right_cluster_id": str(cluster_b.loc[str(row.right_id)]),
-                })
+                mismatch_examples.append(
+                    {
+                        "split": name,
+                        "left_id": str(row.left_id),
+                        "right_id": str(row.right_id),
+                        "pair_label": label,
+                        "left_cluster_id": str(cluster_a.loc[str(row.left_id)]),
+                        "right_cluster_id": str(cluster_b.loc[str(row.right_id)]),
+                    }
+                )
 
     label_audit = {
         "labelled_pair_rows": agreement + disagreement,
