@@ -283,9 +283,9 @@ def test_split_disjointness_records_exact_reversed_pair_overlap() -> None:
         {},
         [],
     )
-    assert report["split_disjointness"]["comparisons"]["train/test"][
-        "unordered_pairs"
-    ] == [["a", "b"]]
+    assert report["split_disjointness"]["comparisons"]["train/test"]["unordered_pairs"] == [
+        ["a", "b"]
+    ]
 
 
 def test_data_quality_report_records_failed_integrity_checks(tmp_path: Path) -> None:
