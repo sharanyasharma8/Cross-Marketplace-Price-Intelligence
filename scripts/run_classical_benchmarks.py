@@ -80,13 +80,8 @@ def main() -> None:
     configs = select_benchmark_configs(model_config, evaluation_modes)
     archive_provenance = verify_approved_unseen_provenance(args.data_dir, configs)
 
-    output_root = args.output_root or (
-        Path("reports/results/classical_unseen")
-        else Path("reports/results/classical_unseen")
-    )
-    report_path = args.report_path or (
-        Path("reports/CLASSICAL_UNSEEN_RESULTS.md")
-    )
+    output_root = args.output_root or Path("reports/results/classical_unseen")
+    report_path = args.report_path or Path("reports/CLASSICAL_UNSEEN_RESULTS.md")
 
     def load_split(config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:
         rows = load_benchmark_split(args.data_dir, config, split)
