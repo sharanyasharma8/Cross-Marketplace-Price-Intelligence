@@ -180,6 +180,18 @@ class TfidfModel:
     feature_mode: TfidfMode = "hybrid"
     class_weight: str | None = "balanced"
 
+    @property
+    def feature_profile(self) -> str:
+        return "identity"
+
+    @property
+    def feature_names(self) -> tuple[str, ...]:
+        return self.feature_builder.feature_names
+
+    @property
+    def parameters(self) -> dict[str, Any]:
+        return {"C": self.selected_c, "class_weight": self.class_weight}
+
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
         scores = cast(
             np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples))
