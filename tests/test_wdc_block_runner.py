@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import zipfile
@@ -140,6 +141,30 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert saved_results["dataset"]["validation_target_pair_completeness"] == 0.9
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
+    assert (
+        hashlib.sha256(output.read_bytes()).hexdigest()
+        == saved_manifest["outputs"]["results_json_sha256"]
+    )
+    assert (
+        hashlib.sha256(report.read_bytes()).hexdigest()
+        == saved_manifest["outputs"]["report_markdown_sha256"]
+    )
+    member_audit = saved_results["dataset"]["archive_member_audit"]
+    assert member_audit["zip_crc_verification"] == "passed_all_members"
+    assert member_audit["csv_member_count"] == 5
+    assert member_audit["members"]["table_a"]["row_count"] == 3
+    assert member_audit["members"]["table_b"]["row_count"] == 2
+    for member in member_audit["members"].values():
+        assert len(member["sha256"]) == 64
+        assert len(member["crc32"]) == 8
+        assert member["columns"]
+        assert member["dtypes"]
+    assert saved_results["dataset"]["source_split_label_counts"]["train"][
+        "negative_pairs"
+    ] == 1
+    assert saved_results["dataset"]["selected_query_split_label_counts"]["test"][
+        "positive_pairs"
+    ] == 1
     assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
 
     assert set(result["methods"]) == {
