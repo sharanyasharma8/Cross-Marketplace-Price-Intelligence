@@ -106,6 +106,7 @@ def profile_dataset(
         ),
         "duplicate_offer_id_occurrences": len(offers) - len(unique_offers),
         "conflicting_offer_id_count": len(conflicting_offer_ids),
+        "conflicting_offer_ids": sorted(conflicting_offer_ids),
         "duplicate_content_signature_count": duplicate_content_count,
         "duplicate_content_entity_conflict_count": duplicate_content_entity_conflicts,
         "duplicate_record_count": 0,
@@ -157,21 +158,52 @@ def profile_dataset(
         pair_counts = Counter(pair_keys)
         pair_id_counts = Counter(row.pair_id for row in pair_rows)
         labels_by_pair: dict[tuple[str, str], set[int]] = {}
+        pair_ids_by_pair: dict[tuple[str, str], set[str]] = {}
         for row, key in zip(pair_rows, pair_keys, strict=True):
             labels_by_pair.setdefault(key, set()).add(row.label)
+            pair_ids_by_pair.setdefault(key, set()).add(row.pair_id)
+        duplicate_pair_ids = sorted(
+            pair_id for pair_id, count in pair_id_counts.items() if count > 1
+        )
+        conflicting_pair_labels = [
+            {"offer_ids": list(key), "labels": sorted(pair_labels)}
+            for key, pair_labels in sorted(labels_by_pair.items())
+            if len(pair_labels) > 1
+        ]
+        duplicate_pair_examples = [
+            {
+                "offer_ids": list(key),
+                "pair_ids": sorted(pair_ids_by_pair[key]),
+                "record_count": pair_counts[key],
+                "labels": sorted(labels_by_pair[key]),
+            }
+            for key in sorted(pair_counts)
+            if pair_counts[key] > 1
+        ]
+        negative_sampling_distribution = {
+            "hard_negative": sum(
+                row.label == 0 and row.is_hard_negative for row in pair_rows
+            ),
+            "random_negative": sum(
+                row.label == 0 and not row.is_hard_negative for row in pair_rows
+            ),
+        }
         result["duplicate_record_count"] = sum(count - 1 for count in pair_counts.values())
+        result["duplicate_pair_id_count"] = len(duplicate_pair_ids)
+        result["duplicate_pair_id_ids"] = duplicate_pair_ids
         result["duplicate_pair_id_occurrences"] = sum(
             count - 1 for count in pair_id_counts.values()
         )
-        result["conflicting_pair_label_count"] = sum(
-            1 for pair_labels in labels_by_pair.values() if len(pair_labels) > 1
-        )
+        result["duplicate_pair_examples"] = duplicate_pair_examples
+        result["conflicting_pair_label_count"] = len(conflicting_pair_labels)
+        result["conflicting_pair_labels"] = conflicting_pair_labels
         result["pair_count"] = len(rows)
         result["positive_count"] = sum(label == 1 for label in labels)
         result["negative_count"] = sum(label == 0 for label in labels)
         result["hard_negative_distribution"] = {
             str(flag).lower(): count for flag, count in Counter(flags).items()
         }
+        result["negative_sampling_distribution"] = negative_sampling_distribution
     elif rows:
         offer_id_counts = Counter(
             row.offer.offer_id for row in rows if isinstance(row, MulticlassExample)
@@ -228,6 +260,107 @@ def _split_overlap_details(
     return details
 
 
+def _evaluation_membership(
+    splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
+    config: BenchmarkConfig,
+) -> dict[str, Any]:
+    """Measure test-entity membership against train plus validation."""
+    development_offers = _rows_offers(splits["train"])[0] + _rows_offers(
+        splits["validation"]
+    )[0]
+    test_rows = splits["test"]
+    test_offers = _rows_offers(test_rows)[0]
+    development_entities = {
+        offer.product_entity_id for offer in development_offers if offer.product_entity_id
+    }
+    test_entities = {offer.product_entity_id for offer in test_offers if offer.product_entity_id}
+    seen_entities = development_entities & test_entities
+    unseen_entities = test_entities - development_entities
+    seen_fraction = len(seen_entities) / len(test_entities) if test_entities else 0.0
+    if config.evaluation == "seen":
+        membership_passed = bool(test_entities) and seen_fraction == 1.0
+    elif config.evaluation == "unseen":
+        membership_passed = bool(test_entities) and seen_fraction == 0.0
+    else:
+        membership_passed = bool(test_entities) and 0.45 <= seen_fraction <= 0.55
+    unseen_flag_mismatch_count = sum(
+        row.unseen != (row.offer.product_entity_id not in development_entities)
+        for row in test_rows
+        if isinstance(row, MulticlassExample)
+    )
+    return {
+        "expected_mode": config.evaluation,
+        "development_entity_count": len(development_entities),
+        "test_entity_count": len(test_entities),
+        "seen_entity_count": len(seen_entities),
+        "unseen_entity_count": len(unseen_entities),
+        "seen_entity_fraction": seen_fraction,
+        "unseen_entity_fraction": (
+            len(unseen_entities) / len(test_entities) if test_entities else 0.0
+        ),
+        "unseen_flag_mismatch_count": unseen_flag_mismatch_count,
+        "membership_passed": membership_passed and unseen_flag_mismatch_count == 0,
+    }
+
+
+def _split_disjointness(
+    splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
+) -> dict[str, Any]:
+    """Summarise offer, pair-ID and unordered-pair overlaps between partitions."""
+    overlap_summary: dict[str, Any] = {}
+    for left_name, right_name in (
+        ("train", "validation"),
+        ("train", "test"),
+        ("validation", "test"),
+    ):
+        left_rows = splits[left_name]
+        right_rows = splits[right_name]
+        left_offers = {offer.offer_id for offer in _rows_offers(left_rows)[0]}
+        right_offers = {offer.offer_id for offer in _rows_offers(right_rows)[0]}
+        offer_overlap = left_offers & right_offers
+        pair_id_overlap: set[str] = set()
+        unordered_pair_overlap: set[tuple[str, str]] = set()
+        if (
+            (not left_rows or isinstance(left_rows[0], PairwiseExample))
+            and (not right_rows or isinstance(right_rows[0], PairwiseExample))
+        ):
+            left_pairs = [row for row in left_rows if isinstance(row, PairwiseExample)]
+            right_pairs = [row for row in right_rows if isinstance(row, PairwiseExample)]
+            pair_id_overlap = (
+                {row.pair_id for row in left_pairs}
+                & {row.pair_id for row in right_pairs}
+            )
+            left_keys = {
+                tuple(sorted((row.left.offer_id, row.right.offer_id))) for row in left_pairs
+            }
+            right_keys = {
+                tuple(sorted((row.left.offer_id, row.right.offer_id))) for row in right_pairs
+            }
+            unordered_pair_overlap = left_keys & right_keys
+        overlap_summary[f"{left_name}/{right_name}"] = {
+            "offer_id_overlap_count": len(offer_overlap),
+            "pair_id_overlap_count": len(pair_id_overlap),
+            "unordered_pair_overlap_count": len(unordered_pair_overlap),
+            "offer_ids": sorted(offer_overlap),
+            "pair_ids": sorted(pair_id_overlap),
+        }
+    offer_disjoint = all(
+        item["offer_id_overlap_count"] == 0 for item in overlap_summary.values()
+    )
+    pair_disjoint = all(
+        item["pair_id_overlap_count"] == 0 for item in overlap_summary.values()
+    )
+    unordered_pair_disjoint = all(
+        item["unordered_pair_overlap_count"] == 0 for item in overlap_summary.values()
+    )
+    return {
+        "offer_ids_disjoint": offer_disjoint,
+        "pair_ids_disjoint": pair_disjoint,
+        "unordered_pairs_disjoint": unordered_pair_disjoint,
+        "comparisons": overlap_summary,
+    }
+
+
 def build_data_quality_report(
     splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
     config: BenchmarkConfig,
@@ -260,6 +393,8 @@ def build_data_quality_report(
         },
         "per_split": per_split,
         "aggregate": profile_dataset(aggregate_rows),
+        "evaluation_membership": _evaluation_membership(ordered_splits, config),
+        "split_disjointness": _split_disjointness(ordered_splits),
         "split_overlap_details": _split_overlap_details(ordered_splits),
         "partition_provenance": partition_sources,
         "archive_provenance": dict(archive_provenance),
@@ -296,18 +431,52 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
         "",
         "## Split summary",
         "",
-        "| Split | Rows | Offer occurrences | Distinct offers | Duplicated rows |",
-        "|---|---:|---:|---:|---:|",
+        "| Split | Rows | Labels | Offer occurrences | Distinct offers | Repeated references | Hard negatives | Random negatives |",
+        "|---|---:|---|---:|---:|---:|---:|---:|",
     ]
     for name in ("train", "validation", "test"):
         profile = report["per_split"][name]
+        label_summary = ", ".join(
+            f"{label}: {count}" for label, count in sorted(profile["class_distribution"].items())
+        )
+        negative_summary = profile.get("negative_sampling_distribution", {})
         lines.append(
-            f"| {name} | {profile['record_count']} | {profile['offer_occurrences']} | "
-            f"{profile['distinct_offer_count']} | {profile['duplicate_record_count']} |"
+            f"| {name} | {profile['record_count']} | {label_summary} | "
+            f"{profile['offer_occurrences']} | {profile['distinct_offer_count']} | "
+            f"{profile['duplicate_offer_id_occurrences']} | "
+            f"{negative_summary.get('hard_negative', 0)} | "
+            f"{negative_summary.get('random_negative', 0)} |"
         )
     lines.extend(["", "## Aggregate label distribution", ""])
     lines.extend(
         f"- {label}: {count}" for label, count in report["aggregate"]["class_distribution"].items()
+    )
+    negative_summary = report["aggregate"].get("negative_sampling_distribution", {})
+    lines.extend(["", "## Aggregate negative sampling", ""])
+    lines.extend(
+        f"- {name}: {count}" for name, count in negative_summary.items()
+    )
+    membership = report["evaluation_membership"]
+    lines.extend(
+        [
+            "",
+            "## Test entity membership",
+            "",
+            f"- Expected mode: {membership['expected_mode']}",
+            f"- Development/test entities: {membership['development_entity_count']} / "
+            f"{membership['test_entity_count']}",
+            f"- Seen/unseen test entities: {membership['seen_entity_count']} / "
+            f"{membership['unseen_entity_count']}",
+            f"- Seen entity fraction: {membership['seen_entity_fraction']:.2%}",
+            f"- Membership check: {'PASS' if membership['membership_passed'] else 'FAIL'}",
+            "",
+            "## Cross-split disjointness",
+            "",
+            f"- Offer IDs disjoint: {report['split_disjointness']['offer_ids_disjoint']}",
+            f"- Pair IDs disjoint: {report['split_disjointness']['pair_ids_disjoint']}",
+            "- Unordered pairs disjoint: "
+            f"{report['split_disjointness']['unordered_pairs_disjoint']}",
+        ]
     )
     lines.extend(
         [
@@ -331,6 +500,7 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
         "duplicate_content_signature_count",
         "duplicate_content_entity_conflict_count",
         "duplicate_record_count",
+        "duplicate_pair_id_count",
         "duplicate_pair_id_occurrences",
         "conflicting_pair_label_count",
     ):
@@ -400,6 +570,11 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
         lines.extend(["", "## Hard-negative distribution", ""])
         lines.extend(
             f"- {key}: {value}" for key, value in profile["hard_negative_distribution"].items()
+        )
+        lines.extend(["", "## Negative sampling distribution", ""])
+        lines.extend(
+            f"- {key}: {value}"
+            for key, value in profile["negative_sampling_distribution"].items()
         )
     if "unseen_distribution" in profile:
         lines.extend(["", "## Unseen distribution", ""])
