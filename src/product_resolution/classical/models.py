@@ -51,7 +51,8 @@ class StructuredModel:
     def feature_importance(self) -> dict[str, float]:
         values = getattr(self.classifier, "feature_importances_", None)
         if values is not None:
-            return {name: float(value) for name, value in zip(self.feature_names, values, strict=True)}
+            feature_values = zip(self.feature_names, values, strict=True)
+            return {name: float(value) for name, value in feature_values}
         coefficients = getattr(self.classifier, "coef_", None)
         if coefficients is not None:
             return {
