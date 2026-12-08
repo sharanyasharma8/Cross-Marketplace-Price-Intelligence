@@ -529,7 +529,12 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             lines.append(
                 f"- {ref}: `{row['source_file_name']}`, source row "
                 f"{row['row_number_1_based']}, pair `{row['pair_id']}`, "
-                f"label {row['label']}; overlaps: {', '.join(reasons)}"
+                f"label {row['label']}; left offer/entity "
+                f"`{row['left_offer']['offer_id']}/"
+                f"{row['left_offer']['product_entity_id']}`, right offer/entity "
+                f"`{row['right_offer']['offer_id']}/"
+                f"{row['right_offer']['product_entity_id']}`; overlaps: "
+                f"{', '.join(reasons)}"
             )
         lines.append("")
     lines.extend(
