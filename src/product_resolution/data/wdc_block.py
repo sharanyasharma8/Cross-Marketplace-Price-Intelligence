@@ -195,7 +195,7 @@ def _normalise_offers(frame: pd.DataFrame, name: str) -> pd.DataFrame:
                 if choice in frame.columns:
                     frame[target] = frame[choice]
                     break
-    required = {"offer_id", "cluster_id", "brand", "title"}
+    required = {"offer_id", "cluster_id", "brand", "title", "description", "price", "priceCurrency"}
     missing = required - set(frame.columns)
     if missing:
         raise ValueError(f"{name} is missing required WDC Block columns: {sorted(missing)}")
