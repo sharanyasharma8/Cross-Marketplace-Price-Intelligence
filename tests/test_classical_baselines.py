@@ -751,12 +751,8 @@ def test_evaluation_subset_selection_keeps_official_27_cell_definition() -> None
     assert len(full) == 27
     assert len(unseen) == 9
     assert {item.evaluation for item in unseen} == {"unseen"}
-    assert {
-        (item.corner_case_percent, item.development_size) for item in unseen
-    } == {
-        (corner, size)
-        for corner in (20, 50, 80)
-        for size in ("small", "medium", "large")
+    assert {(item.corner_case_percent, item.development_size) for item in unseen} == {
+        (corner, size) for corner in (20, 50, 80) for size in ("small", "medium", "large")
     }
     with pytest.raises(ValueError, match="unique"):
         select_benchmark_configs(evaluation_modes=("unseen", "unseen"))
