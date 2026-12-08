@@ -6,7 +6,9 @@ import hashlib
 import inspect
 import json
 import math
+import platform
 import shutil
+import sys
 from collections.abc import Callable, Mapping
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -228,7 +230,12 @@ def _implementation_provenance() -> dict[str, Any]:
         except PackageNotFoundError:
             versions[package] = None
 
-    return {"source_file_sha256": source_digests, "package_versions": versions}
+    return {
+        "source_file_sha256": source_digests,
+        "package_versions": versions,
+        "python_version": sys.version,
+        "platform": platform.platform(),
+    }
 
 
 def _signature(value: Any) -> str:
@@ -826,6 +833,7 @@ def run_benchmark_matrix(
                 "completed_variants": sorted(completed_variants),
                 "seeds": list(seeds),
                 "model_config": model_config or {},
+                "implementation": implementation,
             },
         )
 
