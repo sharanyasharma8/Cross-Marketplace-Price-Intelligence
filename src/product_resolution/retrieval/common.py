@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -32,18 +33,23 @@ def get_value(record: Any, name: str, default: Any = None) -> Any:
 
 
 def offer_id(record: Any) -> str:
-    """Return the canonical offer identifier from either supported record shape."""
-    value = get_value(record, "offer_id")
+    """Return a non-empty canonical offer identifier."""
+    value = _feature_text(get_value(record, "offer_id"))
     if value is None:
-        raise ValueError("Each offer must contain 'offer_id' or 'id'.")
-    return str(value)
+        raise ValueError("Each offer must contain a non-empty 'offer_id' or 'id'.")
+    return value
 
 
 def _feature_text(value: Any) -> str | None:
-    if value is None:
+    """Convert scalar feature values while treating common null sentinels as missing."""
+    if value is None or isinstance(value, (Mapping, list, tuple, set)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
         return None
     text = str(value).strip()
-    return text or None
+    if not text or text.lower() in {"nan", "none", "null", "<na>", "nat"}:
+        return None
+    return text
 
 
 def identity_features(record: Any) -> OfferFeatures:
@@ -68,15 +74,15 @@ def offer_text(record: Any, include_price: bool = False) -> str:
     fields = ("brand", "title", "description", "category", "product_type")
     parts = []
     for field in fields:
-        value = get_value(record, field)
-        if value is not None and str(value).strip():
-            parts.append(f"{field}: {str(value).strip()}")
+        value = _feature_text(get_value(record, field))
+        if value is not None:
+            parts.append(f"{field}: {value}")
     if include_price:
-        price = get_value(record, "price")
-        currency = get_value(record, "price_currency")
-        if price is not None and str(price).strip():
+        price = _feature_text(get_value(record, "price"))
+        currency = _feature_text(get_value(record, "price_currency"))
+        if price is not None:
             parts.append(f"price: {price}")
-        if currency is not None and str(currency).strip():
+        if currency is not None:
             parts.append(f"currency: {currency}")
     raw_text = " ".join(parts)
     model_codes = re.findall(r"\b[A-Za-z]{1,8}[-]?[A-Za-z0-9]*\d[A-Za-z0-9.-]*\b", raw_text)
@@ -96,14 +102,21 @@ def normalise_text(value: Any) -> str:
 
 
 def unique_records(records: Sequence[Any]) -> tuple[list[Any], list[str]]:
-    seen: set[str] = set()
-    unique = []
-    ids = []
+    """Keep identical-ID records once and reject conflicting retrieval payloads."""
+    seen: dict[str, str] = {}
+    unique: list[Any] = []
+    ids: list[str] = []
     for record in records:
         record_id = offer_id(record)
-        if record_id in seen:
+        signature = normalise_text(offer_text(record))
+        previous = seen.get(record_id)
+        if previous is not None:
+            if previous != signature:
+                raise ValueError(
+                    f"Duplicate offer ID {record_id!r} has conflicting retrieval features."
+                )
             continue
-        seen.add(record_id)
+        seen[record_id] = signature
         unique.append(record)
         ids.append(record_id)
     return unique, ids
