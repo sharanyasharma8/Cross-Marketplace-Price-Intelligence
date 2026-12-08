@@ -192,6 +192,7 @@ def _split_overlap_details(
     for split_name in ("train", "validation", "test"):
         occurrences[split_name] = {}
         for row in splits[split_name]:
+            row_offers: tuple[tuple[Offer, str | None], ...]
             if isinstance(row, PairwiseExample):
                 row_offers = ((row.left, row.pair_id), (row.right, row.pair_id))
             else:

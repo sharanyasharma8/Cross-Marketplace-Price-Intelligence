@@ -111,9 +111,11 @@ def download_archive(
         size_bytes = destination.stat().st_size
         retrieved_at = recorded.get("retrieved_at")
         try:
+            if not isinstance(retrieved_at, str):
+                raise ValueError("Missing or invalid retrieval timestamp")
             timestamp = datetime.fromisoformat(retrieved_at)
             has_timezone = timestamp.tzinfo is not None
-        except (TypeError, ValueError):
+        except ValueError:
             has_timezone = False
         provenance_matches = (
             recorded.get("url") == url
