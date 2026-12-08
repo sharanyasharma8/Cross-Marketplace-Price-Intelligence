@@ -75,6 +75,10 @@ def _synthetic_archive(path: Path) -> None:
             ]
         ),
     }
+    for table_name in ("tableA.csv", "tableB.csv"):
+        frames[table_name]["price"] = "49.99"
+        frames[table_name]["priceCurrency"] = "USD"
+
     with zipfile.ZipFile(path, "w") as zipped:
         for name, frame in frames.items():
             zipped.writestr(name, frame.to_csv(index=False))
