@@ -299,3 +299,82 @@ def test_observed_price_summaries_do_not_infer_seller_counts_or_price_history():
     assert "seller_count" not in summary
     assert "price_change" not in summary
     assert "historical_price_comparison" not in summary
+
+
+def test_pipeline_adds_only_automatic_matches_to_final_graph():
+    rows = [
+        {
+            "id": "query",
+            "cluster_id": "entity-query",
+            "brand": "Acme",
+            "title": "Acme Phone",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "accepted",
+            "cluster_id": "entity-query",
+            "brand": "Acme",
+            "title": "Acme Phone",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "review",
+            "cluster_id": "entity-review",
+            "brand": "Acme",
+            "title": "Acme Tablet",
+            "price": "200",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "rejected",
+            "cluster_id": "entity-rejected",
+            "brand": "Other",
+            "title": "Other Camera",
+            "price": "300",
+            "priceCurrency": "USD",
+        },
+    ]
+
+    class ThreeWayRetriever:
+        def search(self, query, k=10):
+            return [
+                {"offer_id": row["id"], "score": 1.0, "offer": row}
+                for row in rows[1:]
+            ][:k]
+
+    class ThreeWayScorer:
+        def score_pairs(self, pairs):
+            scores = []
+            for _, right in pairs:
+                if right.title == "Acme Phone":
+                    scores.append(5.0)
+                elif right.title == "Acme Tablet":
+                    scores.append(0.0)
+                else:
+                    scores.append(-5.0)
+            return scores
+
+    result = run_resolution_pipeline(
+        [rows[0]],
+        ThreeWayRetriever(),
+        ThreeWayScorer(),
+        match_threshold=0.9,
+        reject_threshold=0.1,
+        k=10,
+        scores_are_logits=True,
+        clustering_method="constrained_union_find",
+    )
+    outcomes = {row["offer_id"]: row["decision"] for row in result["decisions"]["query"]}
+    assert outcomes == {
+        "accepted": "automatic_match",
+        "review": "manual_review",
+        "rejected": "reject",
+    }
+    assert result["match_edges"] == [
+        {"left_id": "query", "right_id": "accepted", "score": result["match_edges"][0]["score"]}
+    ]
+    assert result["entity_ids"]["query"] == result["entity_ids"]["accepted"]
+    assert result["entity_ids"]["review"] != result["entity_ids"]["query"]
+    assert result["entity_ids"]["rejected"] != result["entity_ids"]["query"]
