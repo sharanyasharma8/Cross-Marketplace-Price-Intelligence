@@ -128,6 +128,19 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
     lines.extend(f"- {key}: {value}" for key, value in profile["class_distribution"].items())
     lines.extend(["", "## Missing values", ""])
     lines.extend(f"- {key}: {value}" for key, value in profile["missingness"].items())
+    lines.extend(["", "## Benchmark configuration", ""])
+    lines.extend(f"- {value}" for value in profile["benchmark_configurations"])
+    lines.extend(["", "## Split", ""])
+    lines.extend(f"- {value}" for value in profile["split"])
+    if "hard_negative_distribution" in profile:
+        lines.extend(["", "## Hard-negative distribution", ""])
+        lines.extend(
+            f"- {key}: {value}"
+            for key, value in profile["hard_negative_distribution"].items()
+        )
+    if "unseen_distribution" in profile:
+        lines.extend(["", "## Unseen distribution", ""])
+        lines.extend(f"- {key}: {value}" for key, value in profile["unseen_distribution"].items())
     lines.extend(["", "## Text lengths", ""])
     lines.append(f"- Characters (mean / median / max): {profile['text_length_chars']}")
     lines.append(f"- Words (mean / median / max): {profile['text_length_words']}")
