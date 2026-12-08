@@ -99,20 +99,20 @@ class TransformerModule(nn.Module):
     ) -> tuple[nn.Module, Any]:
         if backbone is None or tokenizer is None:
             try:
-                from transformers import AutoConfig, AutoModel, AutoTokenizer  # type: ignore[import-untyped]
+                import transformers  # type: ignore[import-untyped]
             except ImportError as exc:
                 raise RuntimeError(
                     "Loading a saved Transformer requires transformers; "
                     "install requirements-transformer.lock"
                 ) from exc
             if tokenizer is None:
-                tokenizer = AutoTokenizer.from_pretrained(checkpoint_dir / "tokenizer")
+                tokenizer = transformers.AutoTokenizer.from_pretrained(checkpoint_dir / "tokenizer")
             if backbone is None:
                 config_path = checkpoint_dir / "backbone_config"
                 if not (config_path / "config.json").exists():
                     raise FileNotFoundError(f"Missing saved backbone configuration: {config_path}")
-                backbone_config = AutoConfig.from_pretrained(config_path)
-                backbone = AutoModel.from_config(backbone_config)
+                backbone_config = transformers.AutoConfig.from_pretrained(config_path)
+                backbone = transformers.AutoModel.from_config(backbone_config)
         return backbone, tokenizer
 
     @staticmethod
