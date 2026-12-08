@@ -21,9 +21,7 @@ from product_resolution.schema import PairwiseExample
 FeatureProfile = Literal["identity", "price_aware"]
 
 
-def _feature_matrix(
-    examples: list[PairwiseExample], feature_profile: FeatureProfile
-) -> np.ndarray:
+def _feature_matrix(examples: list[PairwiseExample], feature_profile: FeatureProfile) -> np.ndarray:
     if feature_profile == "identity":
         return build_structured_features(examples)
     if feature_profile == "price_aware":
@@ -32,11 +30,7 @@ def _feature_matrix(
 
 
 def _feature_names(feature_profile: FeatureProfile) -> tuple[str, ...]:
-    return (
-        IDENTITY_FEATURE_NAMES
-        if feature_profile == "identity"
-        else PRICE_AWARE_FEATURE_NAMES
-    )
+    return IDENTITY_FEATURE_NAMES if feature_profile == "identity" else PRICE_AWARE_FEATURE_NAMES
 
 
 @dataclass
@@ -57,10 +51,7 @@ class StructuredModel:
     def feature_importance(self) -> dict[str, float]:
         values = getattr(self.classifier, "feature_importances_", None)
         if values is not None:
-            return {
-                name: float(value)
-                for name, value in zip(self.feature_names, values, strict=True)
-            }
+            return {name: float(value) for name, value in zip(self.feature_names, values, strict=True)}
         coefficients = getattr(self.classifier, "coef_", None)
         if coefficients is not None:
             return {
@@ -91,7 +82,7 @@ def _check_training_labels(
 
 
 def _select_candidate(
-    candidates: list[tuple[float, float, int, Any, float, dict[str, Any], dict[str, Any]]]
+    candidates: list[tuple[float, float, int, Any, float, dict[str, Any], dict[str, Any]]],
 ) -> tuple[float, float, int, Any, float, dict[str, Any], dict[str, Any]]:
     if not candidates:
         raise ValueError("At least one model candidate is required")
