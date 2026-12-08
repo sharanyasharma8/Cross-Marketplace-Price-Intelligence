@@ -88,7 +88,9 @@ def run_resolution_pipeline(
             probabilities = expit(raw_scores)
         else:
             probabilities = raw_scores
-        labels = apply_decision_policy(probabilities, match_threshold, reject_threshold)
+        labels = apply_decision_policy(
+            probabilities.tolist(), match_threshold, reject_threshold
+        )
         output_rows = []
         for row, probability, decision in zip(ranked, probabilities, labels, strict=True):
             output = {
