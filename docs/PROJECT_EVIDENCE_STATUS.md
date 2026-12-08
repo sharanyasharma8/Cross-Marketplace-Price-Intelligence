@@ -35,10 +35,10 @@
 ## Account 3 — classical baselines
 
 - PR #10: [Strengthen classical baselines and resumable benchmark evaluation](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10)
-- Reviewed head: `7d381e6656650179cf0b0e1655a25b6cfa930f0c`; PR remained draft.
-- Static/regression CI: [48144473312](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144473312), passed.
-- Nine-cell unseen empirical run [48143529296](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48143529296) had its regression gate pass and its official nine-configuration benchmark step still running at the last check. Artifact inspector [48144473564](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144473564) was waiting for that artifact.
-- No held-out classical benchmark metrics or manual error interpretations are claimed in this snapshot. Avoid launching duplicate experiments on PR #11; PR #10 is the current execution branch.
+- Latest reviewed head: `9de0ef6641b13a18a18fe3d8b139f178202b73a9`; PR remains draft.
+- CI on the current code head: [48157330277](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48157330277). Ruff, formatting, strict mypy and classical regression tests passed on both Python 3.11 and 3.12.
+- Current official nine-configuration unseen empirical workflow: [48157330079](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48157330079). Both Python-version regression gates passed; the actual nine-configuration empirical job is in progress. No held-out classical metrics or manual error interpretations are claimed until its artifact is inspected.
+- The runner and CLI now default to the nine integrity-approved unseen cells and reject seen/half-seen scoring. The full 27-cell design remains documented, and the generated run must mark `full_matrix_complete=false`. Avoid launching duplicate experiments on PR #11; PR #10 is the current execution branch.
 
 ## Account 4 — Transformer matching
 
