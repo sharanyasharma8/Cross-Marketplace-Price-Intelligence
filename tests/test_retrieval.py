@@ -191,3 +191,23 @@ def test_dense_index_rejects_dimension_mismatch_and_non_finite_embeddings():
         index.search([1, 2, 3])
     with pytest.raises(ValueError, match="finite"):
         DenseIndex(use_faiss=False).fit(rows, [[float("nan"), 0], [0, 1], [1, 1]])
+
+def test_dense_index_exact_faiss_matches_numpy_backend_when_available():
+    import pytest
+
+    pytest.importorskip("faiss")
+    rows = offers()
+    embeddings = [[1.0, 0.0], [0.99, 0.01], [0.0, 1.0]]
+    faiss_index = DenseIndex(use_faiss=True, approximate=False).fit(rows, embeddings)
+    numpy_index = DenseIndex(use_faiss=False).fit(rows, embeddings)
+
+    assert faiss_index.backend == "faiss_exact"
+    faiss_results = faiss_index.search([1.0, 0.0], k=10, query_id="a1")
+    numpy_results = numpy_index.search([1.0, 0.0], k=10, query_id="a1")
+    assert [row["offer_id"] for row in faiss_results] == [
+        row["offer_id"] for row in numpy_results
+    ]
+    assert [row["offer_id"] for row in faiss_results][0] == "a2"
+    assert all(row["offer_id"] != "a1" for row in faiss_results)
+    for faiss_row, numpy_row in zip(faiss_results, numpy_results, strict=True):
+        assert faiss_row["score"] == pytest.approx(numpy_row["score"], abs=1e-6)
