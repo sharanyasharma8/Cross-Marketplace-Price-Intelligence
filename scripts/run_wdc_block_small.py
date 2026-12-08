@@ -351,8 +351,8 @@ def _render_report(results: dict[str, Any]) -> str:
             "| Method | K | Validation pair completeness | Target met | "
             "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
             "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
-            "Test query s | Mean query ms | Index bytes |",
-            "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "Test query s | Mean query ms | Index bytes | Process RSS MiB |",
+            "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for name, item in results["methods"].items():
@@ -377,6 +377,7 @@ def _render_report(results: dict[str, Any]) -> str:
                     f"{item['test_query_seconds']:.6f}",
                     f"{item['mean_test_query_seconds'] * 1000:.3f}",
                     f"{item['index_memory_bytes']:,}",
+                    f"{item['process_rss_bytes_after_search'] / (1024**2):.1f}",
                 ]
             )
             + " |"
@@ -564,7 +565,8 @@ def run(
             "SHA-256 ordering and alternating assignment; no pair labels are consulted.",
             "Offer IDs are namespaced by table only for joins and self-match filtering; IDs "
             "and labels are never retrieval features. Explicit source pair labels define "
-            "validation and test relevance. The cluster_id comparison is diagnostic only.",
+            "validation and test relevance. Table A and Table B cluster_id values are "
+            "table-local and are not compared across tables.",
             "The local-archive route validates ZIP/schema/split integrity but does not "
             "independently verify the archive's origin.",
             "Dense retrieval is exposed through a separate embedding interface and is not "
@@ -711,7 +713,13 @@ def run(
             "index_fit_corpus": "Table B",
             "validation_target_pair_completeness": validation_target,
             "validation_k_range": [1, VALIDATION_MAX_K],
-            "test_cutoffs": list(REPORT_K_VALUES),
+            "test_cutoffs": list(
+                sorted(
+                    set(REPORT_K_VALUES).union(
+                        int(item["selected_k"]) for item in results["methods"].values()
+                    )
+                )
+            ),
             "test_retrieval_passes_per_method": 1,
             "test_used_for_selection": False,
             "validation_test_query_policy": "sha256_sorted_alternation_for_overlapping_left_ids",
