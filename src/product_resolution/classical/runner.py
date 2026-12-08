@@ -434,7 +434,10 @@ def _render_comparison_report(
         count_text = "/".join(
             str(counts.get(name, "n/a")) for name in ("train", "validation", "test")
         )
-        reason = str(item.get("error", ""))
+        reason = str(
+            item.get("error", "")
+            or "; ".join(item.get("integrity_errors", []))
+        )
         lines.append(
             f"| {config['corner_case_percent']}% | {config['development_size']} | "
             f"{config['evaluation']} | {item['status']} | {count_text} | {reason[:180]} |"
@@ -550,8 +553,52 @@ def _validate_model_config(model_config: Mapping[str, Any]) -> None:
         raise ValueError("Primary model fields must be exactly brand, title, description")
     if policy.get("primary_profile", "identity") != "identity":
         raise ValueError("Primary models must use the identity feature profile")
-    if model_config.get("supplementary_price_aware_ablation", {}).get("enabled", True) is not True:
+    required_exclusions = {
+        "price",
+        "price_currency",
+        "offer_id",
+        "product_entity_id",
+        "pair_id",
+        "label",
+        "cluster_id",
+        "split",
+        "evaluation",
+        "is_hard_negative",
+        "source_fields",
+        "source_file",
+        "source_sha256",
+        "source_metadata",
+    }
+    exclusions = set(policy.get("excluded_primary_fields", required_exclusions))
+    missing_exclusions = required_exclusions - exclusions
+    if missing_exclusions:
+        raise ValueError(
+            f"Primary feature policy is missing exclusions: {sorted(missing_exclusions)}"
+        )
+    tfidf = model_config.get("tfidf", {})
+    if tfidf.get("class_weight", "balanced") != "balanced":
+        raise ValueError("TF-IDF logistic regression must use balanced class weights")
+    logistic = model_config.get("identity_feature_logistic", {})
+    if logistic.get("class_weight", "balanced") != "balanced":
+        raise ValueError("Identity feature logistic regression must use balanced class weights")
+    forest = model_config.get("random_forest", {})
+    if forest.get("class_weight", "balanced_subsample") != "balanced_subsample":
+        raise ValueError("Random Forest must use balanced_subsample class weights")
+    for candidate in forest.get("candidates", ()):
+        if candidate.get("class_weight", "balanced_subsample") != "balanced_subsample":
+            raise ValueError("Random Forest candidates must retain balanced_subsample class weights")
+    xgboost = model_config.get("xgboost", {})
+    if xgboost.get("imbalance_strategy", "scale_pos_weight_from_training_labels") != (
+        "scale_pos_weight_from_training_labels"
+    ):
+        raise ValueError("XGBoost imbalance weights must derive from training labels")
+    if int(xgboost.get("n_jobs", 1)) != 1 or int(forest.get("n_jobs", 1)) != 1:
+        raise ValueError("Forest and XGBoost must use one worker for reproducible runs")
+    ablation = model_config.get("supplementary_price_aware_ablation", {})
+    if ablation.get("enabled", True) is not True:
         raise ValueError("The separately labelled price-aware ablation must remain enabled")
+    if ablation.get("excluded_from_primary_leaderboard", True) is not True:
+        raise ValueError("Price-aware results must remain excluded from the primary leaderboard")
 
 
 def run_variant(
