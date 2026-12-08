@@ -102,9 +102,7 @@ def main() -> None:
         transformer_config=transformer_config,
         training_config=training_config,
     )
-    scorer = TransformerPairwiseScorer.load_pretrained(
-        args.artifact_dir / "pairwise_scorer"
-    )
+    scorer = TransformerPairwiseScorer.load_pretrained(args.artifact_dir / "pairwise_scorer")
 
     # The test partition is opened only after model fitting and checkpoint selection finish.
     test = _load_split(Path(manifest["test"]), benchmark, "test")
