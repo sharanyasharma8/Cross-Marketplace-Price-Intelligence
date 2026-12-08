@@ -17,9 +17,7 @@ _PACK_RE = re.compile(r"\b(\d+)\s*(?:pack|packs|pieces|piece|pcs|count)\b", re.I
 
 
 def _identity_text(record: Any) -> str:
-    return " ".join(
-        str(get_value(record, field, "") or "") for field in ("title", "description")
-    )
+    return " ".join(str(get_value(record, field, "") or "") for field in ("title", "description"))
 
 
 def _values(record: Any, pattern: re.Pattern[str]) -> set[str]:

@@ -84,8 +84,7 @@ def test_cluster_metrics_include_offer_ids_in_error_examples():
     assert result["error_examples"]["fragmented_entities"][0]["left_offer_id"] in {"a", "c"}
 
 
-
-def test_clustering_constraints_ignore_separate_metadata_fields():
+def test_clustering_constraints_ignore_separate_metadata_fields() -> None:
     left = {
         "id": "left",
         "brand": "Acme",

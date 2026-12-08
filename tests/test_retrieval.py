@@ -105,7 +105,6 @@ def test_external_encoder_builds_dense_index():
     assert index.search([1, 0], k=1, query_id="a1")[0]["offer_id"] == "a2"
 
 
-
 def test_retrieval_text_uses_only_brand_title_and_description() -> None:
     from product_resolution.retrieval.common import offer_text
 
@@ -127,8 +126,13 @@ def test_retrieval_text_uses_only_brand_title_and_description() -> None:
     assert "title: Router X100" in text
     assert "description: Wi-Fi 7 128 GB" in text
     for forbidden in (
-        "different-category", "different-type", "OTHER-999", "999 TB",
-        "metadata", "0.01", "JPY",
+        "different-category",
+        "different-type",
+        "OTHER-999",
+        "999 TB",
+        "metadata",
+        "0.01",
+        "JPY",
     ):
         assert forbidden not in text
 
