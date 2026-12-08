@@ -15,7 +15,7 @@ from product_resolution.classical.normalization import (
     normalized_edit_similarity,
     token_jaccard,
 )
-from product_resolution.schema import PairwiseExample, offer_to_features
+from product_resolution.schema import Offer, PairwiseExample, offer_to_features
 
 FEATURE_NAMES = (
     "brand_exact",
@@ -38,6 +38,8 @@ FEATURE_NAMES = (
     "description_missing_right",
     "price_missing_left",
     "price_missing_right",
+    "currency_missing_left",
+    "currency_missing_right",
     "price_currency_compatible",
     "price_absolute_difference",
     "price_relative_difference",
@@ -112,6 +114,8 @@ def pair_features(pair: PairwiseExample) -> dict[str, float]:
         "description_missing_right": float(not right_description),
         "price_missing_left": float(left_price is None),
         "price_missing_right": float(right_price is None),
+        "currency_missing_left": float(not left.price_currency),
+        "currency_missing_right": float(not right.price_currency),
         "price_currency_compatible": float(compatible_currency),
         "price_absolute_difference": price_abs,
         "price_relative_difference": price_rel,
@@ -127,10 +131,13 @@ def build_structured_features(examples: Iterable[PairwiseExample]) -> np.ndarray
 def original_values(pair: PairwiseExample) -> dict[str, dict[str, str | None]]:
     """Return original offer attribute values for audit output, never model inputs."""
 
-    def values(offer: object) -> dict[str, str | None]:
+    def values(offer: Offer) -> dict[str, str | None]:
         return {
-            key: getattr(offer, key)
-            for key in ("brand", "title", "description", "price", "price_currency")
+            "brand": offer.brand,
+            "title": offer.title,
+            "description": offer.description,
+            "price": offer.price,
+            "price_currency": offer.price_currency,
         }
 
     return {"left": values(pair.left), "right": values(pair.right)}
