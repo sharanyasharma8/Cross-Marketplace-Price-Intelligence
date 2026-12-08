@@ -131,8 +131,7 @@ class DenseIndex:
             ranked = [
                 (int(row_index), float(score))
                 for row_index, score in zip(indices[0], scores[0], strict=True)
-                if 0 <= int(row_index) < len(self.ids)
-                and self.ids[int(row_index)] not in blocked
+                if 0 <= int(row_index) < len(self.ids) and self.ids[int(row_index)] not in blocked
             ]
         else:
             scores = self.vectors @ query[0]
