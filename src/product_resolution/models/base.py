@@ -99,7 +99,7 @@ class TransformerModule(nn.Module):
     ) -> tuple[nn.Module, Any]:
         if backbone is None or tokenizer is None:
             try:
-                from transformers import AutoConfig, AutoModel, AutoTokenizer
+                from transformers import AutoConfig, AutoModel, AutoTokenizer  # type: ignore[import-untyped]
             except ImportError as exc:
                 raise RuntimeError(
                     "Loading a saved Transformer requires transformers; "
