@@ -4,127 +4,136 @@ A reproducible product entity-resolution and historical offer-price research pro
 
 ## Project pipeline
 
-The system is organized into separable stages:
+The system connects these components:
 
-1. Acquire and validate the official benchmark partitions.
-2. Canonicalize product text and construct the allow-listed identity representation.
-3. Generate a compact candidate set with lexical, rule-based or dense retrieval.
-4. Score candidate pairs with a trained pair scorer.
-5. Calibrate match probabilities using validation data.
-6. Route predictions to automatic match, manual review or reject.
-7. Build product clusters and measure clustering quality.
+1. Acquire and validate benchmark partitions.
+2. Canonicalize product text and build the identity-only feature representation.
+3. Generate candidates with lexical, rule-based or dense retrieval.
+4. Score candidate pairs with a Transformer cross-encoder or classical pairwise baseline.
+5. Calibrate match probabilities on validation data.
+6. Route scores to automatic match, manual review or reject.
+7. Build product clusters and evaluate clustering quality.
 8. Aggregate observed offer prices by resolved entity and currency.
 
-WDC Products is the pairwise/multiclass product-identity benchmark used for model training and resolution evaluation. WDC Block is the separate cross-table candidate-generation benchmark used to evaluate blocking coverage, candidate depth and comparison reduction. Their results must not be merged into one score.
+WDC Products is the pairwise/multiclass product-identity benchmark for training and resolution evaluation. WDC Block is a separate cross-table candidate-generation benchmark for blocking coverage, candidate depth and comparison reduction. Their results answer different questions and must not be combined into one score.
 
 ## Setup
 
 Python 3.11 and 3.12 are exercised in CI. Python 3.13 is supported by the package metadata.
 
-~~~bash
-uv lock
-uv sync --locked --extra dev
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked mypy
-uv run --locked pytest
-~~~
+The repository's base environment and required development tools are installed from the checked-in `uv.lock`:
 
-Optional extras:
-
-~~~bash
-uv sync --locked --extra dev --extra models
-uv sync --locked --extra dev --extra faiss
+```bash
 uv sync --locked --extra dev --extra monitoring
-~~~
+```
 
-The models extra provides the optional PyTorch/Transformers runtime for the Transformer workstream. Faiss and psutil remain optional; NumPy exact dense retrieval and standard-library memory reporting are available without them.
+For the full classical and Transformer implementation, install the pinned CPU runtime dependencies using the same source separation exercised in CI:
+
+```bash
+uv pip install --python .venv/bin/python -r requirements-runtime.lock
+uv pip install --python .venv/bin/python --no-deps \
+  --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
+  -r requirements-transformer.lock
+```
+
+Then run the project checks without resynchronizing away those explicitly installed runtime packages:
+
+```bash
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync mypy
+uv run --no-sync pytest
+```
+
+Faiss and psutil are optional. NumPy exact dense retrieval and standard-library memory reporting remain available without them. The Transformer model checkpoint defaults to `distilbert-base-uncased`; its immutable revision can be set in the model configuration.
 
 ## Data acquisition and validation
 
 Download an official WDC Products configuration:
 
-~~~bash
-uv run --locked python scripts/download_wdc.py --dataset 80pair
-uv run --locked python scripts/download_wdc.py --dataset 80multi
-~~~
+```bash
+uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+uv run --no-sync python scripts/download_wdc.py --dataset 80multi
+```
 
-The downloader records the source URL, retrieval timestamp, byte size and local SHA-256. It validates ZIP integrity, rejects unsafe extraction paths and never rewrites the official split assignments. Raw archives and extracted rows remain outside version control.
+The downloader records the source URL, retrieval timestamp, byte size and local SHA-256. It validates ZIP integrity, rejects unsafe extraction paths and preserves the official split assignments. Raw archives and extracted rows remain outside version control.
 
-The typed contract lives in src/product_resolution/schema.py:
+The typed contract lives in `src/product_resolution/schema.py`:
 
-- Offer stores offer_id, identity attributes, price, price_currency and product_entity_id.
-- PairwiseExample and MulticlassExample retain labels and split metadata separately.
-- OfferFeatures is the only model feature type.
-- offer_to_features(offer, profile="identity") includes brand, title and description only.
+- `Offer` stores `offer_id`, identity attributes, price, `price_currency` and `product_entity_id`.
+- `PairwiseExample` and `MulticlassExample` retain labels and split metadata separately.
+- `OfferFeatures` is the predictive feature type.
+- `offer_to_features(offer, profile="identity")` includes brand, title and description only.
 
-product_entity_id, source cluster_id, pair IDs, labels, hard-negative flags, unseen flags, source fields and split metadata are evaluation/training metadata, not predictive features.
+Legacy mappings with `id`, `cluster_id` or `priceCurrency` are resolved to the canonical offer fields. Identifiers, product clusters, pair IDs, labels, hard-negative flags, unseen flags, source fields and split metadata are metadata, not predictive features.
 
 ## WDC Block small retrieval benchmark
 
-After obtaining the official small archive:
+Run against the official small archive:
 
-~~~bash
-uv run --locked python scripts/run_wdc_block_small.py \
+```bash
+uv run --no-sync python scripts/run_wdc_block_small.py \
   --output reports/metrics/wdc_block_small.json
-~~~
+```
 
-Or provide a local archive:
+Or provide a previously downloaded archive:
 
-~~~bash
-uv run --locked python scripts/run_wdc_block_small.py \
+```bash
+uv run --no-sync python scripts/run_wdc_block_small.py \
   --archive data/raw/wdc_block/wdcproducts80cc20rnd050un_block_s_train_s.zip \
   --output reports/metrics/wdc_block_small.json
-~~~
+```
 
-The runner evaluates TF-IDF, BM25, BM25 with character trigrams and rule blocking. Candidate depth is selected on validation data using the configured pair-completeness target, then evaluated on the test population. Dense retrieval is exposed through the encoder interface and should only be reported once a trained encoder is available.
+The runner evaluates TF-IDF, BM25, BM25 with character trigrams and rule blocking. Candidate depth is selected using validation pair completeness, then evaluated once on the test population. Results include Recall@K, mean query recall, MRR, candidate precision, pair completeness, reduction ratio, candidate counts, index time and memory measurements when available. The runner writes JSON results, a Markdown report and a provenance manifest.
 
-## WDC Products pairwise resolution experiment
+Dense retrieval uses the separate Transformer bi-encoder interface. It is only an empirical benchmark result when a trained encoder and the relevant catalogue/query data have actually been run.
 
-The integration runner loads the official typed partitions, validates them, passes only identity-feature pairs and labels into a scorer factory, calibrates logits on validation, selects the three-way decision thresholds on validation, then evaluates the test partition and its product clusters.
+## WDC Products Transformer training and pairwise evaluation
 
-Create a JSON manifest with the paths for one benchmark configuration:
+Create a JSON manifest containing the paths for one official benchmark configuration:
 
-~~~json
+```json
 {
   "train": "data/raw/wdc-products/extracted/80pair/train.json.gz",
   "validation": "data/raw/wdc-products/extracted/80pair/validation.json.gz",
   "test": "data/raw/wdc-products/extracted/80pair/test_seen.json.gz"
 }
-~~~
+```
 
-Run with a scorer factory supplied by the model package:
+Run the integrated workflow:
 
-~~~bash
-uv run --locked python scripts/run_pairwise_experiment.py \
+```bash
+uv run --no-sync python scripts/run_pairwise_experiment.py \
   --manifest config/pairwise_manifest.json \
-  --scorer-factory product_resolution.models.adapter:build_scorer \
+  --model-config configs/models/transformer_wdc_80_small.json \
   --corner-case-percent 80 \
   --development-size small \
   --evaluation seen \
   --calibration temperature \
   --seed 2026
-~~~
+```
 
-The scorer factory contract is:
+The CLI loads and validates train and validation first, trains the bi-encoder and cross-encoder, selects checkpoints by validation PR-AUC, and loads the saved pairwise scorer. Only after training/checkpoint selection finishes does it load the official test partition. Calibration and three-way decision thresholds are fitted on validation predictions; the frozen model, calibrator and decision policy are then evaluated on test.
 
-~~~python
-build_scorer(training_feature_pairs, *, artifact_dir, seed) -> scorer
-scorer.score_pairs(feature_pairs) -> sequence[float]
-~~~
+The training API has no test-partition parameter. The scorer interface accepts only pairs of identity-profile `OfferFeatures` and returns raw logits. Identifiers, entity IDs, labels, source metadata, price and currency are not passed to model inference.
 
-Each training item is (left_features, right_features, label). Each scoring item is (left_features, right_features). Both feature objects are OfferFeatures produced with the identity profile; identifiers, product clusters, labels, source metadata, price and currency are not passed to the scorer. The factory is responsible for fitting/saving the model and returning a compatible scorer. The model implementation is supplied by the separate model workstream.
+The output report includes benchmark provenance, calibration metrics, decision-policy costs and thresholds, automatic-match/review/reject counts, selective pairwise metrics, risk-coverage, clustering metrics and currency-separated observed price summaries.
 
-Calibration and decision thresholds are fit on validation data only. The final test partition is scored once, after those choices are frozen. The report includes calibration, selective pairwise and clustering metrics, error examples and currency-separated historical prices.
+## Classical pairwise baselines
+
+The classical implementation includes exact-match rules, word and character TF-IDF, Logistic Regression, Random Forest, XGBoost and interpretable pairwise features. Its runner and configuration support the official WDC Products pairwise benchmark variants. Use validation data for model/threshold selection and the official test partition for final reporting only. The classical models are comparison baselines, not substitutes for the Transformer encoders.
 
 ## Experiment outputs and provenance
 
-Generated reports belong under reports/; model checkpoints and run artifacts belong under artifacts/. Both are ignored by Git except for their .gitkeep placeholders. Save source-file SHA-256 values, benchmark configuration, random seeds, model configuration and threshold assumptions alongside every real run.
+Generated reports belong under `reports/`; model checkpoints and run artifacts belong under `artifacts/`. Raw dataset files, generated embeddings, indexes, model checkpoints and large prediction dumps remain outside version control.
 
-Raw dataset files, generated embeddings, indexes, model checkpoints and large prediction dumps remain outside version control.
+For each real run, retain the benchmark configuration, split source paths and SHA-256 values, random seed, model/checkpoint identifier, calibration method, threshold costs and selected thresholds, clustering method, runtime and output paths.
 
-Do not report synthetic fixture metrics as official benchmark results. Do not claim a benchmark was executed unless the official files were loaded and the run completed.
+Do not report synthetic fixture metrics as official benchmark results. Do not claim a benchmark or training run completed unless the official files were loaded and the run actually finished.
 
-## Current execution limitations
+## Verification status and limits
 
-The integration interfaces for retrieval, calibration, clustering, price aggregation and pairwise experiment orchestration are present. A reviewable models/transformer-matching branch and evaluation/wdc-block-small branch are still required before a complete trained-Transformer and real WDC Block evaluation can be claimed. The WDC Block runner has synthetic tests, but its real archive schema and performance remain unverified until the official archive is downloaded and run.
+Automated tests use lightweight synthetic fixtures and offline tiny Transformer modules. They verify interfaces, feature leakage boundaries, training/evaluation separation, calibration, clustering and price aggregation; they do not establish official benchmark performance.
+
+The WDC Block and WDC Products official archives must still be acquired and used to create empirical reports before any real-data performance claim is made. The CI workflow verifies installation, Ruff, strict mypy and the offline test suite on Python 3.11 and 3.12.
