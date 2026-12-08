@@ -51,6 +51,7 @@ def benchmark_configs() -> list[BenchmarkConfig]:
         for evaluation in EVALUATIONS
     ]
 
+
 def select_benchmark_configs(
     evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
 ) -> list[BenchmarkConfig]:

@@ -37,7 +37,11 @@ def main() -> None:
     )
     args = parser.parse_args()
     model_config = json.loads(args.config.read_text(encoding="utf-8"))
-    seed_values = args.seeds if args.seeds is not None else ",".join(map(str, model_config.get("seeds", SEEDS)))
+    seed_values = (
+        args.seeds
+        if args.seeds is not None
+        else ",".join(map(str, model_config.get("seeds", SEEDS)))
+    )
     try:
         seeds = tuple(int(value.strip()) for value in seed_values.split(",") if value.strip())
     except ValueError:
