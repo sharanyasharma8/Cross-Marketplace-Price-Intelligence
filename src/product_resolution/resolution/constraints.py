@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -17,11 +18,24 @@ _DIMENSION_RE = re.compile(
 _PACK_RE = re.compile(r"\b(\d+)\s*(?:pack|packs|pieces|piece|pcs|count)\b", re.I)
 
 
+def _normalise_optional(value: Any) -> str | None:
+    if value is None or isinstance(value, (Mapping, list, tuple, set)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    text = str(value).strip()
+    if not text or text.lower() in {"nan", "none", "null", "<na>", "nat", "n/a", "na"}:
+        return None
+    return re.sub(r"[^a-z0-9]+", "", normalise_text(text))
+
+
 def _text(record: Any) -> str:
-    return " ".join(
-        str(get_value(record, field, "") or "")
-        for field in ("title", "description", "specifications", "attributes")
-    )
+    values = []
+    for field in ("title", "description", "specifications", "attributes"):
+        value = get_value(record, field)
+        if isinstance(value, str) and value.strip():
+            values.append(value.strip())
+    return " ".join(values)
 
 
 def _explicit(record: Any, name: str) -> set[str]:
@@ -34,7 +48,11 @@ def _explicit(record: Any, name: str) -> set[str]:
         values = list(value)
     else:
         values = [value]
-    return {re.sub(r"[^a-z0-9]+", "", normalise_text(item)) for item in values if str(item).strip()}
+    return {
+        cleaned
+        for item in values
+        if (cleaned := _normalise_optional(item)) is not None
+    }
 
 
 def _values(record: Any, field: str, pattern: re.Pattern[str]) -> set[str]:
@@ -42,7 +60,8 @@ def _values(record: Any, field: str, pattern: re.Pattern[str]) -> set[str]:
     if values:
         return values
     return {
-        re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in pattern.findall(_text(record))
+        re.sub(r"[^a-z0-9]+", "", normalise_text(value))
+        for value in pattern.findall(_text(record))
     }
 
 
@@ -75,8 +94,8 @@ def compatibility_conflicts(left: Any, right: Any) -> list[str]:
         if left_values and right_values and not left_values.intersection(right_values):
             conflicts.append(name)
     for name in ("product_type", "variant"):
-        left_value = normalise_text(get_value(left, name))
-        right_value = normalise_text(get_value(right, name))
+        left_value = _normalise_optional(get_value(left, name)) or ""
+        right_value = _normalise_optional(get_value(right, name)) or ""
         if left_value and right_value and left_value != right_value:
             conflicts.append(name)
     return conflicts

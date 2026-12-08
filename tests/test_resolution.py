@@ -126,3 +126,25 @@ def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
     )
     assert groups["small"] == groups["bridge"]
     assert groups["large"] != groups["small"]
+
+
+
+def test_missing_non_finite_identity_attributes_are_not_contradictions():
+    import math
+
+    left = {
+        "id": "a",
+        "title": "Acme Phone",
+        "model_number": float("nan"),
+        "capacity": float("nan"),
+        "product_type": float("nan"),
+    }
+    right = {
+        "id": "b",
+        "title": "Acme Phone 128GB",
+        "model_number": None,
+        "capacity": "128GB",
+        "product_type": "phone",
+    }
+    assert compatibility_conflicts(left, right) == []
+    assert math.isnan(left["model_number"])
