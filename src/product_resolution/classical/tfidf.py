@@ -117,11 +117,7 @@ class TfidfFeatureBuilder:
         if not self.fitted:
             raise RuntimeError("TF-IDF vectorizers must be fitted on training examples first")
         columns: list[np.ndarray] = []
-        kinds = (
-            ("word", "character")
-            if self.feature_mode == "hybrid"
-            else (self.feature_mode,)
-        )
+        kinds = ("word", "character") if self.feature_mode == "hybrid" else (self.feature_mode,)
         for field in FIELDS:
             left_values = [_field_text(pair.left, field) for pair in examples]
             right_values = [_field_text(pair.right, field) for pair in examples]
