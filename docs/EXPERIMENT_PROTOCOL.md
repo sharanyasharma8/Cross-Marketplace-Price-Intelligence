@@ -35,7 +35,7 @@ Report validation and test Brier score, log loss, expected calibration error and
 
 Construct predicted match edges only from automatic-match decisions. Resolve clusters using the selected clustering method and identity compatibility constraints. Compare predicted clusters with ground-truth product entities using B-cubed, pairwise precision/recall/F1, purity and completeness; retain representative false-merge and fragmentation examples.
 
-Aggregate observed offer prices only within (resolved_entity_id, currency) groups. Do not combine different currencies or describe historical observations as live prices.
+Aggregate observed offer prices only within (resolved_entity_id, currency) groups. Do not infer price movement, live tracking, or seller-level comparisons unless reliable timestamps or seller identifiers are present in the source data.
 
 ## Reproducibility and provenance
 
