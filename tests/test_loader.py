@@ -96,7 +96,11 @@ def test_load_multiclass_rejects_non_boolean_unseen(tmp_path: Path) -> None:
 
     config = BenchmarkConfig("multiclass", 20)
     with pytest.raises(ValueError, match="unseen must be boolean"):
-        load_multiclass(write_rows(tmp_path / "bad.jsonl", [{**MULTI, "unseen": "false"}]), config, "test")
+        load_multiclass(
+            write_rows(tmp_path / "bad.jsonl", [{**MULTI, "unseen": "false"}]),
+            config,
+            "test",
+        )
 
 
 def test_loader_rejects_task_mismatch(tmp_path: Path, config: BenchmarkConfig) -> None:
