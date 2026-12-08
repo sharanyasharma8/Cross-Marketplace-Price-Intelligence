@@ -115,21 +115,12 @@ def _validate_pairwise_splits(
     errors.extend(validate_evaluation_config(train, test, benchmark.evaluation, validation))
 
     offer_sets = {
-        name: {
-            offer.offer_id
-            for row in rows
-            for offer in (row.left, row.right)
-        }
+        name: {offer.offer_id for row in rows for offer in (row.left, row.right)}
         for name, rows in partitions.items()
     }
-    pair_ids = {
-        name: {row.pair_id for row in rows} for name, rows in partitions.items()
-    }
+    pair_ids = {name: {row.pair_id for row in rows} for name, rows in partitions.items()}
     pair_keys = {
-        name: {
-            tuple(sorted((row.left.offer_id, row.right.offer_id)))
-            for row in rows
-        }
+        name: {tuple(sorted((row.left.offer_id, row.right.offer_id))) for row in rows}
         for name, rows in partitions.items()
     }
     overlaps: dict[str, dict[str, int]] = {}
@@ -165,9 +156,7 @@ def _validate_pairwise_splits(
     }
 
 
-def _enrich_cluster_errors(
-    metrics: dict[str, Any], offers: list[Offer]
-) -> dict[str, Any]:
+def _enrich_cluster_errors(metrics: dict[str, Any], offers: list[Offer]) -> dict[str, Any]:
     lookup = {offer.offer_id: offer for offer in offers}
     for error_type in ("incorrect_merges", "fragmented_entities"):
         for example in metrics["error_examples"][error_type]:
@@ -197,9 +186,7 @@ def evaluate_tfidf_resolution(
     if not train or not validation or not test:
         raise ValueError("Train, validation and test must all be non-empty.")
     benchmark = train[0].metadata.config
-    split_integrity_audit = _validate_pairwise_splits(
-        train, validation, test, benchmark
-    )
+    split_integrity_audit = _validate_pairwise_splits(train, validation, test, benchmark)
 
     model = fit_tfidf_model(
         train,
@@ -387,9 +374,7 @@ def run(
         splits["validation"],
         splits["test"],
         seed=seed,
-        c_values=tuple(
-            float(value) for value in tfidf_settings.get("c_values", (0.1, 1, 10))
-        ),
+        c_values=tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1, 10))),
         word_ngram_range=tuple(
             int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))
         ),
@@ -429,9 +414,7 @@ def run(
             for name, rows in splits.items()
         },
         "split_source_sha256": {
-            name: sorted(
-                {row.metadata.source_sha256 for row in rows if row.metadata.source_sha256}
-            )
+            name: sorted({row.metadata.source_sha256 for row in rows if row.metadata.source_sha256})
             for name, rows in splits.items()
         },
         "source_file_sha256": {path: _sha256(Path(path)) for path in source_paths},
