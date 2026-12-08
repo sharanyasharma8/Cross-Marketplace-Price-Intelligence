@@ -15,7 +15,13 @@ from typing import Any
 
 import pandas as pd
 
-from product_resolution.data.wdc_block import download_wdc_block, load_wdc_block
+from product_resolution.data.wdc_block import (
+    WDCBlockData,
+    _normalise_offers,
+    _normalise_pairs,
+    _read_archive,
+    download_wdc_block,
+)
 from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.metrics import evaluate_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
@@ -98,6 +104,71 @@ def _source_file_hashes() -> dict[str, str]:
         "uv.lock",
     )
     return {name: _sha256(root / name) for name in paths}
+
+
+def _load_candidate_benchmark_data(archive_path: Path) -> tuple[WDCBlockData, dict[str, int]]:
+    """Load WDC Block while auditing, rather than rejecting, cross-split pair reuse.
+
+    The official pair files can repeat a labelled pair across partitions. Candidate
+    generation does not fit on pair labels; labels are validated against the source
+    entity IDs and the overlap is retained as provenance. Within-split duplicate
+    rows and inconsistent pair labels remain errors.
+    """
+    tables = _read_archive(archive_path)
+    table_a = _normalise_offers(tables["table_a"], "table A")
+    table_b = _normalise_offers(tables["table_b"], "table B")
+    train = _normalise_pairs(tables["train"], "train")
+    validation = _normalise_pairs(tables["validation"], "validation")
+    test = _normalise_pairs(tables["test"], "test")
+
+    ids_a = set(table_a["offer_id"].astype(str))
+    ids_b = set(table_b["offer_id"].astype(str))
+    split_frames = {"train": train, "validation": validation, "test": test}
+    split_pairs: dict[str, set[tuple[str, str]]] = {}
+    pair_labels: dict[tuple[str, str], int] = {}
+    for name, pairs in split_frames.items():
+        if not set(pairs["left_id"].astype(str)).issubset(ids_a):
+            raise ValueError(f"{name} contains left IDs absent from table A.")
+        if not set(pairs["right_id"].astype(str)).issubset(ids_b):
+            raise ValueError(f"{name} contains right IDs absent from table B.")
+        if pairs.duplicated(["left_id", "right_id"]).any():
+            raise ValueError(f"{name} contains duplicate pair rows within its split.")
+        pair_set = set(
+            zip(pairs["left_id"].astype(str), pairs["right_id"].astype(str), strict=True)
+        )
+        split_pairs[name] = pair_set
+        for row in pairs.itertuples(index=False):
+            pair = (str(row.left_id), str(row.right_id))
+            previous = pair_labels.get(pair)
+            if previous is not None and previous != int(row.label):
+                raise ValueError(f"{name} contains a pair with a conflicting label across splits.")
+            pair_labels[pair] = int(row.label)
+
+    cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)
+    cluster_b = table_b.set_index(table_b["offer_id"].astype(str))["cluster_id"].astype(str)
+    for name, pairs in split_frames.items():
+        for row in pairs.itertuples(index=False):
+            same_entity = cluster_a.loc[str(row.left_id)] == cluster_b.loc[str(row.right_id)]
+            if int(same_entity) != int(row.label):
+                raise ValueError(f"{name} contains a label inconsistent with offer cluster IDs.")
+
+    overlaps = {
+        "train_validation": len(split_pairs["train"] & split_pairs["validation"]),
+        "train_test": len(split_pairs["train"] & split_pairs["test"]),
+        "validation_test": len(split_pairs["validation"] & split_pairs["test"]),
+    }
+    data = WDCBlockData(
+        table_a=table_a,
+        table_b=table_b,
+        train=train,
+        validation=validation,
+        test=test,
+        archive_path=archive_path,
+        archive_sha256=_sha256(archive_path),
+        dataset_size="small",
+        development_size="small",
+    )
+    return data, overlaps
 
 
 def _render_report(results: dict[str, Any]) -> str:
@@ -238,7 +309,7 @@ def run(
         }
         source_verification = "unverified_local_archive"
 
-    data = load_wdc_block(archive_path, dataset_size="small", development_size="small")
+    data, split_pair_overlap_counts = _load_candidate_benchmark_data(archive_path)
     table_a = data.table_a.to_dict(orient="records")
     table_b = data.table_b.to_dict(orient="records")
 
@@ -272,6 +343,7 @@ def run(
             "validation_query_ids": len(validation_queries),
             "test_query_ids": len(test_queries),
             "validation_test_query_overlap_before_partition": overlap_query_count,
+            "cross_split_pair_overlap_counts": split_pair_overlap_counts,
             "overlapping_query_assignment_policy": "sha256_sorted_alternation",
             "source_manifest": source_manifest,
             "validation_target_pair_completeness": validation_target,
@@ -293,6 +365,8 @@ def run(
             "single ranked result set.",
             "Test data is evaluated once after validation selection and is not used for "
             "parameter, method, or depth selection.",
+            "Exact pair rows reused across source pair splits are audited and counted; "
+            "labels are checked against source entity IDs and never used to fit retrieval. ",
             "Any left-side query IDs reused across the source validation and test pair "
             "files are assigned to exactly one query population using deterministic "
             "SHA-256 ordering and alternating assignment; no pair labels are consulted.",
@@ -432,6 +506,7 @@ def run(
             "test_used_for_selection": False,
             "validation_test_query_policy": "sha256_sorted_alternation_for_overlapping_left_ids",
             "overlapping_source_query_ids_partitioned": overlap_query_count,
+            "cross_split_pair_overlap_counts": split_pair_overlap_counts,
             "train_pairs_used_for_fitting": False,
         },
         "execution": {
