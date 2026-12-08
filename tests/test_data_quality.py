@@ -46,11 +46,27 @@ def _pair(
     return PairwiseExample(pair_id, left, right, label, hard, metadata, {})
 
 
-def _valid_splits() -> dict[str, list[PairwiseExample]]:
+def _valid_splits(
+    config: BenchmarkConfig | None = None,
+) -> dict[str, list[PairwiseExample]]:
     return {
-        "train": [_pair("train", "a#b", "a", "b", "p1", "p2", 0)],
-        "validation": [_pair("validation", "c#d", "c", "d", "p1", "p2", 0)],
-        "test": [_pair("test", "e#f", "e", "f", "p1", "p1", 1, right_brand=None)],
+        "train": [_pair("train", "a#b", "a", "b", "p1", "p2", 0, config=config)],
+        "validation": [
+            _pair("validation", "c#d", "c", "d", "p1", "p2", 0, config=config)
+        ],
+        "test": [
+            _pair(
+                "test",
+                "e#f",
+                "e",
+                "f",
+                "p1",
+                "p1",
+                1,
+                right_brand=None,
+                config=config,
+            )
+        ],
     }
 
 
@@ -182,6 +198,48 @@ def test_report_distinguishes_hard_and_random_negative_rows() -> None:
         "hard_negative": 1,
         "random_negative": 1,
     }
+
+
+@pytest.mark.parametrize(
+    ("evaluation", "test_left_entity", "test_right_entity", "expected_seen_fraction"),
+    [
+        ("seen", "p1", "p1", 1.0),
+        ("half-seen", "p1", "p3", 0.5),
+        ("unseen", "p3", "p3", 0.0),
+    ],
+)
+def test_report_checks_seen_half_seen_and_unseen_membership(
+    evaluation: str,
+    test_left_entity: str,
+    test_right_entity: str,
+    expected_seen_fraction: float,
+) -> None:
+    config = BenchmarkConfig("pairwise", 80, "small", evaluation)  # type: ignore[arg-type]
+    splits = _valid_splits(config)
+    splits["test"] = [
+        _pair(
+            "test",
+            "e#f",
+            "e",
+            "f",
+            test_left_entity,
+            test_right_entity,
+            int(test_left_entity == test_right_entity),
+            config=config,
+        )
+    ]
+    report = build_data_quality_report(splits, config, {}, [])
+    membership = report["evaluation_membership"]
+    assert membership["seen_entity_fraction"] == expected_seen_fraction
+    assert membership["membership_passed"] is True
+
+
+def test_profile_reports_offer_ids_with_conflicting_entity_identifiers() -> None:
+    first = _pair("train", "a#b", "a", "b", "p1", "p1", 1)
+    conflicting = _pair("train", "a#c", "a", "c", "different", "p2", 0)
+    profile = profile_dataset([first, conflicting])
+    assert profile["conflicting_offer_id_count"] == 1
+    assert profile["conflicting_offer_ids"] == ["a"]
 
 
 def test_data_quality_report_identifies_cross_split_offer_details() -> None:
