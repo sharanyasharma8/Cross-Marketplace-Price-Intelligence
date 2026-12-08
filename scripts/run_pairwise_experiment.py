@@ -1,77 +1,129 @@
-"""Run one reproducible WDC Products pairwise scoring experiment."""
+"""Train the Transformer models, calibrate on validation and evaluate the test split."""
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
-from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
+from product_resolution.models.common import TransformerModelConfig
+from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
+from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.reproducibility import setup_logging
-from product_resolution.schema import BenchmarkConfig
-from product_resolution.validation import raise_for_errors, validate_splits
+from product_resolution.schema import BenchmarkConfig, PairwiseExample
+from product_resolution.validation import (
+    raise_for_errors,
+    validate_pairwise,
+    validate_split_overlap,
+    validate_splits,
+)
 
 
-def _load_callable(specification: str) -> Callable[..., Any]:
-    module_name, separator, function_name = specification.partition(":")
-    if not separator:
-        raise ValueError("Scorer factory must use package.module:function syntax.")
-    module = importlib.import_module(module_name)
-    factory = getattr(module, function_name)
-    if not callable(factory):
-        raise TypeError(f"{specification} is not callable.")
-    return factory
+def _load_split(path: Path, config: BenchmarkConfig, split: str) -> list[PairwiseExample]:
+    rows = load_pairwise(path, config, split=split)
+    if not all(isinstance(row, PairwiseExample) for row in rows):
+        raise TypeError(f"The {split} partition did not contain pairwise examples.")
+    return rows
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--scorer-factory", required=True)
+    parser.add_argument(
+        "--model-config",
+        type=Path,
+        default=Path("configs/models/transformer_wdc_80_small.json"),
+    )
     parser.add_argument("--corner-case-percent", type=int, choices=(20, 50, 80), default=80)
     parser.add_argument("--development-size", choices=("small", "medium", "large"), default="small")
     parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="seen")
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--artifact-dir", type=Path, default=Path("artifacts/models/pairwise"))
+    parser.add_argument("--seed", type=int)
     parser.add_argument(
-        "--output", type=Path, default=Path("reports/metrics/pairwise_resolution.json")
+        "--artifact-dir",
+        type=Path,
+        default=Path("artifacts/transformer/wdc_80_small"),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("reports/metrics/pairwise_resolution.json"),
     )
     args = parser.parse_args()
     setup_logging()
 
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    manifest: dict[str, Any] = json.loads(args.manifest.read_text(encoding="utf-8"))
     for split in ("train", "validation", "test"):
         if split not in manifest:
             parser.error(f"Manifest is missing the {split!r} file path.")
-    config = BenchmarkConfig(
+
+    benchmark = BenchmarkConfig(
         task="pairwise",
         corner_case_percent=args.corner_case_percent,
         development_size=args.development_size,
         evaluation=args.evaluation,
     )
-    train = load_pairwise(Path(manifest["train"]), config, split="train")
-    validation = load_pairwise(Path(manifest["validation"]), config, split="validation")
-    test = load_pairwise(Path(manifest["test"]), config, split="test")
+    model_settings = json.loads(args.model_config.read_text(encoding="utf-8"))
+    dataset_settings = model_settings["dataset"]
+    expected_dataset = {
+        "task": benchmark.task,
+        "corner_case_percent": benchmark.corner_case_percent,
+        "development_size": benchmark.development_size,
+        "evaluation": benchmark.evaluation,
+    }
+    if any(dataset_settings.get(key) != value for key, value in expected_dataset.items()):
+        raise ValueError(
+            "The model configuration dataset settings must match the selected benchmark."
+        )
+
+    # Training sees only the official train and validation partitions.
+    train = _load_split(Path(manifest["train"]), benchmark, "train")
+    validation = _load_split(Path(manifest["validation"]), benchmark, "validation")
+    training_errors = validate_pairwise(train)
+    training_errors.extend(validate_pairwise(validation))
+    training_errors.extend(validate_split_overlap(train, validation, "validation"))
+    raise_for_errors(training_errors)
+
+    transformer_config = TransformerModelConfig(**model_settings["model"])
+    training_config = TrainingConfig(**model_settings["training"])
+    if args.seed is not None:
+        training_config = replace(training_config, seed=args.seed)
+    if transformer_config.batch_size != training_config.batch_size:
+        transformer_config = replace(transformer_config, batch_size=training_config.batch_size)
+
+    training_summary = train_transformer_models(
+        train,
+        validation,
+        output_dir=args.artifact_dir,
+        transformer_config=transformer_config,
+        training_config=training_config,
+    )
+    scorer = TransformerPairwiseScorer.load_pretrained(
+        args.artifact_dir / "pairwise_scorer"
+    )
+
+    # The test partition is opened only after model fitting and checkpoint selection finish.
+    test = _load_split(Path(manifest["test"]), benchmark, "test")
     raise_for_errors(validate_splits(train, validation, test, args.evaluation))
 
-    scorer_factory = _load_callable(args.scorer_factory)
     result = run_pairwise_experiment(
         train,
         validation,
         test,
-        scorer_factory,
-        artifact_dir=args.artifact_dir,
+        scorer,
+        artifact_dir=args.artifact_dir / "evaluation",
         output_path=args.output,
-        seed=args.seed,
+        seed=training_config.seed,
         calibration_method=args.calibration,
     )
     print(
         json.dumps(
             {
+                "training_summary": training_summary,
                 "output": str(args.output),
                 "benchmark": result["benchmark"],
                 "decision_policy": result["decision_policy"],
