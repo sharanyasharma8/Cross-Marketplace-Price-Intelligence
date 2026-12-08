@@ -1,6 +1,6 @@
 # Cross-Marketplace Price Intelligence
 
-A reproducible product entity-resolution and historical offer-price research project built around the official WDC Products and WDC Block benchmarks.
+A reproducible product entity-resolution and observed marketplace offer-price research project built around the official WDC Products and WDC Block benchmarks.
 
 ## Project pipeline
 
