@@ -117,6 +117,7 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         str(output),
         manifest_output=str(manifest),
         report_output=str(report),
+        validation_target=0.9,
     )
 
     assert output.exists()
@@ -126,6 +127,10 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     saved_manifest = json.loads(manifest.read_text(encoding="utf-8"))
     assert saved_results["dataset"]["source_verification"] == "unverified_local_archive"
     assert saved_manifest["source_verification"] == "unverified_local_archive"
+    assert saved_manifest["protocol"]["validation_target_pair_completeness"] == 0.9
+    assert saved_manifest["source_file_sha256"]["scripts/run_wdc_block_small.py"]
+    assert saved_manifest["source_file_sha256"]["src/product_resolution/data/wdc_block.py"]
+    assert saved_results["dataset"]["validation_target_pair_completeness"] == 0.9
     assert saved_manifest["outputs"]["results_json_sha256"]
     assert saved_manifest["outputs"]["report_markdown_sha256"]
     assert "origin has not been independently verified" in report.read_text(encoding="utf-8")
@@ -167,3 +172,12 @@ def test_wdc_runner_records_query_level_holdout_partition(tmp_path):
     assert result["dataset"]["overlapping_query_assignment_policy"] == "sha256_sorted_alternation"
     assert result["dataset"]["validation_query_ids"] > 0
     assert result["dataset"]["test_query_ids"] > 0
+
+
+def test_wdc_runner_rejects_invalid_validation_target(tmp_path):
+    import pytest
+
+    archive = tmp_path / "sample.zip"
+    _synthetic_archive(archive)
+    with pytest.raises(ValueError, match="validation_target"):
+        run(str(archive), str(tmp_path / "results.json"), validation_target=float("nan"))
