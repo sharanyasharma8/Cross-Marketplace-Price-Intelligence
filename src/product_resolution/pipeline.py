@@ -102,7 +102,8 @@ def run_resolution_pipeline(
             if existing is not None:
                 if _offer_snapshot_signature(existing) != _offer_snapshot_signature(candidate):
                     raise ValueError(
-                        f"Offer ID {candidate_id!r} has conflicting snapshots across retrieval results."
+                        f"Offer ID {candidate_id!r} has conflicting snapshots "
+                        "across retrieval results."
                     )
             else:
                 offer_map[candidate_id] = candidate
