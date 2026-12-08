@@ -18,6 +18,7 @@ from product_resolution.models.common import (
     offer_identity_text,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
+from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.models.training import (
     TrainingConfig,
     _positive_class_weight,
@@ -524,3 +525,47 @@ def test_training_report_contains_data_and_checkpoint_hashes(tmp_path: Path) -> 
         assert result["models"][name]["checkpoint_manifest_sha256"]
         assert report["models"][name]["checkpoint_manifest_sha256"]
     assert report["dataset_provenance"]["train"]["source_sha256"] == ["train-digest"]
+
+
+def test_end_to_end_dense_retrieval_reranking_and_price_resolution(
+    tmp_path: Path,
+) -> None:
+    train = [_pair("train", index, index % 2) for index in range(6)]
+    validation = [_pair("validation", index, index % 2) for index in range(6)]
+    test = [_pair("test", index, index % 2) for index in range(6)]
+
+    class IdentityScorer:
+        def score_pairs(self, pairs):
+            return [
+                6.0 if left.title == right.title else -6.0
+                for left, right in pairs
+            ]
+
+    torch.manual_seed(151)
+    encoder = TransformerBiEncoder(TinyBackbone(), TinyTokenizer(), _model_config())
+    scorer = IdentityScorer()
+    output_path = tmp_path / "reports" / "pairwise_resolution.json"
+    result = run_pairwise_experiment(
+        train,
+        validation,
+        test,
+        scorer,
+        artifact_dir=tmp_path / "evaluation_artifacts",
+        output_path=output_path,
+        bi_encoder=encoder,
+        candidate_k=100,
+    )
+
+    dense = result["retrieval_resolution"]
+    assert dense["retrieval"]["positive_test_pairs"] == 3
+    assert dense["retrieval"]["positive_test_pairs_retrieved"] == 3
+    assert dense["retrieval"]["positive_pair_recall_at_k"] == pytest.approx(1.0)
+    assert dense["entity_resolution"]["clustering_metrics"]["offer_count"] == 12
+    assert dense["entity_resolution"]["historical_currency_separated_prices"]
+    assert (tmp_path / "evaluation_artifacts" / "calibrator.json").is_file()
+    assert (tmp_path / "evaluation_artifacts" / "decision_policy.json").is_file()
+    manifest_path = Path(result["reproducibility_manifest"])
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["test_used_for_selection"] is False
+    assert manifest["report_sha256"]
+    assert output_path.is_file()
