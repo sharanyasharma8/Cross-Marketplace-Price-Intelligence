@@ -26,10 +26,6 @@ def _tokens(text: str, with_trigrams: bool) -> list[str]:
 
 class BM25Index:
     def __init__(self, k1: float = 1.5, b: float = 0.75, with_trigrams: bool = False) -> None:
-        if not math.isfinite(k1) or k1 <= 0:
-            raise ValueError("BM25 k1 must be finite and positive.")
-        if not math.isfinite(b) or not 0 <= b <= 1:
-            raise ValueError("BM25 b must be finite and between 0 and 1.")
         self.k1 = k1
         self.b = b
         self.with_trigrams = with_trigrams

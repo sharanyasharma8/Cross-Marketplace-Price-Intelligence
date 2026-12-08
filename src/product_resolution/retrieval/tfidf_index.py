@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Sequence
 from typing import Any
@@ -21,16 +20,8 @@ class TfidfIndex:
         char_weight: float = 0.4,
         max_features: int = 100_000,
     ) -> None:
-        if (
-            not math.isfinite(word_weight)
-            or not math.isfinite(char_weight)
-            or word_weight < 0
-            or char_weight < 0
-            or word_weight + char_weight <= 0
-        ):
-            raise ValueError("TF-IDF weights must be finite, non-negative and have a positive sum.")
-        if max_features < 1:
-            raise ValueError("max_features must be positive.")
+        if word_weight < 0 or char_weight < 0 or word_weight + char_weight == 0:
+            raise ValueError("TF-IDF weights must be non-negative and have a positive sum.")
         self.word_weight = word_weight
         self.char_weight = char_weight
         self.max_features = max_features
@@ -102,14 +93,9 @@ class TfidfIndex:
             return []
         count = min(k, len(allowed))
         candidates = np.asarray(allowed, dtype=np.int64)
-        # A full ordering makes ties at the k-th boundary deterministic as well.
-        ranked = sorted(candidates.tolist(), key=lambda i: (-float(scores[i]), self.ids[i]))[
-            :count
-        ]
+        local = np.argpartition(scores[candidates], -count)[-count:]
+        ranked = sorted(candidates[local], key=lambda i: (-float(scores[i]), self.ids[i]))
         return [make_result(self.records[i], scores[i]) for i in ranked]
 
     def search_many(self, queries: Sequence[Any], k: int = 10) -> dict[str, list[dict[str, Any]]]:
-        query_ids = [offer_id(query) for query in queries]
-        if len(query_ids) != len(set(query_ids)):
-            raise ValueError("Query offers must have unique IDs.")
-        return {query_id: self.search(query, k=k) for query_id, query in zip(query_ids, queries, strict=True)}
+        return {offer_id(query): self.search(query, k=k) for query in queries}

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -33,23 +32,18 @@ def get_value(record: Any, name: str, default: Any = None) -> Any:
 
 
 def offer_id(record: Any) -> str:
-    """Return a non-empty canonical offer identifier."""
-    value = _feature_text(get_value(record, "offer_id"))
+    """Return the canonical offer identifier from either supported record shape."""
+    value = get_value(record, "offer_id")
     if value is None:
-        raise ValueError("Each offer must contain a non-empty 'offer_id' or 'id'.")
-    return value
+        raise ValueError("Each offer must contain 'offer_id' or 'id'.")
+    return str(value)
 
 
 def _feature_text(value: Any) -> str | None:
-    """Convert scalar feature values while treating common null sentinels as missing."""
-    if value is None or isinstance(value, (Mapping, list, tuple, set)):
-        return None
-    if isinstance(value, float) and not math.isfinite(value):
+    if value is None:
         return None
     text = str(value).strip()
-    if not text or text.lower() in {"nan", "none", "null", "<na>", "nat"}:
-        return None
-    return text
+    return text or None
 
 
 def identity_features(record: Any) -> OfferFeatures:
@@ -102,26 +96,14 @@ def normalise_text(value: Any) -> str:
 
 
 def unique_records(records: Sequence[Any]) -> tuple[list[Any], list[str]]:
-    """Keep the first identical-ID record, rejecting conflicting identity payloads.
-
-    Non-identity metadata (for example price observations) may differ between
-    duplicate rows. Retrieval text may not: silently selecting one conflicting
-    title or brand would make index contents dependent on input order.
-    """
-    seen: dict[str, str] = {}
-    unique: list[Any] = []
-    ids: list[str] = []
+    seen: set[str] = set()
+    unique = []
+    ids = []
     for record in records:
         record_id = offer_id(record)
-        signature = normalise_text(offer_text(record))
-        previous = seen.get(record_id)
-        if previous is not None:
-            if previous != signature:
-                raise ValueError(
-                    f"Duplicate offer ID {record_id!r} has conflicting retrieval features."
-                )
+        if record_id in seen:
             continue
-        seen[record_id] = signature
+        seen.add(record_id)
         unique.append(record)
         ids.append(record_id)
     return unique, ids

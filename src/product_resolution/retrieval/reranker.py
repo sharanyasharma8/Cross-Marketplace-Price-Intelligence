@@ -84,40 +84,60 @@ def evaluate_reranking(
     k_values: Sequence[int] = (1, 5, 10, 20, 50),
     match_threshold: float = 0.5,
 ) -> dict[str, Any]:
-    """Compare candidate recall before/after reranking on the same query population."""
+    """Compare retrieval before/after reranking and report pair denominators.
+
+    Only rows with known candidate entity IDs contribute to supervised precision,
+    recall and F1. Every scored candidate pair, labelled or not, contributes to
+    the computation-reduction denominator.
+    """
     from sklearn.metrics import precision_recall_fscore_support
 
-    from product_resolution.retrieval.common import get_value
+    from product_resolution.retrieval.common import get_value, unique_records
     from product_resolution.retrieval.metrics import evaluate_retrieval
 
     before = evaluate_retrieval(queries, candidates, retrieved, k_values=k_values)
     after = evaluate_retrieval(queries, candidates, reranked, k_values=k_values)
-    candidate_by_id = {offer_id(item): item for item in candidates}
-    y_true = []
-    y_pred = []
+    unique_candidates, candidate_ids = unique_records(candidates)
+    candidate_by_id = dict(zip(candidate_ids, unique_candidates, strict=True))
+    query_ids = [offer_id(query) for query in queries]
+    if len(query_ids) != len(set(query_ids)):
+        raise ValueError("Query offers must have unique IDs.")
+
+    total_possible = sum(
+        len(candidate_by_id) - int(query_id in candidate_by_id) for query_id in query_ids
+    )
+    scored_pair_ids: set[tuple[str, str]] = set()
+    y_true: list[int] = []
+    y_pred: list[int] = []
     for query in queries:
         query_id = offer_id(query)
-        true_cluster = get_value(query, "product_entity_id")
-        if true_cluster is None:
-            continue
+        true_cluster = get_value(query, "cluster_id")
+        seen: set[str] = set()
         for row in reranked.get(query_id, ()):
-            candidate_id = str(row.get("offer_id", ""))
-            candidate = candidate_by_id.get(candidate_id)
-            if candidate is None:
+            candidate_id = str(row.get("offer_id", row.get("id", ""))).strip()
+            if not candidate_id or candidate_id == query_id or candidate_id in seen:
                 continue
-            candidate_cluster = get_value(candidate, "product_entity_id")
-            if candidate_cluster is None:
+            if candidate_id not in candidate_by_id:
+                raise ValueError(
+                    f"Reranked offer {candidate_id!r} is absent from the candidate catalogue."
+                )
+            seen.add(candidate_id)
+            scored_pair_ids.add((query_id, candidate_id))
+            candidate_cluster = get_value(candidate_by_id[candidate_id], "cluster_id")
+            if true_cluster is None or candidate_cluster is None:
                 continue
             y_true.append(int(str(candidate_cluster) == str(true_cluster)))
             score = float(row.get("match_probability", row.get("score", 0.0)))
             y_pred.append(int(score >= match_threshold))
-    precision, recall, f1, _ = (
-        precision_recall_fscore_support(y_true, y_pred, average="binary", zero_division=0)
-        if y_true
-        else (0.0, 0.0, 0.0, None)
-    )
-    total_possible = len(queries) * len(candidates)
-    scored_pairs = len(y_true)
+
+    if y_true:
+        precision, recall, f1, _ = precision_recall_fscore_support(
+            y_true, y_pred, average="binary", zero_division=0
+        )
+    else:
+        precision, recall, f1 = 0.0, 0.0, 0.0
+
+    scored_pairs = len(scored_pair_ids)
     return {
         "candidate_generation": before,
         "reranked_retrieval": after,
@@ -125,10 +145,14 @@ def evaluate_reranking(
             "precision": float(precision),
             "recall": float(recall),
             "f1": float(f1),
-            "pairs_scored": scored_pairs,
+            "labelled_pairs": len(y_true),
+            "scored_candidate_pairs": scored_pairs,
+            "labelled_pair_denominator": len(y_true),
         },
         "comparisons_avoided": max(0, total_possible - scored_pairs),
         "comparison_reduction_ratio": (
             1.0 - scored_pairs / total_possible if total_possible else 0.0
         ),
+        "possible_non_self_comparisons": total_possible,
+        "scored_pair_denominator": total_possible,
     }
