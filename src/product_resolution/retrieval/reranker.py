@@ -108,9 +108,8 @@ def evaluate_reranking(
     Pairwise classification treats score values as probabilities; callers
     using raw logits should provide a calibrated match_probability field.
     """
-    from sklearn.metrics import precision_recall_fscore_support
-
     from product_resolution.retrieval.metrics import evaluate_retrieval
+    from sklearn.metrics import precision_recall_fscore_support
 
     if not math.isfinite(match_threshold) or not 0 <= match_threshold <= 1:
         raise ValueError("match_threshold must be finite and between 0 and 1.")
