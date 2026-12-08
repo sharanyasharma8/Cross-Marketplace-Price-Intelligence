@@ -2,6 +2,7 @@
 
 install:
 	uv sync --locked --no-dev
+	uv pip install --python .venv/bin/python -r requirements-runtime.lock
 	uv pip install --python .venv/bin/python -r requirements-dev.lock
 
 test:
