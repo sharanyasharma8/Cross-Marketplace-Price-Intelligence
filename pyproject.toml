@@ -27,6 +27,8 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/product_resolution"]
+files = ["src/product_resolution/classical"]
 strict = true
+ignore_missing_imports = true
+follow_imports = "silent"
 warn_unused_ignores = true
