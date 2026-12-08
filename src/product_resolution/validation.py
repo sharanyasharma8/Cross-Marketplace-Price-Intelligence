@@ -65,7 +65,10 @@ def validate_pairwise(rows: Sequence[PairwiseExample]) -> list[str]:
         expected = f"{row.left.offer_id}#{row.right.offer_id}"
         if row.pair_id != expected:
             errors.append(f"pair_id does not match offer identifiers: {row.pair_id}")
-        key = tuple(sorted((row.left.offer_id, row.right.offer_id)))
+        left_id, right_id = row.left.offer_id, row.right.offer_id
+        key = (
+            (left_id, right_id) if left_id <= right_id else (right_id, left_id)
+        )
         if key in seen_pairs:
             errors.append(f"duplicate offer pair: {key}")
         seen_pairs.add(key)
