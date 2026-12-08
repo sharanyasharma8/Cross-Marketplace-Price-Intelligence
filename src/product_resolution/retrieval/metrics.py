@@ -159,6 +159,7 @@ def benchmark_search(
     }
     return results, stats
 
+
 def evaluate_labeled_retrieval(
     queries: Sequence[Any],
     candidates: Sequence[Any],
