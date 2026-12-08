@@ -23,6 +23,16 @@ EXPECTED_ARCHIVE = "wdcproducts80cc20rnd050un_block_s_train_s.zip"
 VALIDATION_TARGET = 0.995
 VALIDATION_MAX_K = 50
 REPORT_K_VALUES = (1, 5, 10, 20)
+EXPECTED_SMALL_PROFILE = {
+    "table_a_records": 5_000,
+    "table_b_records": 5_000,
+    "train_positive_pairs": 266,
+    "train_negative_pairs": 408,
+    "validation_positive_pairs": 133,
+    "validation_negative_pairs": 203,
+    "test_positive_pairs": 500,
+    "test_negative_pairs": 4_000,
+}
 
 
 def _sha256(path: Path) -> str:
@@ -83,6 +93,10 @@ def _render_report(results: dict[str, Any]) -> str:
             f"{dataset['train_pairs']:,} / {dataset['validation_pairs']:,} / "
             f"{dataset['test_pairs']:,}"
         ),
+        f"- Positive / negative pairs (train): {dataset['pair_label_counts']['train']['positive']:,} / {dataset['pair_label_counts']['train']['negative']:,}",
+        f"- Positive / negative pairs (validation): {dataset['pair_label_counts']['validation']['positive']:,} / {dataset['pair_label_counts']['validation']['negative']:,}",
+        f"- Positive / negative pairs (test): {dataset['pair_label_counts']['test']['positive']:,} / {dataset['pair_label_counts']['test']['negative']:,}",
+        f"- Official small-profile check: {dataset['official_small_profile_status']}",
         f"- Validation / test query IDs: {dataset['validation_query_ids']:,} / {dataset['test_query_ids']:,}",
         "",
         "## Results at the validation-selected depth",
@@ -140,6 +154,7 @@ def _render_report(results: dict[str, Any]) -> str:
     lines.extend(f"- {note}" for note in results["notes"])
     lines.extend(
         [
+            "- The documented WDC Block offer schema (id, brand, title, description, price, priceCurrency, cluster_id) is checked by the loader; raw input column names are preserved in the provenance manifest.",
             "- All retrieval indexes are fitted only on Table B offer records. The pairwise train split is loaded and integrity-checked, but these four candidate generators are unsupervised and do not fit on pair labels.",
             "- Offer IDs and cluster IDs are excluded from retrieval text. Cluster IDs are used only by the evaluation metrics to establish relevance.",
             "- Validation chooses the smallest K from 1–50 meeting the 99.5% pair-completeness target; if none meets it, K=50 is reported with the target marked unmet.",
@@ -175,6 +190,11 @@ def run(
         archive_path, source_manifest = download_wdc_block(
             dataset_size="small", development_size="small", force=force_download
         )
+        if source_manifest.get("source_verified") is not True:
+            raise RuntimeError(
+                "The cached WDC Block archive has no verified download provenance. "
+                "Re-download the official archive before benchmarking."
+            )
         source_verification = "official_download"
     else:
         archive_path = Path(archive)
@@ -189,6 +209,41 @@ def run(
     )
     table_a = data.table_a.to_dict(orient="records")
     table_b = data.table_b.to_dict(orient="records")
+
+    pair_label_counts = {
+        split: {
+            "positive": int((frame["label"] == 1).sum()),
+            "negative": int((frame["label"] == 0).sum()),
+        }
+        for split, frame in (
+            ("train", data.train),
+            ("validation", data.validation),
+            ("test", data.test),
+        )
+    }
+    observed_profile = {
+        "table_a_records": len(table_a),
+        "table_b_records": len(table_b),
+        "train_positive_pairs": pair_label_counts["train"]["positive"],
+        "train_negative_pairs": pair_label_counts["train"]["negative"],
+        "validation_positive_pairs": pair_label_counts["validation"]["positive"],
+        "validation_negative_pairs": pair_label_counts["validation"]["negative"],
+        "test_positive_pairs": pair_label_counts["test"]["positive"],
+        "test_negative_pairs": pair_label_counts["test"]["negative"],
+    }
+    official_profile_status = "not_asserted_for_local_archive"
+    if archive_path.name == EXPECTED_ARCHIVE:
+        mismatches = {
+            key: {"expected": expected, "observed": observed_profile.get(key)}
+            for key, expected in EXPECTED_SMALL_PROFILE.items()
+            if observed_profile.get(key) != expected
+        }
+        if mismatches:
+            raise ValueError(
+                "The archive filename matches WDC Block small/small, but its "
+                f"record or split profile does not: {mismatches}"
+            )
+        official_profile_status = "passed"
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
@@ -222,6 +277,17 @@ def run(
             "validation_query_ids": len(validation_queries),
             "test_query_ids": len(test_queries),
             "source_manifest": source_manifest,
+            "official_small_profile_status": official_profile_status,
+            "expected_small_profile": EXPECTED_SMALL_PROFILE,
+            "observed_small_profile": observed_profile,
+            "pair_label_counts": pair_label_counts,
+            "input_schema_columns": {
+                "table_a": list(data.table_a.columns),
+                "table_b": list(data.table_b.columns),
+                "train": list(data.train.columns),
+                "validation": list(data.validation.columns),
+                "test": list(data.test.columns),
+            },
         },
         "methods": {},
         "notes": [
@@ -351,6 +417,19 @@ def run(
             "file_name": archive_path.name,
             "sha256": data.archive_sha256,
             "size_bytes": archive_path.stat().st_size,
+        },
+        "dataset_profile": {
+            "expected_small_profile": EXPECTED_SMALL_PROFILE,
+            "observed_small_profile": observed_profile,
+            "status": official_profile_status,
+            "pair_label_counts": pair_label_counts,
+            "input_schema_columns": {
+                "table_a": list(data.table_a.columns),
+                "table_b": list(data.table_b.columns),
+                "train": list(data.train.columns),
+                "validation": list(data.validation.columns),
+                "test": list(data.test.columns),
+            },
         },
         "protocol": {
             "retrieval_features": ["brand", "title", "description"],
