@@ -9,7 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from run_wdc_block_small import _disjoint_query_ids, _namespace_offers, run
 
 
-def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
+def _synthetic_archive(
+    path: Path,
+    overlap_test_query: bool = False,
+    misleading_cluster_ids: bool = False,
+) -> None:
     frames = {
         "tableA.csv": pd.DataFrame(
             [
@@ -73,6 +77,9 @@ def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
             ]
         ),
     }
+    if misleading_cluster_ids:
+        frames["tableB.csv"].loc[frames["tableB.csv"]["id"] == 2, "cluster_id"] = 999
+
     if overlap_test_query:
         frames["tableB.csv"] = pd.concat(
             [
@@ -197,3 +204,22 @@ def test_wdc_table_id_namespaces_prevent_false_self_match_filtering():
     found = TfidfIndex().fit(catalogue).search(query, k=1)
     assert query["offer_id"] == "A:65"
     assert found[0]["offer_id"] == "B:65"
+
+
+def test_wdc_benchmark_uses_explicit_pair_labels_not_cluster_id_equality(tmp_path):
+    archive = tmp_path / "misleading-cluster-ids.zip"
+    _synthetic_archive(archive, misleading_cluster_ids=True)
+    result = run(
+        str(archive),
+        str(tmp_path / "results.json"),
+        validation_target=1.0,
+    )
+    audit = result["dataset"]["pair_label_cluster_id_audit"]
+    assert audit["cluster_id_label_disagreements"] == 2
+    assert audit["cluster_id_comparison_is_diagnostic_only"] is True
+    assert result["dataset"]["validation_target_pair_completeness"] == 1.0
+    assert all(
+        item["validation_target_reached"] is True
+        and item["validation_pair_completeness_at_selected_k"] == 1.0
+        for item in result["methods"].values()
+    )
