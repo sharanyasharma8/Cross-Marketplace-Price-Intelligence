@@ -624,6 +624,21 @@ def run_variant(
         )
         write_json(rule_dir / "metrics.json", _json_safe(test_metrics))
         write_json(rule_dir / "validation_metrics.json", _json_safe(validation_metrics))
+        exact_errors = error_examples(
+            test,
+            labels_test,
+            test_prediction.astype(float),
+            0.5,
+        )
+        write_json(rule_dir / "error_examples.json", exact_errors)
+        write_json(
+            rule_dir / "representative_errors_for_manual_review.json",
+            representative_errors(exact_errors, limit_per_type=10),
+        )
+        write_json(
+            rule_dir / "negative_diagnostics.json",
+            negative_diagnostics(test, labels_test, test_prediction.astype(float), 0.5),
+        )
         curve = precision_recall_data(labels_test, test_prediction.astype(float))
         write_json(rule_dir / "precision_recall_curve.json", curve)
         _save_pr_curve(rule_dir / "precision_recall_curve.png", curve)
@@ -848,6 +863,58 @@ def run_benchmark_matrix(
         try:
             for split in ("train", "validation", "test"):
                 split_rows[split] = load_split(config, split)
+        except Exception as error:
+            statuses.append(
+                {
+                    "configuration": config.__dict__,
+                    "status": "incomplete",
+                    "partition_rows": {
+                        name: len(rows) if name in split_rows else None
+                        for name in ("train", "validation", "test")
+                    },
+                    "error": f"{type(error).__name__}: {error}",
+                    "split_sha256": {
+                        name: sorted(
+                            {
+                                item.metadata.source_sha256
+                                for item in rows
+                                if item.metadata.source_sha256
+                            }
+                        )
+                        for name, rows in split_rows.items()
+                    },
+                }
+            )
+            continue
+
+        split_provenance = _split_provenance(
+            split_rows["train"],
+            split_rows["validation"],
+            split_rows["test"],
+        )
+        archive_provenance = _archive_provenance(config, split_provenance)
+        integrity_errors = validate_splits(
+            split_rows["train"],
+            split_rows["validation"],
+            split_rows["test"],
+            config.evaluation,
+        )
+        if integrity_errors:
+            statuses.append(
+                {
+                    "configuration": config.__dict__,
+                    "status": "integrity_failed",
+                    "partition_rows": {
+                        name: len(rows) for name, rows in split_rows.items()
+                    },
+                    "archive_provenance": archive_provenance,
+                    "dataset_provenance": split_provenance,
+                    "integrity_errors": integrity_errors,
+                }
+            )
+            continue
+
+        try:
             result = run_variant(
                 config,
                 split_rows["train"],
@@ -866,28 +933,20 @@ def run_benchmark_matrix(
                         name: len(rows) for name, rows in split_rows.items()
                     },
                     "archive_provenance": result["archive_provenance"],
+                    "dataset_provenance": result["dataset_provenance"],
                 }
             )
         except Exception as error:
             statuses.append(
                 {
                     "configuration": config.__dict__,
-                    "status": "blocked",
+                    "status": "execution_failed",
                     "partition_rows": {
-                        name: len(rows) if name in split_rows else None
-                        for name in ("train", "validation", "test")
+                        name: len(rows) for name, rows in split_rows.items()
                     },
+                    "archive_provenance": archive_provenance,
+                    "dataset_provenance": split_provenance,
                     "error": f"{type(error).__name__}: {error}",
-                    "split_sha256": {
-                        name: sorted(
-                            {
-                                item.metadata.source_sha256
-                                for item in rows
-                                if item.metadata.source_sha256
-                            }
-                        )
-                        for name, rows in split_rows.items()
-                    },
                 }
             )
 
