@@ -117,21 +117,39 @@ def _kind(name: str) -> str | None:
 
 
 def _read_archive(archive: Path) -> dict[str, pd.DataFrame]:
-    found: dict[str, pd.DataFrame] = {}
+    members_by_kind: dict[str, list[str]] = {}
     with zipfile.ZipFile(archive) as zipped:
-        csv_names = [name for name in zipped.namelist() if name.lower().endswith(".csv")]
+        csv_names = [
+            name for name in zipped.namelist() if name.lower().endswith(".csv")
+        ]
         for name in csv_names:
             kind = _kind(name)
-            if kind and kind not in found:
-                with zipped.open(name) as file:
-                    found[kind] = pd.read_csv(file)
-    required = {"table_a", "table_b", "train", "validation", "test"}
-    missing = required - set(found)
-    if missing:
-        raise ValueError(
-            f"WDC Block archive is missing expected CSV tables: {sorted(missing)}. "
-            f"Found: {sorted(found)}"
-        )
+            if kind:
+                members_by_kind.setdefault(kind, []).append(name)
+
+        ambiguous = {
+            kind: sorted(names)
+            for kind, names in members_by_kind.items()
+            if len(names) > 1
+        }
+        if ambiguous:
+            raise ValueError(
+                "WDC Block archive contains multiple CSV members for the same "
+                f"table/split; refusing to select one ambiguously: {ambiguous}"
+            )
+
+        required = {"table_a", "table_b", "train", "validation", "test"}
+        missing = required - set(members_by_kind)
+        if missing:
+            raise ValueError(
+                f"WDC Block archive is missing expected CSV tables: {sorted(missing)}. "
+                f"Found: {sorted(members_by_kind)}"
+            )
+
+        found: dict[str, pd.DataFrame] = {}
+        for kind, names in members_by_kind.items():
+            with zipped.open(names[0]) as file:
+                found[kind] = pd.read_csv(file)
     return found
 
 
@@ -187,7 +205,11 @@ def _label_value(value: Any) -> int:
     raise ValueError(f"Unrecognised WDC Block pair label: {value!r}")
 
 
-def load_wdc_block(archive: str | Path, dataset_size: str = "small", development_size: str = "small") -> WDCBlockData:
+def load_wdc_block(
+    archive: str | Path,
+    dataset_size: str = "small",
+    development_size: str = "small",
+) -> WDCBlockData:
     archive = Path(archive)
     if not archive.exists():
         raise FileNotFoundError(archive)
@@ -208,18 +230,30 @@ def load_wdc_block(archive: str | Path, dataset_size: str = "small", development
             raise ValueError(f"{name} contains duplicate offer pairs.")
     split_pairs = {
         name: set(zip(frame["left_id"].astype(str), frame["right_id"].astype(str)))
-        for name, frame in (("train", train), ("validation", validation), ("test", test))
+        for name, frame in (
+            ("train", train),
+            ("validation", validation),
+            ("test", test),
+        )
     }
-    for left_name, right_name in (("train", "validation"), ("train", "test"), ("validation", "test")):
+    for left_name, right_name in (
+        ("train", "validation"),
+        ("train", "test"),
+        ("validation", "test"),
+    ):
         if split_pairs[left_name] & split_pairs[right_name]:
-            raise ValueError(f"{left_name} and {right_name} contain duplicate pair records.")
+            raise ValueError(
+                f"{left_name} and {right_name} contain duplicate pair records."
+            )
     cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)
     cluster_b = table_b.set_index(table_b["offer_id"].astype(str))["cluster_id"].astype(str)
     for name, pairs in (("train", train), ("validation", validation), ("test", test)):
         for row in pairs.itertuples(index=False):
             same_entity = cluster_a.loc[str(row.left_id)] == cluster_b.loc[str(row.right_id)]
             if int(same_entity) != int(row.label):
-                raise ValueError(f"{name} contains a label inconsistent with offer cluster IDs.")
+                raise ValueError(
+                    f"{name} contains a label inconsistent with offer cluster IDs."
+                )
     return WDCBlockData(
         table_a=table_a,
         table_b=table_b,
