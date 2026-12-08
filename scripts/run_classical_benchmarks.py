@@ -90,9 +90,7 @@ def main() -> None:
         else Path("reports/results")
     )
     report_path = args.report_path or (
-        Path("reports/CLASSICAL_UNSEEN_RESULTS.md")
-        if evaluation_modes == ("unseen",)
-        else None
+        Path("reports/CLASSICAL_UNSEEN_RESULTS.md") if evaluation_modes == ("unseen",) else None
     )
 
     def load_split(config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:
