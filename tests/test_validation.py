@@ -61,6 +61,64 @@ def test_pairwise_rejects_duplicate_pair_id() -> None:
     assert any("duplicate pair_id" in error for error in errors)
 
 
+def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
+    first = pair("a#b", "a", "b")
+    reversed_row = PairwiseExample(
+        "b#a",
+        first.right,
+        first.left,
+        1,
+        False,
+        first.metadata,
+        {},
+    )
+    errors = validate_pairwise([first, reversed_row])
+    assert any("duplicate offer pair" in error for error in errors)
+
+
+def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
+    train_row = pair("a#b", "a", "b")
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80), "test", "test", None
+    )
+    reversed_test_row = PairwiseExample(
+        "b#a",
+        train_row.right,
+        train_row.left,
+        1,
+        False,
+        test_meta,
+        {},
+    )
+    errors = validate_split_overlap(
+        [train_row],
+        [reversed_test_row],
+        "test",
+    )
+    assert any("offer overlap" in error for error in errors)
+    assert not any("pair_id overlap" in error for error in errors)
+    assert any("pair overlap" in error for error in errors)
+
+
+def test_split_overlap_detects_exact_pair_id_reuse() -> None:
+    train_row = pair("a#b", "a", "b")
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80), "test", "test", None
+    )
+    test_row = PairwiseExample(
+        train_row.pair_id,
+        train_row.left,
+        train_row.right,
+        train_row.label,
+        train_row.is_hard_negative,
+        test_meta,
+        {},
+    )
+    errors = validate_split_overlap([train_row], [test_row], "test")
+    assert any("pair_id overlap" in error for error in errors)
+    assert any("pair overlap" in error for error in errors)
+
+
 def test_pairwise_rejects_pair_id_mismatch() -> None:
     errors = validate_pairwise([pair("bad", "a", "b")])
     assert any("does not match" in error for error in errors)
