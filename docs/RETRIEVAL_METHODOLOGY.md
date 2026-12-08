@@ -12,13 +12,13 @@ The runner uses the official WDC Block small archive:
 - Source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Benchmark description: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
 
-The downloader verifies ZIP CRC integrity and records the exact archive byte count, retrieval timestamp, source URL and SHA-256 digest. The run manifest additionally hashes the benchmark runner, loader, retrieval implementation, configuration, workflow and dependency lockfile.
+The downloader verifies ZIP CRC integrity and records the exact archive byte count, retrieval timestamp, source URL and SHA-256 digest. The runner inspects all five CSV members, recording member paths, CRC32, SHA-256, columns, inferred dtypes, null counts, pair-label counts and row counts. The run manifest additionally hashes the benchmark runner, loader, retrieval implementation, configuration, workflow and dependency lockfile.
 
 The archive contains Table A, Table B and labelled train, validation and test pair files. Each index is fitted on Table B only. The matching validation/test pair labels define the known relevant A–B pairs for candidate-generation evaluation. Pair labels are not retrieval features and are not used to fit the unsupervised blockers. The train pair split is retained for archive-integrity and provenance checks, not used to fit these unsupervised methods.
 
 Table A and Table B IDs are namespaced as `A:<id>` and `B:<id>` inside the runner. This preserves the two-table identity domain for self-match filtering and joining even when the same numeric ID appears on both sides. The synthetic namespace never enters the retrieval text. Offer IDs, entity/cluster IDs, pair labels and pair IDs are excluded from retrieval features.
 
-The runner separately compares source pair labels with cross-table `cluster_id` equality and records disagreements and examples as a data diagnostic. That comparison is not used as evaluation relevance: the explicit pair labels are the benchmark's labelled A–B observations, whereas unlabelled candidate pairs must not be silently converted into negative examples.
+The source Table A and Table B `cluster_id` columns are table-local identifiers and are not compared across tables. The pair files also carry explicit binary labels; those labels define the known relevant A–B pairs for retrieval evaluation. Unlabelled candidate pairs must not be silently converted into negative examples.
 
 ### WDC Block metric definitions
 
@@ -91,4 +91,4 @@ The same run is available from **Actions → WDC Block retrieval benchmark**. It
 - WDC Block's labelled pair files cover only a subset of the full A×B space. Candidate precision is therefore labelled-subset precision with explicit coverage, not fully observed catalogue-wide precision.
 - WDC Block evaluates candidate generation; it does not by itself evaluate pairwise match decisions or final entity clusters.
 - Dense retrieval is only an empirical benchmark result when trained or otherwise controlled embeddings are supplied and actually evaluated.
-- The WDC Block `cluster_id` cross-table equality diagnostic is reported separately from the explicit pair-label relevance used for retrieval metrics.
+- Source `cluster_id` values are not compared across Table A and Table B because those identifiers are table-local. Explicit pair-file labels are the retrieval relevance ground truth.
