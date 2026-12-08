@@ -250,9 +250,7 @@ def load_wdc_block(
         for row in pairs.itertuples(index=False):
             same_entity = cluster_a.loc[str(row.left_id)] == cluster_b.loc[str(row.right_id)]
             if int(same_entity) != int(row.label):
-                raise ValueError(
-                    f"{name} contains a label inconsistent with offer cluster IDs."
-                )
+                raise ValueError(f"{name} contains a label inconsistent with offer cluster IDs.")
     return WDCBlockData(
         table_a=table_a,
         table_b=table_b,
