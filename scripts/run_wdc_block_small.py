@@ -165,9 +165,9 @@ def _load_candidate_benchmark_data(
             is_agreement = int(same_entity) == label
             agreement += int(is_agreement)
             disagreement += int(not is_agreement)
-            key = (
-                "positive_label_" if label == 1 else "negative_label_"
-            ) + ("same_cluster" if same_entity else "different_cluster")
+            key = ("positive_label_" if label == 1 else "negative_label_") + (
+                "same_cluster" if same_entity else "different_cluster"
+            )
             label_cluster_counts[key] += 1
             if not is_agreement and len(mismatch_examples) < 20:
                 mismatch_examples.append({
