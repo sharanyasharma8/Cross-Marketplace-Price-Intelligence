@@ -968,9 +968,7 @@ def run_benchmark_matrix(
                 {
                     "configuration": config.__dict__,
                     "status": "complete",
-                    "partition_rows": {
-                        name: len(rows) for name, rows in split_rows.items()
-                    },
+                    "partition_rows": {name: len(rows) for name, rows in split_rows.items()},
                     "archive_provenance": result["archive_provenance"],
                     "dataset_provenance": result["dataset_provenance"],
                 }
