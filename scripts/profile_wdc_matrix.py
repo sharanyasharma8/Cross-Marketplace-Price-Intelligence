@@ -20,7 +20,6 @@ from product_resolution.profile import build_data_quality_report, write_data_qua
 from product_resolution.reproducibility import setup_logging
 from product_resolution.schema import BenchmarkConfig
 from product_resolution.validation import validate_splits
-
 from profile_wdc import _verify_archive, _verify_partition_hashes
 
 CORNER_CASE_PERCENTS = (20, 50, 80)
@@ -275,7 +274,7 @@ def _write_matrix_summary(
             "- Configuration reports contain measured split counts, labels and source provenance.",
             "- Reports include archive and partition hashes, CRC, split overlap and membership.",
             "- Manifest checks cover URL, timestamp, size, local hash and ZIP integrity marker.",
-            "- Raw archives and extracted partitions are excluded from the report artifact and Git.",
+            "- Raw archives and extracted partitions are not uploaded or committed.",
             "- Integrity failures are recorded before the runner returns a non-zero exit code.",
         ]
     )
