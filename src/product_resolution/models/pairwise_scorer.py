@@ -16,9 +16,9 @@ from product_resolution.models.common import (
     load_huggingface_components,
     pair_identity_text,
 )
-from product_resolution.schema import Offer
+from product_resolution.schema import OfferFeatures
 
-OfferPair = tuple[Offer, Offer]
+OfferPair = tuple[OfferFeatures, OfferFeatures]
 
 
 class TransformerPairwiseScorer(TransformerModule):
