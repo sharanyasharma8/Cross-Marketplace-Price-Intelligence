@@ -55,7 +55,7 @@ FEATURE_NAMES = IDENTITY_FEATURE_NAMES
 def _price(value: str | None) -> float | None:
     if value is None:
         return None
-    cleaned = re.sub(r"[^0-9.\\-]", "", str(value).replace(",", ""))
+    cleaned = re.sub(r"[^0-9.\-]", "", str(value).replace(",", ""))
     if not cleaned or cleaned in {".", "-", "-."}:
         return None
     try:
