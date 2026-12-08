@@ -425,6 +425,13 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
             _config(), train, validation, test, tmp_path, seeds=(123,), model_config=model_config
         )
 
+    missing_exact_artifact = variant_dir / "exact_match" / "brand" / "metrics.json"
+    missing_exact_artifact.unlink()
+    with pytest.raises(FileExistsError, match="missing artifacts"):
+        run_variant(
+            _config(), train, validation, test, tmp_path, seeds=(42,), model_config=model_config
+        )
+
 
 def test_runner_rejects_offer_overlap_across_official_splits() -> None:
     train, validation, test = _splits()
@@ -508,6 +515,18 @@ def test_classical_matrix_is_declared_and_validated_from_configuration() -> None
     }
     with pytest.raises(ValueError, match="allow only"):
         benchmark_configs(unsafe_features)
+
+    incomplete_forbidden_fields = {
+        "feature_policy": {
+            "allowed_identity_fields": ["brand", "title", "description"],
+            "forbidden_predictive_fields": [
+                "offer_id", "pair_id", "label", "cluster_id", "product_entity_id",
+                "source_fields", "is_hard_negative", "price", "priceCurrency",
+            ],
+        }
+    }
+    with pytest.raises(ValueError, match="missing forbidden predictive fields"):
+        benchmark_configs(incomplete_forbidden_fields)
 
     nondeterministic_xgboost = {"xgboost": {"n_jobs": -1}}
     with pytest.raises(ValueError, match="n_jobs must be 1"):
