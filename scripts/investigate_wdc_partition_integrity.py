@@ -86,7 +86,11 @@ def _selection_errors(
             break
     normalized = re.sub(r"[^a-z0-9]+", "", source_stem)
     expected_corner = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[config.corner_case_percent]
-    expected_evaluation = EVALUATION_MARKERS[config.evaluation] if split_name == "test" else "rnd000un"
+    expected_evaluation = (
+        EVALUATION_MARKERS[config.evaluation]
+        if split_name == "test"
+        else "rnd000un"
+    )
     errors: list[str] = []
     if expected_corner not in normalized:
         errors.append(
@@ -150,8 +154,14 @@ def _partition_evidence(
         splits[split_name] = loaded_rows
         positive_count = sum(row.get("label") == 1 for row in source_rows)
         negative_count = sum(row.get("label") == 0 for row in source_rows)
-        hard_negative_count = sum(row.get("label") == 0 and row.get("is_hard_negative") is True for row in source_rows)
-        random_negative_count = sum(row.get("label") == 0 and row.get("is_hard_negative") is False for row in source_rows)
+        hard_negative_count = sum(
+            row.get("label") == 0 and row.get("is_hard_negative") is True
+            for row in source_rows
+        )
+        random_negative_count = sum(
+            row.get("label") == 0 and row.get("is_hard_negative") is False
+            for row in source_rows
+        )
         unique_offers = {str(row[key]) for row in source_rows for key in ("id_left", "id_right")}
         partition_summary[split_name] = {
             "source_file": str(source_path),
@@ -271,7 +281,11 @@ def _partition_evidence(
                 f"unordered_pair:{pair_key}"
             )
 
-    affected_rows = {key: row for key, row in sorted(row_evidence.items()) if row["overlap_reasons"]}
+    affected_rows = {
+        key: row
+        for key, row in sorted(row_evidence.items())
+        if row["overlap_reasons"]
+    }
     overlap_boundary_summary: dict[str, dict[str, Any]] = {}
     for left_name, right_name in (
         ("train", "validation"),
@@ -313,7 +327,11 @@ def _partition_evidence(
                 "file_name": path.name,
                 "relative_path": str(path),
                 "sha256": partition_summary[split_name]["source_sha256"],
-                "evaluation_marker": EVALUATION_MARKERS[config.evaluation] if split_name == "test" else "rnd000un",
+                "evaluation_marker": (
+                    EVALUATION_MARKERS[config.evaluation]
+                    if split_name == "test"
+                    else "rnd000un"
+                ),
             }
             for split_name, path in paths.items()
         },
@@ -544,7 +562,11 @@ def main() -> None:
     args = parser.parse_args()
     setup_logging()
 
-    archive_states = {name: _archive_state(args.data_dir, name) for name in ARCHIVE_NAMES if name in DATASET_NAMES}
+    archive_states = {
+        name: _archive_state(args.data_dir, name)
+        for name in ARCHIVE_NAMES
+        if name in DATASET_NAMES
+    }
     configurations: list[dict[str, Any]] = []
     partition_selection_errors: list[dict[str, str]] = []
     for corner, development_size, evaluation in product(
@@ -609,9 +631,17 @@ def main() -> None:
 
     complete = [item for item in configurations if item.get("status") != "incomplete"]
     incomplete = [item for item in configurations if item.get("status") == "incomplete"]
-    source_loader_mismatches = sum(item["counts"]["source_to_loader_identifier_mismatch_count"] or 0 for item in complete)
-    pair_construction_mismatches = sum(item["counts"]["pair_id_construction_mismatch_count"] or 0 for item in complete)
-    offer_overlap_configurations = sum(item["counts"]["offer_ids_shared_across_splits"] > 0 for item in complete)
+    source_loader_mismatches = sum(
+        item["counts"]["source_to_loader_identifier_mismatch_count"] or 0
+        for item in complete
+    )
+    pair_construction_mismatches = sum(
+        item["counts"]["pair_id_construction_mismatch_count"] or 0
+        for item in complete
+    )
+    offer_overlap_configurations = sum(
+        item["counts"]["offer_ids_shared_across_splits"] > 0 for item in complete
+    )
     archive_errors = {
         name: state["integrity_errors"]
         for name, state in archive_states.items()
