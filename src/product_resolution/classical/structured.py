@@ -11,8 +11,8 @@ from product_resolution.classical.normalization import (
     character_jaccard,
     model_numbers,
     normalize_text,
-    numeric_specs,
     normalized_edit_similarity,
+    numeric_specs,
     token_jaccard,
 )
 from product_resolution.schema import Offer, PairwiseExample, offer_to_features
