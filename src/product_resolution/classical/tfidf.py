@@ -105,10 +105,7 @@ class TfidfFeatureBuilder:
                 columns.append(similarity)
             columns.append(
                 np.asarray(
-                    [
-                        token_jaccard(a, b)
-                        for a, b in zip(left_values, right_values, strict=True)
-                    ]
+                    [token_jaccard(a, b) for a, b in zip(left_values, right_values, strict=True)]
                 )
             )
             columns.append(
@@ -161,9 +158,7 @@ def fit_tfidf_model(
     builder = TfidfFeatureBuilder.create(word_ngram_range, character_ngram_range).fit(train)
     x_train = builder.transform(train)
     x_validation = builder.transform(validation)
-    best: tuple[
-        float, float, float, LogisticRegression, float, float, dict[str, Any]
-    ] | None = None
+    best: tuple[float, float, float, LogisticRegression, float, float, dict[str, Any]] | None = None
     for c_value in c_values:
         classifier = LogisticRegression(
             C=c_value,
