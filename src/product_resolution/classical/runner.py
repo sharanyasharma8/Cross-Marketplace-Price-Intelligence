@@ -175,22 +175,28 @@ def select_benchmark_configs(
     model_config: Mapping[str, Any] | None = None,
     evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
 ) -> list[BenchmarkConfig]:
-    """Select approved modes from the unchanged, strictly validated 27-cell matrix."""
-    full_configs = benchmark_configs(model_config)
+    """Select only the nine source-integrity-approved unseen configurations."""
     if evaluation_modes is None:
-        return full_configs
-    if not evaluation_modes:
-        raise ValueError("evaluation_modes must contain at least one official mode")
-    if len(evaluation_modes) != len(set(evaluation_modes)):
-        raise ValueError("evaluation_modes must be unique")
-    unknown = set(evaluation_modes) - set(EVALUATIONS)
-    if unknown:
-        raise ValueError(f"Unsupported evaluation modes: {sorted(unknown)}")
-    requested = set(evaluation_modes)
-    selected = [config for config in full_configs if config.evaluation in requested]
-    expected = len(CORNER_CASES) * len(DEVELOPMENT_SIZES) * len(requested)
-    if len(selected) != expected:
-        raise ValueError(f"Expected {expected} selected variants, got {len(selected)}")
+        requested_modes = ("unseen",)
+    else:
+        if not evaluation_modes:
+            raise ValueError("evaluation_modes must contain the approved unseen mode")
+        if len(evaluation_modes) != len(set(evaluation_modes)):
+            raise ValueError("evaluation_modes must be unique")
+        unknown = set(evaluation_modes) - set(EVALUATIONS)
+        if unknown:
+            raise ValueError(f"Unsupported evaluation modes: {sorted(unknown)}")
+        if evaluation_modes != ("unseen",):
+            raise ValueError(
+                "Only the unseen evaluation mode is approved for scoring; "
+                "seen and half-seen partitions are blocked by source-level overlap."
+            )
+        requested_modes = ("unseen",)
+
+    full_configs = benchmark_configs(model_config)
+    selected = [config for config in full_configs if config.evaluation in requested_modes]
+    if len(selected) != 9:
+        raise ValueError(f"Expected the nine approved unseen variants, got {len(selected)}")
     return selected
 
 
@@ -1042,7 +1048,7 @@ def run_variant(
 
 def run_benchmark_matrix(
     load_split: Callable[[BenchmarkConfig, SplitName], list[PairwiseExample]],
-    output_root: Path = Path("reports/results"),
+    output_root: Path = Path("reports/results/classical_unseen"),
     seeds: tuple[int, ...] = SEEDS,
     model_config: dict[str, Any] | None = None,
     overwrite: bool = False,
@@ -1050,16 +1056,14 @@ def run_benchmark_matrix(
     archive_provenance: Mapping[str, Mapping[str, Any]] | None = None,
     report_path: Path | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Run/resume all 27 official cells or a separately signed evaluation subset."""
+    """Run/resume only the nine source-integrity-approved unseen configurations."""
     _validate_seeds(seeds)
     _validate_model_config(model_config)
     configs = select_benchmark_configs(model_config, evaluation_modes)
-    selected_modes = tuple(
-        mode for mode in EVALUATIONS if evaluation_modes is None or mode in evaluation_modes
-    )
-    is_full_matrix = evaluation_modes is None
+    selected_modes = ("unseen",)
+    is_full_matrix = False
     variants = [_variant_name(config) for config in configs]
-    expected_count = 27 if is_full_matrix else 9 * len(selected_modes)
+    expected_count = 9
     if len(configs) != expected_count:
         raise ValueError(f"Selected run expected {expected_count} variants, got {len(configs)}")
     if archive_provenance is not None:
