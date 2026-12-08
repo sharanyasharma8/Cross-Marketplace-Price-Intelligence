@@ -488,14 +488,23 @@ def _render_comparison_report(
         "- Official full-matrix configurations: 27",
         f"- Full 27-cell matrix completed: {'yes' if full_matrix and len(all_results) == 27 else 'no'}",
         f"- Random seeds: {', '.join(str(seed) for seed in seeds)}",
-        "- Test partitions are scored only after all learned-model selection and thresholds are frozen.",
+        (
+            "- Test partitions are scored only after all learned-model selection "
+            "and thresholds are frozen."
+        ),
         "",
     ]
     if not full_matrix:
         lines.extend(
             [
-                "This is an explicitly scoped subset experiment, not completion of the 27-cell matrix.",
-                "The full matrix definition remains 3 corner-case proportions × 3 development sizes × 3 evaluation modes.",
+                (
+                    "This is an explicitly scoped subset experiment, not completion "
+                    "of the 27-cell matrix."
+                ),
+                (
+                    "The full matrix definition remains 3 corner-case proportions × "
+                    "3 development sizes × 3 evaluation modes."
+                ),
                 "",
             ]
         )
@@ -504,8 +513,18 @@ def _render_comparison_report(
             [
                 "## Why unseen mode was selected",
                 "",
-                "Only the nine unseen configurations are included. The independent WDC data-quality assessment found that all nine unseen partitions pass cross-split offer/pair disjointness, while the nine seen and nine half-seen configurations contain cross-partition overlaps. Those 18 cells are excluded; no records are filtered, reassigned or regenerated.",
-                "For every selected cell, unseen entity membership is revalidated against train plus validation. Pairwise row integrity and all train/validation/test overlap checks are then repeated before any model fitting.",
+                (
+                    "Only the nine unseen configurations are included. The independent "
+                    "WDC data-quality assessment found all nine unseen partitions pass "
+                    "cross-split offer/pair disjointness. The nine seen and nine half-seen "
+                    "configurations contain cross-partition overlaps. Those 18 cells are "
+                    "excluded; no records are filtered, reassigned or regenerated."
+                ),
+                (
+                    "For each selected cell, unseen entity membership is revalidated "
+                    "against train plus validation. Pairwise row integrity and all "
+                    "train/validation/test overlap checks are repeated before fitting."
+                ),
                 "",
             ]
         )
@@ -517,7 +536,11 @@ def _render_comparison_report(
         [
             "## Held-out test comparison",
             "",
-            "| Variant | Baseline | N | Positive / negative support | Predicted positive / negative | TN / FP / FN / TP | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |",
+            (
+                "| Variant | Baseline | N | Positive / negative support | "
+                "Predicted positive / negative | TN / FP / FN / TP | "
+                "Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |"
+            ),
             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -538,8 +561,8 @@ def _render_comparison_report(
             first = runs[0]["test"] if runs else {}
             summary = model_result["summary"]
 
-            def count_summary(field: str) -> str:
-                values = [float(run["test"][field]) for run in runs]
+            def count_summary(model_runs: list[dict[str, Any]], field: str) -> str:
+                values = [float(run["test"][field]) for run in model_runs]
                 if not values:
                     return "n/a"
                 std = float(np.std(values, ddof=1)) if len(values) > 1 else 0.0
@@ -558,8 +581,10 @@ def _render_comparison_report(
             )
             lines.append(
                 f"| {variant} | {model_name} | {first.get('n_examples', 'n/a')} | "
-                f"{first.get('positive_support', 'n/a')} / {first.get('negative_support', 'n/a')} | "
-                f"{count_summary('predicted_positive')} / {count_summary('predicted_negative')} | "
+                f"{first.get('positive_support', 'n/a')} / "
+                f"{first.get('negative_support', 'n/a')} | "
+                f"{count_summary(runs, 'predicted_positive')} / "
+                f"{count_summary(runs, 'predicted_negative')} | "
                 f"{cm_summary} | "
                 + " | ".join(
                     _format_metric(summary[name]["mean"], summary[name]["std"])
@@ -582,7 +607,8 @@ def _render_comparison_report(
         lines.append(
             f"| {variant} | {_report_text(archive.get('name', 'not supplied'))} | "
             f"{_report_text(archive.get('sha256', 'not supplied'), 64)} | "
-            f"{archive.get('size_bytes', 'n/a')} | {_report_text(archive.get('zip_crc', 'not supplied'))} |"
+            f"{archive.get('size_bytes', 'n/a')} | "
+            f"{_report_text(archive.get('zip_crc', 'not supplied'))} |"
         )
     lines.extend(
         [
@@ -597,7 +623,8 @@ def _render_comparison_report(
             item = partitions.get(split, {})
             lines.append(
                 f"| {variant} | {split} | {_report_text(item.get('path', 'not supplied'))} | "
-                f"{item.get('rows', 'n/a')} | {_report_text(item.get('sha256', 'not supplied'), 64)} |"
+                f"{item.get('rows', 'n/a')} | "
+                f"{_report_text(item.get('sha256', 'not supplied'), 64)} |"
             )
 
     lines.extend(
@@ -605,9 +632,16 @@ def _render_comparison_report(
             "",
             "## Hard-negative versus random-negative diagnostics",
             "",
-            "Rates use negative test pairs as the denominator. Learned-model counts pool seeds on the same fixed test records, so those counts describe repeated model fits rather than independent observations.",
+            (
+                "Rates use negative test pairs as the denominator. Learned-model counts "
+                "pool seeds on the same fixed test records, so those counts describe "
+                "repeated model fits rather than independent observations."
+            ),
             "",
-            "| Variant | Baseline | Hard negatives: FP / N (FPR) | Random negatives: FP / N (FPR) |",
+            (
+                "| Variant | Baseline | Hard negatives: FP / N (FPR) | "
+                "Random negatives: FP / N (FPR) |"
+            ),
             "|---|---|---:|---:|",
         ]
     )
@@ -645,9 +679,18 @@ def _render_comparison_report(
             "",
             "## Actual held-out error examples",
             "",
-            "False positives are ordered by highest predicted match score; false negatives by lowest predicted match score. Learned examples retain the seed that produced the error. Diagnostic labels are heuristic review hints, not adjudicated root causes.",
+            (
+                "False positives are ordered by highest predicted match score; false "
+                "negatives by lowest predicted match score. Learned examples retain the "
+                "seed that produced the error. Diagnostic labels are heuristic review "
+                "hints, not adjudicated root causes."
+            ),
             "",
-            "| Variant | Baseline | Seed | Error | Pair ID | Score | Diagnostic | Hard negative | Left: brand / title / description | Right: brand / title / description |",
+            (
+                "| Variant | Baseline | Seed | Error | Pair ID | Score | Diagnostic | "
+                "Hard negative | Left: brand / title / description | "
+                "Right: brand / title / description |"
+            ),
             "|---|---|---:|---|---|---:|---|---|---|---|",
         ]
     )
@@ -671,7 +714,8 @@ def _render_comparison_report(
                     original = item.get("original_values", {})
                     lines.append(
                         f"| {variant} | {name} | {seed} | {error_type} | "
-                        f"{_report_text(item.get('pair_id'))} | {float(item.get('score', 0.0)):.4f} | "
+                        f"{_report_text(item.get('pair_id'))} | "
+                        f"{float(item.get('score', 0.0)):.4f} | "
                         f"{_report_text(item.get('diagnostic'))} | "
                         f"{'yes' if item.get('is_hard_negative') else 'no'} | "
                         f"{_report_side(original.get('left', {}))} | "
@@ -683,20 +727,56 @@ def _render_comparison_report(
             "",
             "## Protocol and interpretation",
             "",
-            "- Predictive inputs are limited to brand, title and description. IDs, labels, split/evaluation metadata, source metadata, prices/currency and hard-negative flags are excluded from feature builders.",
-            "- Word and character TF-IDF vocabularies are fitted on training offers only; regularization and thresholds are selected on validation.",
-            "- The existing Magellan-style structured representation feeds Random Forest and XGBoost; class weights and scale_pos_weight are derived from training labels only.",
-            "- Candidate settings and XGBoost early stopping are chosen on validation only. Test data is not passed to fitting, vocabulary construction or selection.",
-            "- All learned models and thresholds are frozen before test predictions. Exact-match rules are deterministic.",
-            "- Learned-model metrics, predicted counts and confusion cells are mean ± sample standard deviation across seeds. Exact rules are single deterministic evaluations.",
-            "- PR-AUC is average precision, not trapezoidal area. ROC-AUC is null for one-class test partitions.",
-            "- Generated error labels are heuristics. The displayed examples support human review of product variants, specification conflicts, aliases and incomplete records.",
+            (
+                "- Predictive inputs are limited to brand, title and description. IDs, labels, "
+                "split/evaluation metadata, source metadata, prices/currency and hard-negative "
+                "flags are excluded from feature builders."
+            ),
+            (
+                "- Word and character TF-IDF vocabularies are fitted on training offers only; "
+                "regularization and thresholds are selected on validation."
+            ),
+            (
+                "- The existing Magellan-style structured representation feeds Random Forest "
+                "and XGBoost; class weights and scale_pos_weight are derived from training labels."
+            ),
+            (
+                "- Candidate settings and XGBoost early stopping are chosen on validation only. "
+                "Test data is not passed to fitting, vocabulary construction or selection."
+            ),
+            (
+                "- All learned models and thresholds are frozen before test predictions. "
+                "Exact-match rules are deterministic."
+            ),
+            (
+                "- Learned-model metrics, predicted counts and confusion cells are mean ± sample "
+                "standard deviation across seeds. Exact rules are single deterministic evaluations."
+            ),
+            (
+                "- PR-AUC is average precision, not trapezoidal area. ROC-AUC is null for "
+                "one-class test partitions."
+            ),
+            (
+                "- Generated error labels are heuristics. The displayed examples support human "
+                "review of product variants, specification conflicts, aliases and incomplete records."
+            ),
             "",
             "## Limitations and reproduction",
             "",
-            "Archive digests are pinned from the independent data-quality acquisition; WDC does not publish upstream checksums. ZIP CRC, download-manifest records, extraction manifests and selected partition hashes are verified before fitting.",
-            "Three seeds provide descriptive variability estimates, not a significance test. This report excludes the 18 integrity-blocked seen/half-seen configurations and must not be represented as a completed 27-cell matrix.",
-            "Any archive, extraction or partition hash mismatch fails before fitting; no synthetic or estimated results are substituted.",
+            (
+                "Archive digests are pinned from the independent data-quality acquisition; "
+                "WDC does not publish upstream checksums. ZIP CRC, download-manifest records, "
+                "extraction manifests and selected partition hashes are verified before fitting."
+            ),
+            (
+                "Three seeds provide descriptive variability estimates, not a significance test. "
+                "This report excludes the 18 integrity-blocked seen/half-seen configurations "
+                "and must not be represented as a completed 27-cell matrix."
+            ),
+            (
+                "Any archive, extraction or partition hash mismatch fails before fitting; "
+                "no synthetic or estimated results are substituted."
+            ),
             "",
         ]
     )
