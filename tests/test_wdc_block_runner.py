@@ -8,6 +8,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from run_wdc_block_small import _disjoint_query_ids, run
 
+
 def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
     frames = {
         "tableA.csv": pd.DataFrame(

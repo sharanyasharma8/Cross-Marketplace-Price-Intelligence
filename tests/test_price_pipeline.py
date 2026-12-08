@@ -2,6 +2,7 @@ from product_resolution.pipeline import run_resolution_pipeline
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.retrieval.dense_index import DenseIndex
 
+
 class SimpleRetriever:
     def __init__(self, rows):
         self.rows = rows

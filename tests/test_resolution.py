@@ -7,6 +7,7 @@ from product_resolution.resolution.clustering import (
 from product_resolution.resolution.constraints import compatibility_conflicts
 from product_resolution.resolution.graph_builder import build_match_graph
 
+
 def sample_offers():
     return [
         {"id": "a", "cluster_id": "p1", "brand": "Sony", "title": "Sony WH-1000XM5 headphones"},

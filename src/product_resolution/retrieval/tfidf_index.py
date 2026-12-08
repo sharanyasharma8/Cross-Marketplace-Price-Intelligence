@@ -13,6 +13,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from product_resolution.retrieval.common import make_result, offer_id, offer_text, unique_records
 
+
 class TfidfIndex:
     def __init__(
         self,

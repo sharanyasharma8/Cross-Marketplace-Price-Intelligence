@@ -4,6 +4,7 @@ from product_resolution.retrieval.metrics import evaluate_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
+
 def offers():
     return [
         {

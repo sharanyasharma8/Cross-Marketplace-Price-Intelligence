@@ -1,5 +1,6 @@
 from product_resolution.retrieval.reranker import evaluate_reranking, rerank_candidates
 
+
 class Scorer:
     def score_pairs(self, pairs):
         return [5.0 if left.title == right.title else -1.0 for left, right in pairs]
