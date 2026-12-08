@@ -13,7 +13,7 @@ import numpy as np
 
 from product_resolution.classical.evaluation import binary_metrics, error_examples
 from product_resolution.classical.tfidf import fit_tfidf_model
-from product_resolution.download import download_archive, extract_archive
+from product_resolution.download import extract_archive
 from product_resolution.loader import load_benchmark_split
 from product_resolution.price_intelligence.aggregation import aggregate_prices
 from product_resolution.resolution.cluster_metrics import clustering_metrics
@@ -268,8 +268,8 @@ def run(
         raise FileNotFoundError(
             "Expected the official 80pair.zip archive. Run scripts/download_wdc.py --dataset 80pair first."
         )
-    extracted = data_dir / "extracted"
-    if not extracted.exists():
+    extracted = data_dir
+    if not any(extracted.rglob("*.json")) and not any(extracted.rglob("*.json.gz")):
         extract_archive(archive, extracted)
     splits = {
         name: load_benchmark_split(extracted, config, name)
@@ -301,6 +301,7 @@ def run(
         "src/product_resolution/resolution/constraints.py",
         "src/product_resolution/resolution/graph_builder.py",
         "src/product_resolution/price_intelligence/aggregation.py",
+        ".github/workflows/wdc-products-tfidf-resolution.yml",
         str(config_path),
     ]
     result["provenance"] = {
