@@ -286,8 +286,8 @@ def evaluate_tfidf_resolution(
             "This is the existing classical TF-IDF pairwise baseline, not a Transformer result.",
             "The test partition was scored once after C and threshold selection on validation.",
             "Only threshold-positive pair predictions entered the accepted match graph.",
-            "Clustering metrics are computed over unique offers appearing in the labelled test-pair population.",
-            "Observed offer prices are summarized by predicted entity and currency only; no price-history, seller-level or FX claims are made.",
+            "Clustering metrics use unique offers in the labelled test-pair population.",
+            "Observed prices are grouped by predicted entity and currency only; no history, seller or FX claims are made.",
         ],
     }
 
@@ -303,17 +303,24 @@ def _render_report(result: dict[str, Any]) -> str:
         f"- Test pairs: {pair['pair_count']:,}",
         f"- Validation-selected threshold: {result['model']['validation_selected_threshold']:.6f}",
         f"- Selected C: {result['model']['selected_c']}",
-        f"- Precision / recall / F1: {pair['precision']:.4f} / {pair['recall']:.4f} / {pair['f1']:.4f}",
+        f"- Precision / recall / F1: {pair['precision']:.4f} / "
+        f"{pair['recall']:.4f} / {pair['f1']:.4f}",
         f"- PR-AUC / ROC-AUC: {pair['pr_auc']:.4f} / {pair['roc_auc']:.4f}",
         f"- Accepted automatic-match edges: {result['automatic_match_edge_count']:,}",
         "",
         "## Test entity clustering",
         "",
         f"- Unique test offers: {cluster['offer_count']:,}",
-        f"- B-cubed precision / recall / F1: {cluster['b_cubed_precision']:.4f} / {cluster['b_cubed_recall']:.4f} / {cluster['b_cubed_f1']:.4f}",
-        f"- Pairwise precision / recall / F1: {cluster['pairwise_precision']:.4f} / {cluster['pairwise_recall']:.4f} / {cluster['pairwise_f1']:.4f}",
-        f"- Purity / completeness: {cluster['cluster_purity']:.4f} / {cluster['cluster_completeness']:.4f}",
-        f"- False-positive cluster pairs / false-negative cluster pairs: {cluster['false_positive_pairs']:,} / {cluster['false_negative_pairs']:,}",
+        f"- B-cubed precision / recall / F1: "
+        f"{cluster['b_cubed_precision']:.4f} / {cluster['b_cubed_recall']:.4f} / "
+        f"{cluster['b_cubed_f1']:.4f}",
+        f"- Pairwise precision / recall / F1: "
+        f"{cluster['pairwise_precision']:.4f} / {cluster['pairwise_recall']:.4f} / "
+        f"{cluster['pairwise_f1']:.4f}",
+        f"- Purity / completeness: {cluster['cluster_purity']:.4f} / "
+        f"{cluster['cluster_completeness']:.4f}",
+        f"- False-positive cluster pairs / false-negative pairs: "
+        f"{cluster['false_positive_pairs']:,} / {cluster['false_negative_pairs']:,}",
         "",
         "## Representative false merges",
         "",
@@ -322,9 +329,11 @@ def _render_report(result: dict[str, Any]) -> str:
     if not merges:
         lines.append("No false-merge example was observed in the evaluated test offers.")
     for item in merges:
+        left = item["left_offer"]
+        right = item["right_offer"]
         lines.append(
-            f"- {item['left_offer_id']} ({item['left_offer'].get('brand')}: {item['left_offer'].get('title')}) "
-            f"↔ {item['right_offer_id']} ({item['right_offer'].get('brand')}: {item['right_offer'].get('title')})"
+            f"- {item['left_offer_id']} ({left.get('brand')}: {left.get('title')}) "
+            f"↔ {item['right_offer_id']} ({right.get('brand')}: {right.get('title')})"
         )
     lines.extend(["", "## Representative fragmented entities", ""])
     fragments = cluster["error_examples"]["fragmented_entities"][:10]
@@ -336,7 +345,8 @@ def _render_report(result: dict[str, Any]) -> str:
             f"↔ {item['right_offer_id']} ({item['right_offer'].get('brand')}: {item['right_offer'].get('title')})"
         )
     lines.extend(["", "## Observed offer-price summaries", ""])
-    lines.append(f"- Currency/entity summary groups: {len(result['observed_offer_price_summaries']):,}")
+    summary_count = len(result["observed_offer_price_summaries"])
+    lines.append(f"- Currency/entity summary groups: {summary_count:,}")
     lines.extend(["", "## Limitations", ""])
     lines.extend(f"- {note}" for note in result["limitations"])
     return "\n".join(lines) + "\n"
@@ -360,7 +370,7 @@ def run(
         archive = data_dir / "80pair.zip"
     if not archive.exists():
         raise FileNotFoundError(
-            "Expected the official 80pair.zip archive. Run scripts/download_wdc.py --dataset 80pair first."
+            "Expected official 80pair.zip; run scripts/download_wdc.py --dataset 80pair first."
         )
     extracted = data_dir
     if not any(extracted.rglob("*.json")) and not any(extracted.rglob("*.json.gz")):
@@ -379,8 +389,12 @@ def run(
         splits["validation"],
         splits["test"],
         seed=seed,
-        c_values=tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1, 10))),
-        word_ngram_range=tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
+        c_values=tuple(
+            float(value) for value in tfidf_settings.get("c_values", (0.1, 1, 10))
+        ),
+        word_ngram_range=tuple(
+            int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))
+        ),
         character_ngram_range=tuple(
             int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))
         ),
@@ -413,7 +427,8 @@ def run(
         "archive_bytes": archive.stat().st_size,
         "download_manifest": download_manifest.get("archives", {}).get("80pair"),
         "split_source_files": {
-            name: sorted({row.metadata.source_file for row in rows}) for name, rows in splits.items()
+            name: sorted({row.metadata.source_file for row in rows})
+            for name, rows in splits.items()
         },
         "split_source_sha256": {
             name: sorted(
