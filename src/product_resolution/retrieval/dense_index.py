@@ -18,8 +18,8 @@ class DenseIndex:
         if nlist < 1:
             raise ValueError("nlist must be positive.")
         self.nlist = nlist
-        self.faiss = None
-        self.index = None
+        self.faiss: Any | None = None
+        self.index: Any | None = None
         self.records: list[Any] = []
         self.ids: list[str] = []
         self.vectors: np.ndarray | None = None
@@ -37,7 +37,7 @@ class DenseIndex:
         norms = np.linalg.norm(values, axis=1, keepdims=True)
         if np.any(norms == 0):
             raise ValueError("Embeddings must not contain zero vectors.")
-        return values / norms
+        return np.asarray(values / norms, dtype=np.float32)
 
     def fit(self, records: Sequence[Any], embeddings: np.ndarray) -> DenseIndex:
         start = time.perf_counter()
@@ -66,17 +66,17 @@ class DenseIndex:
                 dim = self.vectors.shape[1]
                 if self.approximate and len(self.vectors) >= max(self.nlist * 10, 1000):
                     quantizer = faiss.IndexFlatIP(dim)
-                    index = faiss.IndexIVFFlat(
+                    index: Any = faiss.IndexIVFFlat(
                         quantizer, dim, self.nlist, faiss.METRIC_INNER_PRODUCT
                     )
                     index.train(self.vectors)
                     index.nprobe = min(8, self.nlist)
-                    self.index = index
                     self.backend = "faiss_ivf"
                 else:
-                    self.index = faiss.IndexFlatIP(dim)
+                    index = faiss.IndexFlatIP(dim)
                     self.backend = "faiss_exact"
-                self.index.add(self.vectors)
+                index.add(self.vectors)
+                self.index = index
             except ImportError:
                 self.backend = "numpy_exact"
         self.fit_seconds = time.perf_counter() - start
