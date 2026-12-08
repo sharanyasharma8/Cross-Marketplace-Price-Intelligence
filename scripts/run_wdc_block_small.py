@@ -106,13 +106,16 @@ def _source_file_hashes() -> dict[str, str]:
     return {name: _sha256(root / name) for name in paths}
 
 
-def _load_candidate_benchmark_data(archive_path: Path) -> tuple[WDCBlockData, dict[str, int]]:
+def _load_candidate_benchmark_data(
+    archive_path: Path,
+) -> tuple[WDCBlockData, dict[str, int], dict[str, Any]]:
     """Load WDC Block while auditing, rather than rejecting, cross-split pair reuse.
 
     The official pair files can repeat a labelled pair across partitions. Candidate
-    generation does not fit on pair labels; labels are validated against the source
-    entity IDs and the overlap is retained as provenance. Within-split duplicate
-    rows and inconsistent pair labels remain errors.
+    generation does not fit on pair labels; the source pair labels and table entity
+    IDs are audited independently because the official archive may contain a
+    disagreement. Within-split duplicate rows and conflicting duplicate labels
+    remain errors.
     """
     tables = _read_archive(archive_path)
     table_a = _normalise_offers(tables["table_a"], "table A")
@@ -146,11 +149,46 @@ def _load_candidate_benchmark_data(archive_path: Path) -> tuple[WDCBlockData, di
 
     cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)
     cluster_b = table_b.set_index(table_b["offer_id"].astype(str))["cluster_id"].astype(str)
+    agreement = 0
+    disagreement = 0
+    label_cluster_counts = {
+        "positive_label_same_cluster": 0,
+        "positive_label_different_cluster": 0,
+        "negative_label_same_cluster": 0,
+        "negative_label_different_cluster": 0,
+    }
+    mismatch_examples: list[dict[str, Any]] = []
     for name, pairs in split_frames.items():
         for row in pairs.itertuples(index=False):
             same_entity = cluster_a.loc[str(row.left_id)] == cluster_b.loc[str(row.right_id)]
-            if int(same_entity) != int(row.label):
-                raise ValueError(f"{name} contains a label inconsistent with offer cluster IDs.")
+            label = int(row.label)
+            is_agreement = int(same_entity) == label
+            agreement += int(is_agreement)
+            disagreement += int(not is_agreement)
+            key = (
+                "positive_label_" if label == 1 else "negative_label_"
+            ) + ("same_cluster" if same_entity else "different_cluster")
+            label_cluster_counts[key] += 1
+            if not is_agreement and len(mismatch_examples) < 20:
+                mismatch_examples.append({
+                    "split": name,
+                    "left_id": str(row.left_id),
+                    "right_id": str(row.right_id),
+                    "pair_label": label,
+                    "left_cluster_id": str(cluster_a.loc[str(row.left_id)]),
+                    "right_cluster_id": str(cluster_b.loc[str(row.right_id)]),
+                })
+
+    label_audit = {
+        "labelled_pair_rows": agreement + disagreement,
+        "cluster_id_label_agreements": agreement,
+        "cluster_id_label_disagreements": disagreement,
+        "agreement_rate": agreement / (agreement + disagreement),
+        "counts": label_cluster_counts,
+        "mismatch_examples": mismatch_examples,
+        "evaluation_ground_truth": "cross-table cluster_id equality",
+        "source_pair_labels_are_used_for_retrieval_fit": False,
+    }
 
     overlaps = {
         "train_validation": len(split_pairs["train"] & split_pairs["validation"]),
@@ -168,7 +206,7 @@ def _load_candidate_benchmark_data(archive_path: Path) -> tuple[WDCBlockData, di
         dataset_size="small",
         development_size="small",
     )
-    return data, overlaps
+    return data, overlaps, label_audit
 
 
 def _render_report(results: dict[str, Any]) -> str:
@@ -309,7 +347,7 @@ def run(
         }
         source_verification = "unverified_local_archive"
 
-    data, split_pair_overlap_counts = _load_candidate_benchmark_data(archive_path)
+    data, split_pair_overlap_counts, pair_label_audit = _load_candidate_benchmark_data(archive_path)
     table_a = data.table_a.to_dict(orient="records")
     table_b = data.table_b.to_dict(orient="records")
 
@@ -344,6 +382,7 @@ def run(
             "test_query_ids": len(test_queries),
             "validation_test_query_overlap_before_partition": overlap_query_count,
             "cross_split_pair_overlap_counts": split_pair_overlap_counts,
+            "pair_label_cluster_id_audit": pair_label_audit,
             "overlapping_query_assignment_policy": "sha256_sorted_alternation",
             "source_manifest": source_manifest,
             "validation_target_pair_completeness": validation_target,
@@ -507,6 +546,7 @@ def run(
             "validation_test_query_policy": "sha256_sorted_alternation_for_overlapping_left_ids",
             "overlapping_source_query_ids_partitioned": overlap_query_count,
             "cross_split_pair_overlap_counts": split_pair_overlap_counts,
+            "pair_label_cluster_id_audit": pair_label_audit,
             "train_pairs_used_for_fitting": False,
         },
         "execution": {
