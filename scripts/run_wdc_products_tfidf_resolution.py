@@ -108,15 +108,11 @@ def _validate_pairwise_splits(
         for row in rows:
             if row.metadata.split != split_name or row.metadata.config != benchmark:
                 errors.append(f"{split_name} row has mismatched split/config metadata")
-        errors.extend(
-            f"{split_name}: {error}" for error in validate_pairwise(rows)
-        )
+        errors.extend(f"{split_name}: {error}" for error in validate_pairwise(rows))
 
     all_rows = [*train, *validation, *test]
     errors.extend(validate_offer_consistency(all_rows))
-    errors.extend(
-        validate_evaluation_config(train, test, benchmark.evaluation, validation)
-    )
+    errors.extend(validate_evaluation_config(train, test, benchmark.evaluation, validation))
 
     offer_sets = {
         name: {
