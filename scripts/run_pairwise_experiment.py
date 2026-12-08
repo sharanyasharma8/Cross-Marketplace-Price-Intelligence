@@ -10,6 +10,7 @@ from typing import Any
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
+from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
@@ -43,6 +44,12 @@ def main() -> None:
     parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="seen")
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
     parser.add_argument("--seed", type=int)
+    parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=50,
+        help="Fixed dense retrieval depth, selected before held-out test evaluation.",
+    )
     parser.add_argument(
         "--artifact-dir",
         type=Path,
@@ -102,6 +109,8 @@ def main() -> None:
         transformer_config=transformer_config,
         training_config=training_config,
     )
+    # Both checkpoints are reloaded from local files before the held-out test split is opened.
+    encoder = TransformerBiEncoder.load_pretrained(args.artifact_dir / "bi_encoder")
     scorer = TransformerPairwiseScorer.load_pretrained(args.artifact_dir / "pairwise_scorer")
 
     # The test partition is opened only after model fitting and checkpoint selection finish.
@@ -117,6 +126,13 @@ def main() -> None:
         output_path=args.output,
         seed=training_config.seed,
         calibration_method=args.calibration,
+        bi_encoder=encoder,
+        candidate_k=args.candidate_k,
+        checkpoint_dirs={
+            "bi_encoder": args.artifact_dir / "bi_encoder",
+            "pairwise_scorer": args.artifact_dir / "pairwise_scorer",
+        },
+        training_summary=training_summary,
     )
     print(
         json.dumps(
@@ -127,6 +143,8 @@ def main() -> None:
                 "decision_policy": result["decision_policy"],
                 "test_pairwise": result["test_pairwise"]["selective_metrics"],
                 "clustering": result["clustering"],
+                "retrieval_resolution": result["retrieval_resolution"],
+                "reproducibility_manifest": result["reproducibility_manifest"],
             },
             indent=2,
         )
