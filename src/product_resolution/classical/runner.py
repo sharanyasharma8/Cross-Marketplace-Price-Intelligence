@@ -576,16 +576,44 @@ def run_variant(
         except (OSError, json.JSONDecodeError):
             existing = {}
         if existing.get("status") == "complete" and existing.get("run_signature") == run_signature:
-            artifact_paths = [
-                Path(run["model_artifact"])
-                for model in existing.get("models", {}).values()
-                for run in model.get("runs", [])
-            ]
-            if all(path.exists() for path in artifact_paths):
+            artifact_paths = [variant_dir / "dataset_provenance.json"]
+            exact_artifacts = (
+                "predictions.jsonl",
+                "metrics.json",
+                "validation_metrics.json",
+                "precision_recall_curve.json",
+                "precision_recall_curve.png",
+                "confusion_matrix.json",
+                "confusion_matrix.png",
+            )
+            for rule in RULE_NAMES:
+                rule_dir = variant_dir / "exact_match" / rule
+                artifact_paths.extend(rule_dir / name for name in exact_artifacts)
+            model_artifacts = (
+                "predictions.jsonl",
+                "metrics.json",
+                "validation_metrics.json",
+                "precision_recall_curve.json",
+                "precision_recall_curve.png",
+                "confusion_matrix.json",
+                "confusion_matrix.png",
+                "error_examples.json",
+                "negative_diagnostics.json",
+                "model_config.json",
+            )
+            for model_name, model_result in existing.get("models", {}).items():
+                for model_run in model_result.get("runs", []):
+                    model_dir = variant_dir / model_name / f"seed_{model_run['seed']}"
+                    artifact_paths.append(Path(model_run["model_artifact"]))
+                    artifact_paths.extend(model_dir / name for name in model_artifacts)
+                    if model_run.get("feature_importance"):
+                        artifact_paths.append(model_dir / "feature_importance.json")
+            missing_artifacts = [str(path) for path in artifact_paths if not path.exists()]
+            if not missing_artifacts:
                 return cast(dict[str, Any], existing)
             raise FileExistsError(
-                f"Completed variant {_variant_name(config)} is missing model artifacts; "
-                "use --overwrite to rebuild it."
+                f"Completed variant {_variant_name(config)} is missing artifacts: "
+                f"{missing_artifacts[:5]}; use --overwrite to rebuild it."
             )
         raise FileExistsError(
             f"Existing results for {_variant_name(config)} do not match this run. "
