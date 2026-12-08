@@ -157,9 +157,7 @@ def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_pa
     }
     assert report["split_disjointness"]["offer_ids_disjoint"] is True
     assert report["split_disjointness"]["entity_id_overlap_is_expected_by_evaluation_mode"] is True
-    assert report["split_disjointness"]["comparisons"]["train/test"][
-        "entity_id_overlap_count"
-    ] == 1
+    assert report["split_disjointness"]["comparisons"]["train/test"]["entity_id_overlap_count"] == 1
     assert report["split_disjointness"]["pair_ids_disjoint"] is True
     assert report["split_disjointness"]["unordered_pairs_disjoint"] is True
     json_path, markdown_path = write_data_quality_report(report, tmp_path)
