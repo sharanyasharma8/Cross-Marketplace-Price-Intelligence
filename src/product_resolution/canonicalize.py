@@ -9,8 +9,8 @@ from html.parser import HTMLParser
 
 from product_resolution.schema import Offer, OfferFeatures
 
-_SPACE = re.compile(r"\\s+")
-_SPACE_BEFORE_PUNCTUATION = re.compile(r"\\s+([,;:!?])")
+_SPACE = re.compile(r"\s+")
+_SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([,;:!?])")
 
 
 class _TextExtractor(HTMLParser):
@@ -40,7 +40,7 @@ def clean_text(value: str | None) -> str:
     parser = _TextExtractor()
     parser.feed(html.unescape(value))
     text = unicodedata.normalize("NFC", " ".join(parser.parts))
-    text = _SPACE_BEFORE_PUNCTUATION.sub(r"\\1", text)
+    text = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", text)
     return _SPACE.sub(" ", text).strip()
 
 

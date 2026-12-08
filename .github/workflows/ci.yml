@@ -21,7 +21,7 @@ jobs:
         with:
           enable-cache: true
       - name: Set up Python
-        run: uv python install \$\{\{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
       - name: Install project
         run: uv sync --locked --no-dev
       - name: Install pinned development tools
