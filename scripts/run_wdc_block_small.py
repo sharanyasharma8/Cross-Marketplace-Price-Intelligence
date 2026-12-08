@@ -194,17 +194,13 @@ def run(
         }
         source_verification = "unverified_local_archive"
 
-    data = load_wdc_block(
-        archive_path, dataset_size="small", development_size="small"
-    )
+    data = load_wdc_block(archive_path, dataset_size="small", development_size="small")
     table_a = data.table_a.to_dict(orient="records")
     table_b = data.table_b.to_dict(orient="records")
 
     validation_ids = set(data.validation["left_id"].astype(str))
     test_ids = set(data.test["left_id"].astype(str))
-    validation_queries = [
-        row for row in table_a if str(row["offer_id"]) in validation_ids
-    ]
+    validation_queries = [row for row in table_a if str(row["offer_id"]) in validation_ids]
     test_queries = [row for row in table_a if str(row["offer_id"]) in test_ids]
     if not validation_queries or not test_queries:
         raise ValueError("WDC Block validation or test split contains no query offers.")
@@ -275,8 +271,7 @@ def run(
             (
                 k
                 for k in range(1, VALIDATION_MAX_K + 1)
-                if validation_metrics["by_k"][str(k)]["pair_completeness_at_k"]
-                >= VALIDATION_TARGET
+                if validation_metrics["by_k"][str(k)]["pair_completeness_at_k"] >= VALIDATION_TARGET
             ),
             None,
         )
@@ -291,8 +286,7 @@ def run(
         max_test_k = max(test_k_values)
         test_start = time.perf_counter()
         test_results = {
-            str(query["offer_id"]): index.search(query, k=max_test_k)
-            for query in test_queries
+            str(query["offer_id"]): index.search(query, k=max_test_k) for query in test_queries
         }
         test_seconds = time.perf_counter() - test_start
         test_metrics = evaluate_retrieval(
@@ -307,8 +301,7 @@ def run(
             "validation_pair_completeness_at_selected_k": validation_completeness,
             "validation_queries_scored": validation_metrics["queries_scored"],
             "validation_metrics": {
-                str(k): validation_metrics["by_k"][str(k)]
-                for k in (1, 5, 10, 20, 50)
+                str(k): validation_metrics["by_k"][str(k)] for k in (1, 5, 10, 20, 50)
             },
             "test_queries_scored": test_metrics["queries_scored"],
             "test_metrics": test_metrics,
@@ -322,9 +315,9 @@ def run(
             "test_candidate_count_at_search_depth": sum(
                 len(rows) for rows in test_results.values()
             ),
-            "test_candidate_count_at_selected_k": test_metrics["by_k"][
-                str(selected_k)
-            ]["candidates_returned"],
+            "test_candidate_count_at_selected_k": test_metrics["by_k"][str(selected_k)][
+                "candidates_returned"
+            ],
         }
 
     # Preserve the query counts alongside method-level counts for a clear report.
@@ -336,11 +329,7 @@ def run(
     )
 
     output_path = Path(output)
-    report_path = (
-        Path(report_output)
-        if report_output
-        else output_path.with_suffix(".md")
-    )
+    report_path = Path(report_output) if report_output else output_path.with_suffix(".md")
     manifest_path = (
         Path(manifest_output)
         if manifest_output
