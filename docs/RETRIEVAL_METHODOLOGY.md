@@ -12,6 +12,8 @@ The implementation uses the official WDC Block CSV archive. The completed small 
 
 The source URL, archive SHA-256, member CRCs/hashes, row counts, columns, dtypes, null counts and label counts are recorded in the run artifacts. Table A and Table B each contain 5,000 offers. The pair files contain 674 train, 336 validation and 4,500 test rows.
 
+The latest corrected identity-only run is [Actions run 48153629785](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785), on code commit `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`, with evidence artifact [16211494120](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120). Its manifest records exactly `brand`, `title`, and `description` as retrieval features. It records price/currency, identifiers, labels, category/product type and separately supplied model/specification/attribute fields as excluded.
+
 ### Source split caveat
 
 The source validation and test pair files share 13 left-side query IDs. The completed run assigns the overlapping IDs deterministically, using SHA-256 ordering and alternating assignment, into non-overlapping *derived* query populations. It does not inspect their labels to perform this assignment.
@@ -32,7 +34,7 @@ Every retrieval and rule feature uses exactly brand, title and description. Mode
 
 Candidate depth is selected using validation pair completeness only. The configured target is 99.5%, with maximum K=50. No evaluated method reached the target, so K=50 is reported as the declared fallback and the target remains unmet. The frozen depth is then reported on the derived query-disjoint test population once per method.
 
-The completed run results at K=50 were:
+The corrected identity-only run reproduced the following results at K=50:
 
 | Method | Validation pair completeness | Derived test pair completeness |
 |---|---:|---:|

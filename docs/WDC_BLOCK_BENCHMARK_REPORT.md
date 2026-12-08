@@ -11,17 +11,19 @@ This is a reporting correction based on the archived outputs from the completed 
 - Canonical source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Archive bytes: 2,239,301
 - Archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`
-- Benchmark Actions run: [48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579)
-- Evidence artifact: [wdc-block-small-retrieval-evidence, artifact 16207319431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579/artifacts/16207319431)
-- Benchmark source commit: `74b3f25e8ed93d9e76903d638945edde7a2e9415`
+- Latest corrected-feature benchmark Actions run: [48153629785](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
+- Latest evidence artifact: [wdc-block-small-retrieval-evidence, artifact 16211494120](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
+- Corrected benchmark source commit: `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`
+- Historical initial run: [48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is retained as historical evidence
 - Environment recorded in manifest: Python 3.12.16, pandas 3.1.2, Linux x86_64
 
 All five CSV members passed ZIP CRC verification. Per-member byte sizes, SHA-256 hashes, CRC32 values, column names, inferred dtypes, null counts and pair label counts are in the evidence artifact.
 
-The evidence ZIP SHA-256 is `bf71d5565dd738d1f8a72a31f93c1f1e5837a56979553691235085820fa20f20`. The hashes recorded in the artifact's provenance manifest are:
-- Results JSON: `14601f9518d0f2c553f5c2875f6f4c96f540ad8764d3f71e937ec400ae64b2b6`
-- Original generated Markdown: `d7925b013874a20dcc0478a4e31734775628bd02dec663b0436d467e11aee48a`
-- Provenance manifest: `df81a2aa15c255ff4d5f4cd1f07880928da9707f38f0a5fc2f3669b79d69629b`
+The latest evidence ZIP SHA-256 is `a2f74b1f72e2f8b0bf71c36d7e0c149e080611f4ed185b837531d52a045fa20a`. The latest artifact records:
+- Results JSON SHA-256: `9d6b426b1ba93eefb1f7f7eb6c0f350bfa55a89b432c0853a94430101ae65337`
+- Generated Markdown SHA-256: `4f391a64613174642b9950c9b1ec37ec8789af9211e5a33d4f7cfa77121d4a26`
+- Provenance manifest SHA-256: `6eb22c3b050de869d2a81328e8927954847b4678430032d5dcaca59e85a7f852`
+- The earlier artifact's checksums remain in its original workflow and are not reused for the corrected run.
 
 ## Source partitions and evaluated populations
 
@@ -115,6 +117,8 @@ No FX conversion, inferred or estimated price, live-price assertion, seller-coun
 The completed benchmark provides reproducible comparative evidence for four existing candidate generators on a derived query-disjoint population. Word + character TF-IDF is best at K=50, with 96.95% derived-validation pair completeness and 96.58% derived-test pair completeness. The configured 99.5% target is unmet. The current held-out scores are **not** measurements on the complete official WDC Block test partition. No new retrieval algorithm, re-scoring run or test-driven tuning is part of this correction.
 
 
-## Maintenance correction to the retrieval contract
+## Corrected feature contract and rerun
 
-The original benchmark code's protocol manifest over-declared category/product-type fields, and the original general-purpose rule blocker accepted several separately supplied metadata fields. The archived WDC Block source CSV schema did not contain those columns; the original result artifact is preserved unchanged, with its original provenance and limitations. The current retrieval interface and rule blocker have now been tightened to use only brand, title and description, and future run manifests reflect that allow-list. This maintenance change does not alter the historical benchmark numbers or imply that they were recomputed with the corrected code.
+The initial benchmark code's general-purpose retrieval interface allowed category/product-type and separate model-number/specification/attribute metadata, and its run manifest over-declared category/product-type. The source CSV schema did not contain these extra fields, so they were not populated in this WDC Block archive, but the interface still violated the project-wide feature policy. The corrected current retrieval interface and rule blocker now use only brand, title and description; model-number/specification signals are parsed from those permitted text fields only. Future run manifests record this exact allow-list and explicitly exclude all other fields.
+
+The corrected run `48153629785` was executed on commit `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`. It reproduced the same metric values on the same derived query populations. The corrected run does not change the historical source-split limitations, and its test figures remain derived-population results rather than scores on the untouched full official test split. See the audit's feature-manifest discrepancy section for the exact new artifact and file hashes.
