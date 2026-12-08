@@ -58,7 +58,6 @@ def test_predictive_features_do_not_have_metadata_or_price_attributes() -> None:
     assert not hasattr(features, "price_currency")
 
 
-
 def test_empirical_pairwise_evaluation_rejects_source_overlapping_modes() -> None:
     from product_resolution.schema import (
         BenchmarkConfig,
@@ -68,7 +67,10 @@ def test_empirical_pairwise_evaluation_rejects_source_overlapping_modes() -> Non
     require_approved_empirical_evaluation(
         BenchmarkConfig("pairwise", 80, "small", "unseen")
     )
-    for mode in ("seen", "half-seen"):
-        config = BenchmarkConfig("pairwise", 80, "small", mode)
+    blocked_configs = (
+        BenchmarkConfig("pairwise", 80, "small", "seen"),
+        BenchmarkConfig("pairwise", 80, "small", "half-seen"),
+    )
+    for config in blocked_configs:
         with pytest.raises(ValueError, match="Only unseen WDC Products"):
             require_approved_empirical_evaluation(config)
