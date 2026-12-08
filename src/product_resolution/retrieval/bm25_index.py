@@ -17,7 +17,7 @@ def _tokens(text: str, with_trigrams: bool) -> list[str]:
     words = text.lower().split()
     if not with_trigrams:
         return words
-    grams = []
+    grams: list[str] = []
     for word in words:
         padded = f"^{word}$"
         grams.extend(f"c:{padded[i : i + 3]}" for i in range(max(0, len(padded) - 2)))
