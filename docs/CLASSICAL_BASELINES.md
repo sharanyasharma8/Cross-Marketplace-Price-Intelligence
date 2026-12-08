@@ -109,3 +109,25 @@ The metric JSON includes example count, positive/negative support, predicted pos
 The tests under `tests/test_classical_baselines.py` use synthetic fixtures to check leakage invariance, training-only TF-IDF fitting, deterministic fitting, class balancing, threshold/metric arithmetic, split leakage rejection, matrix definitions and output resume/overwrite semantics. Synthetic tests establish implementation behaviour only; they are not official WDC benchmark results.
 
 No empirical benchmark score should be published until the required official partitions have been found, their hashes recorded, and the full 27-variant runner has completed. Missing or ambiguous official partitions must fail visibly rather than be replaced by synthetic data or a different task/profile.
+
+## Approved unseen-mode empirical run
+
+The default invocation remains the full 27-configuration Cartesian matrix. For the approved baseline evidence, run only the nine unseen cells:
+
+    python scripts/run_classical_benchmarks.py --evaluation-modes unseen
+
+The CLI intentionally accepts only unseen for subset execution. The original matrix definition and full-matrix validation remain unchanged. The subset is written to reports/results/classical_unseen with a separate run signature and manifest; its manifest records expected_variant_count=9, full_matrix_expected_variant_count=27, and full_matrix_complete=false. It cannot be treated as a completed 27-cell benchmark.
+
+The unseen mode is selected because the independent official-data integrity report found all nine unseen partitions disjoint across train, validation and test. The nine seen and nine half-seen configurations fail cross-split offer/pair disjointness checks and remain blocked. No source rows are filtered, reassigned or regenerated.
+
+Before fitting, the empirical CLI checks archive size and SHA-256 against the pinned acquisition record, ZIP CRC, download-manifest URL/hash/size/timestamp, extracted archive hash, extraction-manifest partition hashes and every selected train/validation/test file's path, row count and SHA-256. All nine configurations are loaded and pass pairwise, split-overlap and unseen-entity validation before the first fit.
+
+Archive pins from the independent WDC data-quality acquisition:
+
+- 20pair: 20,500,888 bytes; SHA-256 7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25
+- 50pair: 22,112,083 bytes; SHA-256 57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d
+- 80pair: 21,985,075 bytes; SHA-256 b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a
+
+The empirical Markdown report includes the complete metric table, seed means and sample standard deviations, supports and predicted-class counts, confusion matrices, archive/partition provenance, hard-negative versus random-negative false-positive diagnostics, and representative actual test false-positive/false-negative pairs. Error labels are heuristic prompts for review rather than adjudicated root causes.
+
+Subset machine-readable outputs and per-variant artifacts are kept in the dedicated output root. The report path is reports/CLASSICAL_UNSEEN_RESULTS.md. Three-seed spread is descriptive, not a significance test.
