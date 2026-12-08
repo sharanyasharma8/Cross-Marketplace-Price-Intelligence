@@ -478,6 +478,7 @@ def _render_comparison_report(
     full_matrix = evaluation_modes is None
     selected_modes = EVALUATIONS if evaluation_modes is None else evaluation_modes
     expected_selected = 27 if full_matrix else 9 * len(selected_modes)
+    full_matrix_complete = full_matrix and len(all_results) == 27
     lines = [
         "# Classical WDC Products pairwise baseline results",
         "",
@@ -486,7 +487,7 @@ def _render_comparison_report(
         f"- Evaluation modes executed: {', '.join(selected_modes)}",
         f"- Selected configurations completed: {len(all_results)} / {expected_selected}",
         "- Official full-matrix configurations: 27",
-        f"- Full 27-cell matrix completed: {'yes' if full_matrix and len(all_results) == 27 else 'no'}",
+        f"- Full 27-cell matrix completed: {'yes' if full_matrix_complete else 'no'}",
         f"- Random seeds: {', '.join(str(seed) for seed in seeds)}",
         (
             "- Test partitions are scored only after all learned-model selection "
@@ -758,7 +759,7 @@ def _render_comparison_report(
             ),
             (
                 "- Generated error labels are heuristics. The displayed examples support human "
-                "review of product variants, specification conflicts, aliases and incomplete records."
+                "review of variants, specification conflicts, aliases and incomplete records."
             ),
             "",
             "## Limitations and reproduction",
