@@ -56,7 +56,7 @@ class TemperatureScaler:
         values = np.asarray(logits, dtype=float).reshape(-1)
         if not np.isfinite(values).all():
             raise ValueError("logits must be finite.")
-        return expit(values / self.temperature)
+        return np.asarray(expit(values / self.temperature), dtype=float)
 
     @classmethod
     def load(cls, path: str | Path) -> TemperatureScaler:
