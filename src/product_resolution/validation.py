@@ -157,10 +157,10 @@ def validate_evaluation_config(
 
     if evaluation not in {"seen", "half-seen", "unseen"}:
         return [f"unknown evaluation configuration: {evaluation}"]
-    development_rows = list(train)
+    development_offers = _offers(train)
     if validation is not None:
-        development_rows.extend(validation)
-    train_entities = {offer.product_entity_id for offer in _offers(development_rows)}
+        development_offers.extend(_offers(validation))
+    train_entities = {offer.product_entity_id for offer in development_offers}
     train_entities.discard(None)
     test_entities = {offer.product_entity_id for offer in _offers(test)}
     test_entities.discard(None)
