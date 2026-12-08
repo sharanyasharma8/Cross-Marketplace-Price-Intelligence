@@ -97,6 +97,7 @@ def test_external_encoder_builds_dense_index():
     from product_resolution.retrieval.embedding_index import build_embedding_index
 
     rows = offers()
+
     def encoder(items):
         return [[1, 0] if item["id"] != "a3" else [0, 1] for item in items]
     index = build_embedding_index(rows, encoder, use_faiss=False)
