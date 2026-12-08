@@ -68,8 +68,34 @@ regenerate any official partition.
   membership in the development set.
 - The validator reads the supplied official partitions only; it never regenerates
   or reshuffles them.
+- Pair identifiers and unordered pair identities must be unique within each split and
+  disjoint across splits. An offer identifier must resolve to one stable
+  attribute/entity signature wherever it appears. Pair labels are checked against
+  entity-ID equality.
+- Each loaded row carries its source filename and SHA-256. Full split validation rejects
+  empty source names, malformed SHA-256 values, a task type inconsistent with its
+  record type, mixed configurations, and metadata whose declared split is incorrect.
 
 See module docstrings for the acquisition and validation interfaces.
+
+## Reproducible data-quality report
+
+Once the official archive is downloaded and all three partitions are extracted, run:
+
+~~~bash
+uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation seen --output-dir reports/data-quality/wdc-80pair-small-seen
+~~~
+
+The command loads train, validation and test, validates the split boundary, verifies
+the downloaded archive against `download_manifest.json`, checks the ZIP CRC and
+recomputes each partition SHA-256. It writes `data_quality_report.json` and
+`data_quality_report.md` with measured per-split and aggregate counts, missingness
+counts/rates, label distributions, duplicate/conflict diagnostics, source hashes and
+integrity-check outcomes. A failed integrity check is recorded in the report and
+returns a non-zero exit status. Repeated offer references in pairwise rows are
+reported separately from duplicated pair records; identical feature signatures across
+different offer IDs are diagnostics, not automatic proof of a duplicate marketplace
+listing.
 
 
 ## Official partition file resolution

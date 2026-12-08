@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+import re
 
 from product_resolution.schema import MulticlassExample, Offer, PairwiseExample
 
@@ -220,6 +221,9 @@ def validate_splits(
     reference_rows = next((rows for _, rows in partitions if rows), [])
     reference_config = reference_rows[0].metadata.config if reference_rows else None
     reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
+    expected_task = (
+        "pairwise" if reference_pairwise else "multiclass" if reference_rows else None
+    )
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")
@@ -231,6 +235,16 @@ def validate_splits(
                 errors.append(f"{expected_split} split mixes pairwise and multiclass records")
             if reference_config is not None and row.metadata.config != reference_config:
                 errors.append(f"{expected_split} split uses a different benchmark configuration")
+            if expected_task is not None and row.metadata.config.task != expected_task:
+                errors.append(
+                    f"{expected_split} row configuration task is {row.metadata.config.task}, "
+                    f"expected {expected_task}"
+                )
+            if not isinstance(row.metadata.source_file, str) or not row.metadata.source_file.strip():
+                errors.append(f"{expected_split} row has an empty source file")
+            source_sha256 = row.metadata.source_sha256
+            if source_sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", source_sha256):
+                errors.append(f"{expected_split} row has an invalid source SHA-256")
             if row.metadata.split != expected_split:
                 errors.append(
                     f"row metadata split is {row.metadata.split}, expected {expected_split}"

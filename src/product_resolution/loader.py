@@ -31,6 +31,23 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate object keys instead of silently keeping the final value."""
+
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    """Reject non-standard NaN and Infinity tokens accepted by Python's JSON parser."""
+
+    raise ValueError(f"Non-standard JSON numeric constant: {value}")
+
+
 def _read_rows(file: TextIO, path: Path) -> list[dict[str, Any]]:
     first = ""
     while not first:
@@ -41,14 +58,18 @@ def _read_rows(file: TextIO, path: Path) -> list[dict[str, Any]]:
             first = char
     file.seek(0)
     if first == "[":
-        data = json.load(file)
+        data = json.load(
+            file, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant
+        )
         if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
             raise ValueError(f"Expected a JSON array of objects: {path}")
         return data
     rows: list[dict[str, Any]] = []
     for number, line in enumerate(file, start=1):
         if line.strip():
-            row = json.loads(line)
+            row = json.loads(
+                line, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant
+            )
             if not isinstance(row, dict):
                 raise ValueError(f"Expected a JSON object at {path}:{number}")
             rows.append(row)

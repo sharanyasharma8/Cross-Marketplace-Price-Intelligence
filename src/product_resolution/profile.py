@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from statistics import mean, median
 from typing import Any
 
-from product_resolution.schema import MulticlassExample, Offer, PairwiseExample
+from product_resolution.schema import (
+    BenchmarkConfig,
+    MulticlassExample,
+    Offer,
+    PairwiseExample,
+)
 
 
 def _rows_offers(
@@ -33,15 +38,52 @@ def _rows_offers(
 def profile_dataset(
     rows: Sequence[PairwiseExample] | Sequence[MulticlassExample],
 ) -> dict[str, Any]:
-    """Calculate record counts, coverage, duplicate rows, class balance, and text lengths."""
+    """Profile rows without mistaking repeated pair references for duplicate offers."""
 
     offers, labels, flags = _rows_offers(rows)
-    unique_offers = {offer.offer_id for offer in offers}
-    entities = {offer.product_entity_id for offer in offers if offer.product_entity_id}
-    signatures = Counter(
-        (offer.brand, offer.title, offer.description, offer.price, offer.price_currency)
-        for offer in offers
+    unique_offers: dict[str, Offer] = {}
+    offer_signatures: dict[str, tuple[str | None, ...]] = {}
+    conflicting_offer_ids: set[str] = set()
+    for offer in offers:
+        signature = (
+            offer.brand,
+            offer.title,
+            offer.description,
+            offer.price,
+            offer.price_currency,
+            offer.product_entity_id,
+        )
+        if offer.offer_id in offer_signatures and offer_signatures[offer.offer_id] != signature:
+            conflicting_offer_ids.add(offer.offer_id)
+        else:
+            offer_signatures[offer.offer_id] = signature
+            unique_offers.setdefault(offer.offer_id, offer)
+
+    content_entities: dict[tuple[str | None, ...], set[str | None]] = {}
+    for offer in unique_offers.values():
+        content_signature = (
+            offer.brand,
+            offer.title,
+            offer.description,
+            offer.price,
+            offer.price_currency,
+        )
+        content_entities.setdefault(content_signature, set()).add(offer.product_entity_id)
+    duplicate_content_count = sum(len(values) - 1 for values in content_entities.values())
+    duplicate_content_entity_conflicts = sum(
+        1 for values in content_entities.values() if len(values) > 1
     )
+
+    missingness: dict[str, dict[str, float | int]] = {}
+    for name in ("brand", "title", "description", "price", "price_currency"):
+        missing_count = sum(
+            getattr(offer, name) is None or getattr(offer, name) == "" for offer in offers
+        )
+        missingness[name] = {
+            "count": missing_count,
+            "rate": missing_count / len(offers) if offers else 0.0,
+        }
+
     text_values = [
         " ".join(value for value in (offer.brand, offer.title, offer.description) if value)
         for offer in offers
@@ -52,14 +94,15 @@ def profile_dataset(
         "record_count": len(rows),
         "offer_occurrences": len(offers),
         "distinct_offer_count": len(unique_offers),
-        "distinct_product_entity_count": len(entities),
-        "duplicate_record_count": sum(count - 1 for count in signatures.values() if count > 1),
-        "missingness": {
-            name: sum(
-                getattr(offer, name) is None or getattr(offer, name) == "" for offer in offers
-            )
-            for name in ("brand", "title", "description", "price", "price_currency")
-        },
+        "distinct_product_entity_count": len(
+            {offer.product_entity_id for offer in unique_offers.values() if offer.product_entity_id}
+        ),
+        "duplicate_offer_id_occurrences": len(offers) - len(unique_offers),
+        "conflicting_offer_id_count": len(conflicting_offer_ids),
+        "duplicate_content_signature_count": duplicate_content_count,
+        "duplicate_content_entity_conflict_count": duplicate_content_entity_conflicts,
+        "duplicate_record_count": 0,
+        "missingness": missingness,
         "brand_coverage": (
             sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0
         ),
@@ -93,14 +136,151 @@ def profile_dataset(
         ),
     }
     if rows and isinstance(rows[0], PairwiseExample):
+        pair_rows = [row for row in rows if isinstance(row, PairwiseExample)]
+        pair_keys: list[tuple[str, str]] = []
+        for row in pair_rows:
+            left_id, right_id = row.left.offer_id, row.right.offer_id
+            pair_keys.append(
+                (left_id, right_id) if left_id <= right_id else (right_id, left_id)
+            )
+        pair_counts = Counter(pair_keys)
+        pair_id_counts = Counter(row.pair_id for row in pair_rows)
+        labels_by_pair: dict[tuple[str, str], set[int]] = {}
+        for row, key in zip(pair_rows, pair_keys, strict=True):
+            labels_by_pair.setdefault(key, set()).add(row.label)
+        result["duplicate_record_count"] = sum(count - 1 for count in pair_counts.values())
+        result["duplicate_pair_id_occurrences"] = sum(
+            count - 1 for count in pair_id_counts.values()
+        )
+        result["conflicting_pair_label_count"] = sum(
+            1 for pair_labels in labels_by_pair.values() if len(pair_labels) > 1
+        )
         result["pair_count"] = len(rows)
         result["positive_count"] = sum(label == 1 for label in labels)
         result["negative_count"] = sum(label == 0 for label in labels)
         result["hard_negative_distribution"] = dict(Counter(flags))
     elif rows:
+        offer_id_counts = Counter(
+            row.offer.offer_id for row in rows if isinstance(row, MulticlassExample)
+        )
+        result["duplicate_record_count"] = sum(count - 1 for count in offer_id_counts.values())
         result["unseen_distribution"] = dict(Counter(flags))
     return result
 
+
+def build_data_quality_report(
+    splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
+    config: BenchmarkConfig,
+    archive_provenance: Mapping[str, Any],
+    integrity_errors: Sequence[str],
+) -> dict[str, Any]:
+    """Build a deterministic all-splits report from measured records and provenance."""
+
+    ordered_splits = {name: splits[name] for name in ("train", "validation", "test")}
+    per_split = {name: profile_dataset(rows) for name, rows in ordered_splits.items()}
+    all_rows = [row for rows in ordered_splits.values() for row in rows]
+    if config.task == "pairwise":
+        aggregate_rows = [row for row in all_rows if isinstance(row, PairwiseExample)]
+    else:
+        aggregate_rows = [row for row in all_rows if isinstance(row, MulticlassExample)]
+    partition_sources: dict[str, dict[str, str | None]] = {}
+    for name, rows in ordered_splits.items():
+        partition_sources[name] = {}
+        for row in rows:
+            partition_sources[name][row.metadata.source_file] = row.metadata.source_sha256
+    return {
+        "report_schema_version": 1,
+        "benchmark": {
+            "task": config.task,
+            "archive_name": config.archive_name,
+            "corner_case_percent": config.corner_case_percent,
+            "development_size": config.development_size,
+            "evaluation": config.evaluation,
+        },
+        "per_split": per_split,
+        "aggregate": profile_dataset(aggregate_rows),
+        "partition_provenance": partition_sources,
+        "archive_provenance": dict(archive_provenance),
+        "integrity_checks": {
+            "passed": not integrity_errors,
+            "error_count": len(integrity_errors),
+            "errors": list(integrity_errors),
+        },
+    }
+
+
+def write_data_quality_report(
+    report: Mapping[str, Any], output_dir: Path
+) -> tuple[Path, Path]:
+    """Write the deterministic JSON and Markdown all-splits data-quality report."""
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = output_dir / "data_quality_report.json"
+    markdown_path = output_dir / "data_quality_report.md"
+    json_path.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    integrity = report["integrity_checks"]
+    archive = report["archive_provenance"]
+    lines = [
+        "# WDC data-quality report",
+        "",
+        f"- Task: {report['benchmark']['task']}",
+        f"- Archive: {report['benchmark']['archive_name']}",
+        f"- Development size: {report['benchmark']['development_size']}",
+        f"- Evaluation: {report['benchmark']['evaluation']}",
+        f"- Integrity status: {'PASS' if integrity['passed'] else 'FAIL'}",
+        f"- Archive SHA-256: {archive.get('sha256') or 'not available'}",
+        f"- Archive size (bytes): {archive.get('size_bytes') or 'not available'}",
+        "",
+        "## Split summary",
+        "",
+        "| Split | Rows | Offer occurrences | Distinct offers | Duplicated rows |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for name in ("train", "validation", "test"):
+        profile = report["per_split"][name]
+        lines.append(
+            f"| {name} | {profile['record_count']} | {profile['offer_occurrences']} | "
+            f"{profile['distinct_offer_count']} | {profile['duplicate_record_count']} |"
+        )
+    lines.extend(["", "## Aggregate label distribution", ""])
+    lines.extend(
+        f"- {label}: {count}"
+        for label, count in report["aggregate"]["class_distribution"].items()
+    )
+    lines.extend(
+        ["", "## Aggregate missingness", "", "| Field | Missing | Rate |", "|---|---:|---:|"]
+    )
+    for field_name, value in report["aggregate"]["missingness"].items():
+        lines.append(f"| {field_name} | {value['count']} | {value['rate']:.2%} |")
+    lines.extend(["", "## Duplicate and conflict diagnostics", ""])
+    aggregate = report["aggregate"]
+    for key in (
+        "duplicate_offer_id_occurrences",
+        "conflicting_offer_id_count",
+        "duplicate_content_signature_count",
+        "duplicate_content_entity_conflict_count",
+        "duplicate_record_count",
+        "duplicate_pair_id_occurrences",
+        "conflicting_pair_label_count",
+    ):
+        if key in aggregate:
+            lines.append(f"- {key}: {aggregate[key]}")
+    lines.extend(["", "## Integrity checks", ""])
+    if integrity["errors"]:
+        lines.extend(f"- FAIL: {error}" for error in integrity["errors"])
+    else:
+        lines.append("- All recorded archive, source hash, and split-validation checks passed.")
+    lines.extend(["", "## Source partitions", ""])
+    for split in ("train", "validation", "test"):
+        for source_file, digest in report["partition_provenance"][split].items():
+            lines.append(
+                f"- {split}: {source_file} (SHA-256 {digest or 'not available'})"
+            )
+    markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return json_path, markdown_path
 
 def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path]:
     """Write a JSON profile and a concise Markdown summary."""
@@ -127,7 +307,10 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
     ]
     lines.extend(f"- {key}: {value}" for key, value in profile["class_distribution"].items())
     lines.extend(["", "## Missing values", ""])
-    lines.extend(f"- {key}: {value}" for key, value in profile["missingness"].items())
+    lines.extend(
+        f"- {key}: {value['count']} ({value['rate']:.1%})"
+        for key, value in profile["missingness"].items()
+    )
     lines.extend(["", "## Benchmark configuration", ""])
     lines.extend(f"- {value}" for value in profile["benchmark_configurations"])
     lines.extend(["", "## Split", ""])

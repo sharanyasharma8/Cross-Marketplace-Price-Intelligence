@@ -186,10 +186,22 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
             broken = archive.testzip()
             if broken:
                 raise ValueError(f"Corrupt member {broken!r} in {archive_path}")
+            seen_members: set[str] = set()
             for info in archive.infolist():
                 member = PurePosixPath(info.filename)
-                if member.is_absolute() or ".." in member.parts:
+                normalized_name = member.as_posix()
+                if (
+                    member.is_absolute()
+                    or ".." in member.parts
+                    or "\\" in info.filename
+                    or (member.parts and member.parts[0].endswith(":"))
+                ):
                     raise ValueError(f"Unsafe path in archive: {info.filename}")
+                if normalized_name in seen_members:
+                    raise ValueError(f"Duplicate member in archive: {info.filename}")
+                seen_members.add(normalized_name)
+                if normalized_name == ".extracted.json":
+                    raise ValueError("Archive member uses the reserved extraction marker name")
                 if info.is_dir():
                     continue
                 destination = target_dir.joinpath(*member.parts)
