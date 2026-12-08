@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 from scipy.sparse import issparse
 
+from product_resolution.classical import runner as classical_runner
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.normalization import numeric_specs
-from product_resolution.classical import runner as classical_runner
 from product_resolution.classical.provenance import verify_approved_unseen_provenance
 from product_resolution.classical.runner import (
     benchmark_configs,
