@@ -72,7 +72,7 @@ jobs:
             --index-url https://pypi.org/simple -r requirements-transformer.lock
       - name: Download official WDC pairwise archives
         run: |
-          python scripts/download_wdc.py --dataset 20pair
+          uv run --no-sync python scripts/download_wdc.py --dataset 20pair
           uv run --no-sync python scripts/download_wdc.py --dataset 50pair
           uv run --no-sync python scripts/download_wdc.py --dataset 80pair
       - name: Run only the nine approved unseen configurations
