@@ -84,10 +84,12 @@ def pair_features(pair: PairwiseExample) -> dict[str, float]:
         and right.price_currency
         and normalize_text(left.price_currency) == normalize_text(right.price_currency)
     )
-    price_abs = abs(left_price - right_price) if compatible_currency else 0.0
-    price_rel = (
-        price_abs / max(abs(left_price), abs(right_price), 1.0) if compatible_currency else 0.0
-    )
+    if compatible_currency and left_price is not None and right_price is not None:
+        price_abs = abs(left_price - right_price)
+        price_rel = price_abs / max(abs(left_price), abs(right_price), 1.0)
+    else:
+        price_abs = 0.0
+        price_rel = 0.0
     values = {
         "brand_exact": float(bool(left_brand) and left_brand == right_brand),
         "brand_token_similarity": token_jaccard(left.brand, right.brand),
