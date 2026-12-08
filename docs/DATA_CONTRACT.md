@@ -219,6 +219,14 @@ The original matrix evidence from branch head
 run `48131520703` (artifact `16197569805`). The later investigation report includes
 the baseline counts and a side-by-side comparison against the refreshed 27-cell run.
 
+## Investigation report
+
+The row-level source investigation and current disposition are documented in
+[`docs/WDC_PARTITION_INTEGRITY_INVESTIGATION.md`](WDC_PARTITION_INTEGRITY_INVESTIGATION.md).
+It distinguishes expected seen/half-seen product-entity membership from strict
+cross-partition offer isolation and records exact original source rows, archive
+member provenance, identifier checks, and the 27-configuration disposition.
+
 ## Official partition file resolution
 
 The WDC archive members use training and validation filenames with `small`,
