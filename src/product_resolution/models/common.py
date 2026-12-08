@@ -70,7 +70,7 @@ def load_huggingface_components(
 ) -> tuple[Any, Any]:
     """Load a tokenizer and encoder backbone from a local path or model hub."""
     try:
-        from transformers import AutoModel, AutoTokenizer
+        from transformers import AutoModel, AutoTokenizer  # type: ignore[import-untyped]
     except ImportError as exc:
         raise RuntimeError(
             "Transformer models require the pinned dependencies in requirements-transformer.lock"
