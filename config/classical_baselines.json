@@ -1,12 +1,48 @@
 {
   "seeds": [42, 123, 2026],
+  "benchmark_matrix": {
+    "task": "pairwise",
+    "corner_case_percentages": [20, 50, 80],
+    "development_sizes": ["small", "medium", "large"],
+    "evaluation_modes": ["seen", "half-seen", "unseen"],
+    "expected_variants": 27
+  },
+  "feature_policy": {
+    "primary_profile": "identity",
+    "primary_fields": ["brand", "title", "description"],
+    "excluded_primary_fields": [
+      "price",
+      "price_currency",
+      "offer_id",
+      "product_entity_id",
+      "pair_id",
+      "label",
+      "cluster_id",
+      "split",
+      "evaluation",
+      "is_hard_negative",
+      "source_fields",
+      "source_file",
+      "source_sha256",
+      "source_metadata"
+    ],
+    "supplementary_profile": "price_aware",
+    "supplementary_is_excluded_from_primary_leaderboard": true
+  },
   "tfidf": {
     "classifier": "logistic_regression",
+    "class_weight": "balanced",
     "c_values": [0.1, 1.0, 10.0],
     "word_ngram_range": [1, 2],
     "character_ngram_range": [3, 5]
   },
+  "identity_feature_logistic": {
+    "class_weight": "balanced",
+    "c_values": [0.1, 1.0, 10.0]
+  },
   "random_forest": {
+    "class_weight": "balanced_subsample",
+    "n_jobs": 1,
     "candidates": [
       {"n_estimators": 300, "max_depth": null, "min_samples_leaf": 1, "max_features": "sqrt"},
       {"n_estimators": 300, "max_depth": 32, "min_samples_leaf": 1, "max_features": "sqrt"},
@@ -15,6 +51,8 @@
     ]
   },
   "xgboost": {
+    "n_jobs": 1,
+    "imbalance_strategy": "scale_pos_weight_from_training_labels",
     "early_stopping_rounds": 40,
     "candidates": [
       {"max_depth": 3, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8},
@@ -22,5 +60,12 @@
       {"max_depth": 3, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9},
       {"max_depth": 5, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9}
     ]
+  },
+  "supplementary_price_aware_ablation": {
+    "enabled": true,
+    "label": "supplementary_price_aware_ablation",
+    "models": ["random_forest", "xgboost"],
+    "feature_profile": "price_aware",
+    "excluded_from_primary_leaderboard": true
   }
 }
