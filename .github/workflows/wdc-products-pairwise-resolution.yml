@@ -1,0 +1,132 @@
+name: WDC Products pairwise resolution evaluation
+
+on:
+  push:
+    branches:
+      - account2/retrieval-resolution-hardening-v2
+    paths:
+      - .github/workflows/wdc-products-pairwise-resolution.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pairwise-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked project and development dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+      - name: Install pinned classical runtime
+        run: uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Install pinned PyTorch CPU runtime
+        run: |
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+      - name: Install pinned Transformer dependencies
+        run: uv pip install --python .venv/bin/python --index-url https://pypi.org/simple -r requirements-transformer.lock
+      - name: Download official WDC Products 80pair archive
+        run: uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+      - name: Resolve official split files and write experiment manifest
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json
+          from pathlib import Path
+          from product_resolution.loader import find_split_file
+          from product_resolution.schema import BenchmarkConfig
+
+          config = BenchmarkConfig(
+              task="pairwise",
+              corner_case_percent=80,
+              development_size="small",
+              evaluation="seen",
+          )
+          data_dir = Path("data/raw/wdc-products/extracted")
+          manifest = {
+              split: str(find_split_file(data_dir, config, split))
+              for split in ("train", "validation", "test")
+          }
+          output = Path("data/wdc_products_80_small_pairwise_manifest.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - name: Train existing pairwise models, calibrate on validation, and evaluate test once
+        run: |
+          uv run --no-sync python scripts/run_pairwise_experiment.py \
+            --manifest data/wdc_products_80_small_pairwise_manifest.json \
+            --model-config configs/models/transformer_wdc_80_small.json \
+            --corner-case-percent 80 \
+            --development-size small \
+            --evaluation seen \
+            --calibration temperature \
+            --seed 42 \
+            --artifact-dir artifacts/transformer/wdc_80_small \
+            --output reports/metrics/wdc_products_pairwise_resolution.json
+      - name: Record run, archive, configuration and source provenance
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          def sha256(path):
+              digest = hashlib.sha256()
+              with Path(path).open("rb") as source:
+                  for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          report_path = Path("reports/metrics/wdc_products_pairwise_resolution.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          source_paths = [
+              "scripts/run_pairwise_experiment.py",
+              "src/product_resolution/experiments/pairwise.py",
+              "src/product_resolution/resolution/cluster_metrics.py",
+              "src/product_resolution/resolution/clustering.py",
+              "src/product_resolution/resolution/constraints.py",
+              "src/product_resolution/resolution/graph_builder.py",
+              "src/product_resolution/price_intelligence/aggregation.py",
+              "configs/models/transformer_wdc_80_small.json",
+              "data/wdc_products_80_small_pairwise_manifest.json",
+          ]
+          manifest = json.loads(
+              Path("data/raw/wdc-products/download_manifest.json").read_text(encoding="utf-8")
+          )
+          report["run_provenance"] = {
+              "git_commit_sha": os.environ.get("GITHUB_SHA"),
+              "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "wdc_products_archive": manifest["archives"]["80pair"],
+              "model_config_sha256": sha256("configs/models/transformer_wdc_80_small.json"),
+              "source_file_sha256": {path: sha256(path) for path in source_paths},
+              "model_training_and_checkpoint_selection": "existing Transformer implementation",
+              "test_policy": "test loaded after train/validation fitting and validation calibration",
+          }
+          report_path.write_text(
+              json.dumps(report, indent=2, allow_nan=False) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Upload WDC Products pairwise and clustering evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-products-pairwise-resolution-evidence
+          path: |
+            reports/metrics/wdc_products_pairwise_resolution.json
+            data/raw/wdc-products/download_manifest.json
+            data/wdc_products_80_small_pairwise_manifest.json
+            artifacts/transformer/wdc_80_small
+          if-no-files-found: warn
+          retention-days: 30
