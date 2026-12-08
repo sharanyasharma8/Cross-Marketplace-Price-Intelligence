@@ -194,7 +194,15 @@ def test_validate_splits_flags_partition_overlap() -> None:
         )
     ]
     test = [
-        PairwiseExample("a#c", make_offer("a", "entity-a"), make_offer("c", "entity-c"), 0, False, test_meta, {})
+        PairwiseExample(
+            "a#c",
+            make_offer("a", "entity-a"),
+            make_offer("c", "entity-c"),
+            0,
+            False,
+            test_meta,
+            {},
+        )
     ]
     errors = validate_splits(train, validation, test, "seen")
     assert any("offer overlap" in error for error in errors)
