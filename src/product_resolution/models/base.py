@@ -83,10 +83,7 @@ class TransformerModule(nn.Module):
                 encoding="utf-8",
             )
 
-        cpu_state = {
-            name: value.detach().cpu()
-            for name, value in self.state_dict().items()
-        }
+        cpu_state = {name: value.detach().cpu() for name, value in self.state_dict().items()}
         torch.save(cpu_state, output / "model_state.pt")
         (output / "transformer_config.json").write_text(
             json.dumps(self.model_config.to_dict(), indent=2, sort_keys=True) + "\n",
