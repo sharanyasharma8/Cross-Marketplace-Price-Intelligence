@@ -158,8 +158,14 @@ def fit_tfidf_model(
 
     if not c_values or any(not np.isfinite(value) or value <= 0 for value in c_values):
         raise ValueError("c_values must contain finite positive regularization strengths")
-    y_train = np.asarray([item.label for item in train], dtype=np.int8)
-    y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
+    raw_train = np.asarray([item.label for item in train])
+    raw_validation = np.asarray([item.label for item in validation])
+    if raw_train.ndim != 1 or raw_validation.ndim != 1:
+        raise ValueError("Training and validation labels must be one-dimensional")
+    if not np.isin(raw_train, [0, 1]).all() or not np.isin(raw_validation, [0, 1]).all():
+        raise ValueError("Training and validation labels must be binary")
+    y_train = raw_train.astype(np.int8)
+    y_validation = raw_validation.astype(np.int8)
     if len(np.unique(y_train)) < 2:
         raise ValueError("Training split must contain both classes")
     if len(np.unique(y_validation)) < 2:
