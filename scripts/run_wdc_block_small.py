@@ -216,10 +216,7 @@ def _load_candidate_benchmark_data(
 
 def _namespace_offers(records: list[dict[str, Any]], table_prefix: str) -> list[dict[str, Any]]:
     """Keep the A/B identifier namespaces separate for joins and self-match filtering."""
-    return [
-        {**record, "offer_id": f"{table_prefix}:{record['offer_id']}"}
-        for record in records
-    ]
+    return [{**record, "offer_id": f"{table_prefix}:{record['offer_id']}"} for record in records]
 
 
 def _labelled_pairs(
