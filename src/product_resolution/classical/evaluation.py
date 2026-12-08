@@ -1,4 +1,4 @@
-"""Reusable pairwise metrics, threshold selection, and error diagnostics."""
+"""Metrics, validation-only threshold selection, and auditable error diagnostics."""
 
 from __future__ import annotations
 
@@ -26,55 +26,81 @@ from product_resolution.classical.normalization import (
 from product_resolution.classical.structured import original_values
 from product_resolution.schema import PairwiseExample
 
+METRIC_NAMES = (
+    "precision",
+    "recall",
+    "f1",
+    "pr_auc",
+    "roc_auc",
+    "false_positive_rate",
+    "false_negative_rate",
+)
 
-def _safe_auc(metric: Any) -> float:
-    try:
-        value = float(metric)
-    except (TypeError, ValueError):
-        return float("nan")
-    return value if math.isfinite(value) else float("nan")
 
-
-def binary_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, Any]:
-    y_true = np.asarray(labels, dtype=np.int8)
+def _validated_arrays(
+    labels: np.ndarray, scores: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    raw_labels = np.asarray(labels)
     y_score = np.asarray(scores, dtype=np.float64)
-    if y_true.shape != y_score.shape or y_true.ndim != 1:
+    if raw_labels.ndim != 1 or y_score.ndim != 1 or raw_labels.shape != y_score.shape:
         raise ValueError("labels and scores must be one-dimensional arrays with equal length")
-    if len(y_true) == 0:
+    if len(raw_labels) == 0:
         raise ValueError("Cannot evaluate an empty split")
-    if not np.isin(y_true, [0, 1]).all():
+    if not np.isin(raw_labels, [0, 1]).all():
         raise ValueError("labels must contain only 0 or 1")
     if not np.isfinite(y_score).all():
         raise ValueError("scores must all be finite")
+    return raw_labels.astype(np.int8), y_score
+
+
+def binary_metrics(
+    labels: np.ndarray, scores: np.ndarray, threshold: float
+) -> dict[str, Any]:
+    """Compute positive-match metrics with their supports and denominators."""
+    y_true, y_score = _validated_arrays(labels, scores)
+    if not math.isfinite(float(threshold)):
+        raise ValueError("threshold must be finite")
     predicted = (y_score >= threshold).astype(np.int8)
     tn, fp, fn, tp = confusion_matrix(y_true, predicted, labels=[0, 1]).ravel()
     precision = precision_score(y_true, predicted, zero_division=0)
     recall = recall_score(y_true, predicted, zero_division=0)
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    pr_auc = (
-        _safe_auc(average_precision_score(y_true, y_score))
-        if len(np.unique(y_true)) == 2
-        else float("nan")
-    )
-    roc_auc = (
-        _safe_auc(roc_auc_score(y_true, y_score)) if len(np.unique(y_true)) == 2 else float("nan")
-    )
+    has_both_classes = len(np.unique(y_true)) == 2
+    pr_auc = float(average_precision_score(y_true, y_score)) if has_both_classes else None
+    roc_auc = float(roc_auc_score(y_true, y_score)) if has_both_classes else None
     return {
+        "n_examples": int(len(y_true)),
+        "positive_support": int(np.count_nonzero(y_true == 1)),
+        "negative_support": int(np.count_nonzero(y_true == 0)),
+        "predicted_positive": int(np.count_nonzero(predicted == 1)),
+        "predicted_negative": int(np.count_nonzero(predicted == 0)),
         "precision": float(precision),
+        "precision_denominator_tp_plus_fp": int(tp + fp),
         "recall": float(recall),
+        "recall_denominator_tp_plus_fn": int(tp + fn),
         "f1": float(f1),
         "pr_auc": pr_auc,
+        "pr_auc_definition": "average_precision_score",
         "roc_auc": roc_auc,
-        "false_positive_rate": float(fp / (fp + tn)) if fp + tn else 0.0,
-        "false_negative_rate": float(fn / (fn + tp)) if fn + tp else 0.0,
+        "false_positive_rate": float(fp / (fp + tn)) if fp + tn else None,
+        "false_positive_rate_denominator_fp_plus_tn": int(fp + tn),
+        "false_negative_rate": float(fn / (fn + tp)) if fn + tp else None,
+        "false_negative_rate_denominator_fn_plus_tp": int(fn + tp),
         "threshold": float(threshold),
-        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        "confusion_matrix": {
+            "tn": int(tn),
+            "fp": int(fp),
+            "fn": int(fn),
+            "tp": int(tp),
+        },
     }
 
 
-def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dict[str, Any]]:
-    y_true = np.asarray(labels, dtype=np.int8)
-    y_score = np.asarray(scores, dtype=np.float64)
+def select_threshold(
+    labels: np.ndarray, scores: np.ndarray
+) -> tuple[float, dict[str, Any]]:
+    """Maximise match-class F1 on validation; exact ties choose the higher threshold."""
+    y_true, y_score = _validated_arrays(labels, scores)
     if len(np.unique(y_true)) != 2:
         raise ValueError("Validation split must contain both classes for threshold selection")
     precision, recall, thresholds = precision_recall_curve(y_true, y_score)
@@ -92,8 +118,11 @@ def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dic
     return threshold, binary_metrics(y_true, y_score, threshold)
 
 
-def precision_recall_data(labels: np.ndarray, scores: np.ndarray) -> dict[str, list[float]]:
-    precision, recall, thresholds = precision_recall_curve(labels, scores)
+def precision_recall_data(
+    labels: np.ndarray, scores: np.ndarray
+) -> dict[str, list[float]]:
+    y_true, y_score = _validated_arrays(labels, scores)
+    precision, recall, thresholds = precision_recall_curve(y_true, y_score)
     return {
         "precision": precision.astype(float).tolist(),
         "recall": recall.astype(float).tolist(),
@@ -133,21 +162,26 @@ def _error_reason(pair: PairwiseExample, false_positive: bool) -> str:
 
 
 def error_examples(
-    examples: list[PairwiseExample], labels: np.ndarray, scores: np.ndarray, threshold: float
+    examples: list[PairwiseExample],
+    labels: np.ndarray,
+    scores: np.ndarray,
+    threshold: float,
 ) -> list[dict[str, Any]]:
-    predicted = np.asarray(scores) >= threshold
+    """Return every error with identity text, pair metadata and an indicative diagnostic."""
+    y_true, y_score = _validated_arrays(labels, scores)
+    predicted = y_score >= threshold
     results = []
     for index, pair in enumerate(examples):
-        if int(predicted[index]) == int(labels[index]):
+        if int(predicted[index]) == int(y_true[index]):
             continue
-        is_fp = int(labels[index]) == 0
+        is_fp = int(y_true[index]) == 0
         results.append(
             {
                 "pair_id": pair.pair_id,
                 "error_type": "false_positive" if is_fp else "false_negative",
                 "diagnostic": _error_reason(pair, is_fp),
-                "label": int(labels[index]),
-                "score": float(scores[index]),
+                "label": int(y_true[index]),
+                "score": float(y_score[index]),
                 "is_hard_negative": bool(pair.is_hard_negative),
                 "original_values": original_values(pair),
             }
@@ -155,19 +189,42 @@ def error_examples(
     return results
 
 
+def representative_errors(
+    errors: list[dict[str, Any]], limit_per_type: int = 10
+) -> dict[str, list[dict[str, Any]]]:
+    """Select confident examples for manual review; labels are not a substitute for review."""
+    false_positives = sorted(
+        (item for item in errors if item["error_type"] == "false_positive"),
+        key=lambda item: item["score"],
+        reverse=True,
+    )
+    false_negatives = sorted(
+        (item for item in errors if item["error_type"] == "false_negative"),
+        key=lambda item: item["score"],
+    )
+    return {
+        "highest_confidence_false_positives": false_positives[:limit_per_type],
+        "lowest_score_false_negatives": false_negatives[:limit_per_type],
+    }
+
+
 def negative_diagnostics(
-    examples: list[PairwiseExample], labels: np.ndarray, scores: np.ndarray, threshold: float
+    examples: list[PairwiseExample],
+    labels: np.ndarray,
+    scores: np.ndarray,
+    threshold: float,
 ) -> dict[str, Any]:
-    predicted = np.asarray(scores) >= threshold
+    y_true, y_score = _validated_arrays(labels, scores)
+    predicted = y_score >= threshold
     output: dict[str, Any] = {}
     for name, hard in (("hard_negative", True), ("random_negative", False)):
         indexes = [
-            i
-            for i, pair in enumerate(examples)
-            if int(labels[i]) == 0 and pair.is_hard_negative is hard
+            index
+            for index, pair in enumerate(examples)
+            if int(y_true[index]) == 0 and pair.is_hard_negative is hard
         ]
         count = len(indexes)
-        false_positives = int(sum(bool(predicted[i]) for i in indexes))
+        false_positives = int(sum(bool(predicted[index]) for index in indexes))
         output[name] = {
             "count": count,
             "false_positives": false_positives,
@@ -178,4 +235,7 @@ def negative_diagnostics(
 
 def write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, indent=2, allow_nan=False, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
