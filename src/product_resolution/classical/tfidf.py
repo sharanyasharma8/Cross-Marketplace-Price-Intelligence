@@ -78,6 +78,7 @@ class TfidfFeatureBuilder:
         if not train_examples:
             raise ValueError("TF-IDF feature fitting requires non-empty training pairs")
         offers = _training_offers(train_examples)
+        kinds: tuple[str, ...]
         if self.feature_mode == "hybrid":
             kinds = ("word", "character")
         else:
