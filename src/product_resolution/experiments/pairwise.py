@@ -210,6 +210,16 @@ def run_pairwise_experiment(
         [predicted_entities[offer_id(offer)] for offer in test_offers],
         offer_ids=[offer_id(offer) for offer in test_offers],
     )
+    offer_lookup = {offer_id(offer): offer for offer in test_offers}
+    for error_type in ("incorrect_merges", "fragmented_entities"):
+        for example in clustering["error_examples"][error_type]:
+            for side in ("left", "right"):
+                item_id = example[f"{side}_offer_id"]
+                offer = offer_lookup[item_id]
+                example[f"{side}_offer"] = {
+                    field: get_value(offer, field)
+                    for field in ("brand", "title", "description", "product_type")
+                }
     prices = aggregate_prices(test_offers, entity_ids=predicted_entities)
 
     result = {
