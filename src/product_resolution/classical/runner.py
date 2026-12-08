@@ -464,8 +464,7 @@ def _report_text(value: Any, limit: int = 72) -> str:
 
 def _report_side(side: Mapping[str, Any]) -> str:
     return " / ".join(
-        _report_text(side.get(field), 48)
-        for field in ("brand", "title", "description")
+        _report_text(side.get(field), 48) for field in ("brand", "title", "description")
     )
 
 
@@ -530,8 +529,13 @@ def _render_comparison_report(
             ]
         )
     metrics = (
-        "precision", "recall", "f1", "pr_auc", "roc_auc",
-        "false_positive_rate", "false_negative_rate",
+        "precision",
+        "recall",
+        "f1",
+        "pr_auc",
+        "roc_auc",
+        "false_positive_rate",
+        "false_negative_rate",
     )
     lines.extend(
         [
@@ -670,8 +674,7 @@ def _render_comparison_report(
                 )
                 rate = false_positives / count if count else None
                 cells.append(
-                    f"{false_positives} / {count} ({_format_metric(rate)})"
-                    if count else "n/a"
+                    f"{false_positives} / {count} ({_format_metric(rate)})" if count else "n/a"
                 )
             lines.append(f"| {variant} | {name} | {cells[0]} | {cells[1]} |")
 
@@ -959,9 +962,7 @@ def run_variant(
     test_predictions = exact_match_predictions(test)
     exact_results: dict[str, Any] = {}
     for rule in RULE_NAMES:
-        rule_errors = error_examples(
-            test, labels_test, test_predictions[rule].astype(float), 0.5
-        )
+        rule_errors = error_examples(test, labels_test, test_predictions[rule].astype(float), 0.5)
         rule_diagnostics = negative_diagnostics(
             test, labels_test, test_predictions[rule].astype(float), 0.5
         )
