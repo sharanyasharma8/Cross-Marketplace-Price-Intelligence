@@ -1,8 +1,10 @@
 .PHONY: install test lint format typecheck check download profile
 
 install:
-	uv sync --locked --no-dev
-	uv pip install --python .venv/bin/python -r requirements-dev.lock
+	uv sync --locked --extra dev --extra monitoring
+	uv pip install --python .venv/bin/python -r requirements-runtime.lock
+	uv pip install --python .venv/bin/python --no-deps --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+	uv pip install --python .venv/bin/python --index-url https://pypi.org/simple -r requirements-transformer.lock
 
 test:
 	uv run --no-sync pytest

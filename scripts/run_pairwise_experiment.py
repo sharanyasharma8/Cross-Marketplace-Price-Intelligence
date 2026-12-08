@@ -40,7 +40,7 @@ def main() -> None:
     )
     parser.add_argument("--corner-case-percent", type=int, choices=(20, 50, 80), default=80)
     parser.add_argument("--development-size", choices=("small", "medium", "large"), default="small")
-    parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="seen")
+    parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="unseen")
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
     parser.add_argument("--seed", type=int)
     parser.add_argument(

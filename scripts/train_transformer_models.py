@@ -42,7 +42,7 @@ def main() -> None:
         task="pairwise",
         corner_case_percent=int(dataset_settings["corner_case_percent"]),
         development_size=dataset_settings["development_size"],
-        evaluation=dataset_settings.get("evaluation", "seen"),
+        evaluation=dataset_settings.get("evaluation", "unseen"),
     )
     if config.corner_case_percent != 80 or config.development_size != "small":
         raise ValueError("This training entry point is configured for WDC 80pair / small")

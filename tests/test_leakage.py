@@ -1,9 +1,11 @@
 from dataclasses import asdict
 
+import pytest
+
 from product_resolution.schema import Offer, offer_to_features
 
 
-def test_identity_feature_allow_list_has_only_safe_fields() -> None:
+def test_predictive_feature_type_contains_only_identity_fields() -> None:
     offer = Offer(
         "offer-secret",
         "Acme",
@@ -21,9 +23,11 @@ def test_identity_feature_allow_list_has_only_safe_fields() -> None:
         },
     )
     features = offer_to_features(offer)
-    assert set(asdict(features)) == {"brand", "title", "description", "price", "price_currency"}
-    assert features.price is None
-    assert features.price_currency is None
+    assert asdict(features) == {
+        "brand": "Acme",
+        "title": "Router X",
+        "description": "Wi-Fi 6, 128 MB",
+    }
     serialized = repr(features)
     for restricted in (
         "offer-secret",
@@ -38,55 +42,17 @@ def test_identity_feature_allow_list_has_only_safe_fields() -> None:
         assert restricted not in serialized
 
 
-def test_official_profile_adds_only_price_and_currency() -> None:
-    offer = Offer(
-        "offer-id-secret",
-        "Acme",
-        "Phone",
-        "128 GB",
-        "10",
-        "USD",
-        "cluster-secret",
-        {},
-    )
-    features = offer_to_features(offer, "official")
-    assert features.price == "10"
-    assert features.price_currency == "USD"
-    assert "offer-id-secret" not in repr(features)
-    assert "cluster-secret" not in repr(features)
+def test_non_identity_feature_profile_is_rejected() -> None:
+    offer = Offer("offer-id", "Acme", "Phone", "128 GB", "10", "USD", "entity-id", {})
+    with pytest.raises(ValueError, match="identity"):
+        offer_to_features(offer, "official")  # type: ignore[arg-type]
 
 
-def test_invalid_profile_is_rejected() -> None:
-    import pytest
-
-    offer = Offer("o", "Acme", "Phone", None, None, None, "p", {})
-    with pytest.raises(ValueError):
-        offer_to_features(offer, "cluster_id")  # type: ignore[arg-type]
-
-
-def test_predictive_features_do_not_have_identifier_attributes() -> None:
-    offer = Offer("o", "Acme", "Phone", None, None, None, "p", {})
+def test_predictive_features_do_not_have_metadata_or_price_attributes() -> None:
+    offer = Offer("o", "Acme", "Phone", None, "42", "GBP", "p", {})
     features = offer_to_features(offer)
     assert not hasattr(features, "offer_id")
     assert not hasattr(features, "product_entity_id")
     assert not hasattr(features, "source_fields")
-
-
-def test_identity_features_cannot_copy_pair_or_test_metadata() -> None:
-    offer = Offer(
-        "o",
-        "Acme",
-        "Phone",
-        "details",
-        None,
-        None,
-        "p",
-        {"pair_id": "p1", "label": 1, "unseen": True, "is_hard_negative": True},
-    )
-    assert asdict(offer_to_features(offer)) == {
-        "brand": "Acme",
-        "title": "Phone",
-        "description": "details",
-        "price": None,
-        "price_currency": None,
-    }
+    assert not hasattr(features, "price")
+    assert not hasattr(features, "price_currency")

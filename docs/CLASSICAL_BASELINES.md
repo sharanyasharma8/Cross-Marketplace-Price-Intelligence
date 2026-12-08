@@ -1,26 +1,57 @@
 # Classical pairwise matching baselines
 
-The baseline suite consumes `PairwiseExample` objects through the WDC shared data contract and canonical `load_benchmark_split` loader. It does not regenerate official partitions. The exact rules and TF-IDF models use the `identity` offer profile. The structured Random Forest and XGBoost models use `official` so that compatible-currency price differences are available as structured features. Shared split validation runs before model fitting and checks pair/offer identity, disjoint partitions, and the requested seen/half-seen/unseen entity membership.
+The classical baseline suite consumes `PairwiseExample` records through the canonical WDC loader. It does not regenerate or reshuffle official partitions.
 
-## Benchmark execution
+## Predictive feature policy
 
-The runner evaluates the 27 official pairwise combinations of corner-case proportions (20/50/80), development sizes (small/medium/large), and test entity settings (seen/half-seen/unseen). It uses the official train, validation, and test files under the extracted `20pair`, `50pair`, and `80pair` archive directories.
+Every primary model uses exactly:
 
-Download and extract the three pairwise archives (raw files remain outside Git):
+- Brand
+- Title
+- Description
+
+This includes exact-match rules, TF-IDF with Logistic Regression, and structured Random Forest/XGBoost models. The structured feature matrix is derived only from the three allowed text fields (18 deterministic pairwise identity features). Price and currency are not available on `OfferFeatures` and cannot enter the primary feature matrix.
+
+Also excluded are offer/pair/entity identifiers, labels as features, source fields, source-file metadata, split/evaluation metadata and hard-negative indicators. Labels are targets/metrics only. Hard-negative indicators may be used for post-evaluation error diagnostics only.
+
+## Configured benchmark matrix versus approved scoring scope
+
+The WDC Products pairwise design has 27 configurations:
+
+- Corner-case percentage: 20, 50, 80.
+- Development size: small, medium, large.
+- Test entity mode: seen, half-seen, unseen.
+
+The independent source-integrity investigation found that only the nine unseen-mode configurations pass offer/pair disjointness. All nine seen and all nine half-seen configurations contain source-level cross-partition offer/pair reuse and remain blocked. The full 27-cell matrix remains available as a description of the benchmark design, but current empirical scoring must be limited to the nine unseen cells.
+
+Run the approved scope:
 
 ```bash
 python scripts/download_wdc.py --dataset 20pair
 python scripts/download_wdc.py --dataset 50pair
 python scripts/download_wdc.py --dataset 80pair
-python scripts/run_classical_benchmarks.py
+python scripts/run_classical_benchmarks.py --evaluation-modes unseen
 ```
 
-By default, the runner reads from `data/raw/wdc-products/extracted`; use `--data-dir` to select another extracted-data location. The model search spaces and default seeds are in `config/classical_baselines.json`. `--seeds 42,123,2026` explicitly selects the three required seeds. Each vectorizer is fitted only on training offers; model parameters and decision thresholds are selected with validation data. The test split is used only for final scoring.
+The run output is written under `reports/results/classical_unseen/`. Its matrix manifest must record nine expected/completed configurations and `full_matrix_complete=false`. Do not describe it as a completed 27-configuration matrix.
 
-## Outputs
+## Models and fitting
 
-The runner writes `exact_match.json`, `tfidf_results.json`, `magellan_results.json`, and `xgboost_results.json` under `reports/results/`, plus per-variant and per-seed validation/test metrics, predictions, confusion matrices, precision-recall curve data and PNGs, error examples, negative diagnostics, model configurations, feature importances, fitted models, and source-file SHA-256 provenance. Fitted models, predictions, and figures are excluded from source control; machine-readable summary JSON files can be retained with the experiment record.
+- **Exact rules:** deterministic normalized brand, title, combined brand/title and model-number rules.
+- **TF-IDF + Logistic Regression:** word and character features; vocabularies and IDF statistics are fitted on training offers only. Candidate regularization is selected on validation.
+- **Structured Random Forest:** consumes the 18 identity-only pairwise features.
+- **Structured XGBoost:** consumes the same identity-only feature set. Imbalance weights are derived from training labels only; early stopping and candidate selection use validation.
 
-All model comparisons use the same supplied test examples for each benchmark variant. The match-class F1, precision, recall, PR-AUC (average precision), ROC-AUC, false-positive rate, and false-negative rate are reported. Exact rules are evaluated independently without learned thresholds. Learned thresholds maximise validation match-class F1.
+The learned models select thresholds using validation match-class F1. All candidate choices and thresholds must be frozen before the test split is scored. The runner must reject any configuration that fails the shared train/validation/test integrity checks.
 
-No benchmark score should be reported until the official input files have been loaded and the full runner has completed. Unit tests use small synthetic examples only and are not experimental benchmark evidence.
+## Metrics and denominators
+
+All classification metrics treat match (label 1) as positive. Reports should include precision, recall, positive-class F1, average precision (step-wise PR-AUC), ROC-AUC where defined, FPR/FNR, confusion counts, positive/negative supports and explicit denominator counts. When a metric is undefined because a class is absent, report null rather than inventing a value.
+
+Report each seed separately and aggregate mean/sample standard deviation descriptively. Three seeds do not establish statistical significance. Include hard-negative versus random-negative error diagnostics and representative false-positive/false-negative identity text for review. Heuristic error tags are not adjudicated root causes.
+
+## Reproducibility and limitations
+
+Record the benchmark configuration, archive URL and SHA-256, train/validation/test source file hashes, code commit, dependency versions, seeds, model settings, selected validation parameters and output checksums. Preserve actual artifacts for later inspection.
+
+Synthetic unit tests establish implementation behaviour only. They are not official WDC benchmark results. As of the evidence review recorded in `docs/PROJECT_EVIDENCE_STATUS.md`, the nine-cell Account 3 empirical run had passed its static/regression gate but was still in progress; no held-out classical result should be claimed until its artifact has been inspected.
