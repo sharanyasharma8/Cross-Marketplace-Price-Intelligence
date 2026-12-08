@@ -2,88 +2,93 @@
 
 ## Purpose
 
-Candidate generation narrows a product catalogue before a pairwise matcher evaluates candidate pairs. Retrieval results and pairwise classification results are reported separately.
+Candidate generation narrows a catalogue before a pairwise matcher evaluates candidate pairs. Retrieval/blocking results are reported separately from pairwise classification and entity-clustering results.
 
-## WDC Block
+## Official WDC Block benchmark
 
-The implementation uses the official WDC Block CSV archive. The default run selects the small dataset and small development set. The archive contains Table A, Table B, and train, validation, and test pair files. The downloader records the source URL, retrieval timestamp, archive size, and SHA-256 digest.
+The runner uses the official WDC Block small archive:
 
-Official benchmark: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
+- Archive: `wdcproducts80cc20rnd050un_block_s_train_s.zip`
+- Source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
+- Benchmark description: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
 
-Default archive: `wdcproducts80cc20rnd050un_block_s_train_s.zip`.
+The downloader verifies ZIP CRC integrity and records the exact archive byte count, retrieval timestamp, source URL and SHA-256 digest. The run manifest additionally hashes the benchmark runner, loader, retrieval implementation, configuration, workflow and dependency lockfile.
 
-The loader normalises offer and pair identifiers while retaining the original columns. `cluster_id` is retained only for relevance evaluation and is never included in retrieval text. Pair labels and split metadata are not used to fit the unsupervised blockers.
+The archive contains Table A, Table B and labelled train, validation and test pair files. Each index is fitted on Table B only. The matching validation/test pair labels define the known relevant A–B pairs for candidate-generation evaluation. Pair labels are not retrieval features and are not used to fit the unsupervised blockers. The train pair split is retained for archive-integrity and provenance checks, not used to fit these unsupervised methods.
+
+Table A and Table B IDs are namespaced as `A:<id>` and `B:<id>` inside the runner. This preserves the two-table identity domain for self-match filtering and joining even when the same numeric ID appears on both sides. The synthetic namespace never enters the retrieval text. Offer IDs, entity/cluster IDs, pair labels and pair IDs are excluded from retrieval features.
+
+The runner separately compares source pair labels with cross-table `cluster_id` equality and records disagreements and examples as a data diagnostic. That comparison is not used as evaluation relevance: the explicit pair labels are the benchmark's labelled A–B observations, whereas unlabelled candidate pairs must not be silently converted into negative examples.
+
+### WDC Block metric definitions
+
+For a selected query population and cut-off K:
+
+- **Recall@K / pair completeness** is the number of positive labelled A–B pairs retrieved in the first K results divided by all positive labelled pairs in that split's selected query population. This is micro-averaged over positive pairs.
+- **Mean query recall@K** is the macro average of per-query recall over query IDs with at least one positive labelled pair.
+- **MRR@K** averages reciprocal rank over every query ID in the selected split. A query with no positive labelled pair, or with no positive retrieved result, contributes zero.
+- **Candidate precision@K** is computed over retrieved candidates that have an explicit label in the corresponding official split. It is therefore labelled-subset precision, not a claim that every unlabelled candidate is negative.
+- **Labelled candidate coverage@K** is labelled retrieved pairs divided by all retrieved candidates. This reports how much of the candidate set has an explicit source label and must accompany labelled-subset precision.
+- **Reduction ratio@K** is one minus all returned candidates divided by the full cross-table query-catalogue comparison population (number of queries × Table B size).
+- Candidate counts, labelled candidate counts, the relevant-pair denominator, query populations, index-build time, query time, index memory estimate and process RSS are retained in the JSON.
+
+The WDC Block test split contains only a sample of labelled pairs, not exhaustive negative annotations over the full Cartesian product. For that reason, the report never treats an unlabelled retrieved pair as a negative when computing candidate precision. Pair completeness is measured only against the explicit positive pairs supplied by the benchmark.
+
+### K selection and test discipline
+
+Candidate depth is selected using validation query IDs and validation labels only. The runner searches up to K=50 and selects the smallest K that reaches the configured 99.5% validation pair-completeness target. If no K meets the target, it retains K=50 and records `validation_target_reached=false`; the target is never relaxed silently.
+
+The source validation and test pair files can reuse Table A query IDs. The runner partitions any overlapping query IDs deterministically using a SHA-256 sort and alternating assignment, without consulting pair labels. It filters each split's pair labels to the resulting disjoint query population. The exact overlap count and assignment policy are stored in the metrics and provenance manifest.
+
+Each test query is searched once, after validation has frozen K. A single ranked result list at the largest required reporting depth is used to calculate all reported test cut-offs. Test labels are never used to select K, methods or parameters.
 
 ## Candidate generators
 
-- TF-IDF combines word unigrams/bigrams and character n-grams.
-- BM25 uses token retrieval; the trigram variant augments tokens with character trigrams.
-- Rule blocking uses brand, model identifiers, category/product type and numerical specifications.
-- Dense retrieval consumes vectors produced by an external offer encoder. Faiss inner-product indexing is used when installed (`pip install faiss-cpu`); exact NumPy cosine search is the fallback.
+- **TF-IDF** combines word and character n-grams.
+- **BM25** uses token retrieval.
+- **BM25 character trigram** augments tokens with character-trigram features.
+- **Rule blocking** uses brand, model identifiers, category/product type and numerical specifications.
+- **Dense retrieval** consumes vectors supplied by an external offer encoder. Exact Faiss search is used when the optional dependency is installed; otherwise the exact NumPy backend is available. Approximate Faiss IVF is explicitly approximate and is not treated as exact-top-K validation.
 
-All indexes exclude a query offer from its own result set. Returned candidate IDs are unique and tie-breaking is deterministic.
+No additional retrieval algorithm is introduced merely to increase method count. The existing lexical and rule-based implementations are evaluated first.
 
-## Validation and test protocol
+## Feature and reranker interface contract
 
-Candidate depth is selected on validation queries only. The WDC Block runner searches up to 50 candidates and selects the smallest depth that reaches the configured 99.5% validation pair-completeness target. If the target is not reached, it records the maximum tested depth and the achieved validation recall. Test results are then calculated at the selected depth and are not used to tune it.
+Retrieval text is derived only from brand, title, description, category and product type (with price opt-in disabled for this benchmark). Identifiers, labels, pair IDs, cluster IDs, source metadata, currency and price do not enter the retrieval or reranker feature representation.
 
-Retrieval reports Recall@K, mean query recall, MRR, candidate precision, pair completeness,
-reduction ratio, candidates per query, index-build time, query time, index memory and process
-RSS. Recall@K and pair completeness are micro-averaged over all relevant query-catalogue pairs
-(the denominator is the total number of Table A / Table B pairs sharing an entity ID, excluding
-self-matches). Mean query recall averages only queries with at least one relevant Table B offer.
-MRR averages over every query ID, assigning zero to queries without a relevant catalogue match.
-Candidate precision uses all returned candidates across the query population; no-match queries
-therefore contribute false positives when candidates are returned. Reduction ratio is 1 minus
-returned candidates divided by all possible non-self query-catalogue comparisons. The JSON
-output records each denominator and the number of queries in each population.
+`rerank_candidates(query, candidates, scorer)` accepts a callable receiving `(query, candidate)` pairs or an object exposing `score_pairs(pairs)`. It requires one finite numeric score per pair and returns candidates in deterministic descending-score order. The existing pairwise scorer contract returns raw match logits; calibration and automatic-match decisions are separate pipeline stages.
 
-## Matcher interface
+## Retrieval backend validation
 
-`rerank_candidates(query, candidates, scorer)` accepts either a callable receiving `(query, candidate)` pairs or an object exposing `score_pairs(pairs)`. It returns raw scores in descending order. The scorer is supplied by the pairwise model implementation; no second Transformer is created in this module. The expected interface is `score_pairs(pairs) -> one raw match logit per pair`.
+The test suite exercises TF-IDF, BM25, BM25 character trigrams, rule blocking, and the exact NumPy dense fallback. A separate CI job installs the optional CPU Faiss dependency and checks exact Faiss result IDs and scores against NumPy exact retrieval. Approximate IVF behaviour is not covered by that parity assertion.
 
-The integrated pipeline treats raw scores as logits by default. Set `scores_are_logits=False` only when the scorer explicitly returns probabilities. A fitted calibrator may be supplied to convert raw scores to probabilities.
+## WDC Products is a separate evaluation
 
-## Limitations
-
-- Rule blocks are transparent candidate-generation heuristics, not final match decisions.
-- Exact NumPy dense search is intended for the small benchmark; larger catalogues should use an installed Faiss backend.
-- Dense retrieval is only evaluated after actual trained embeddings are supplied.
-- Candidate recall is measured using the benchmark entity identifiers for evaluation, not as model input.
-
-
-## Input validation and deterministic behaviour
-
-Indexes reject missing/blank offer IDs and conflicting retrieval features under a duplicate
-offer ID. Identical duplicate rows are retained once. Dense indexes validate matrix shape,
-finite values, non-zero norms and query dimension. Exact TF-IDF and NumPy/exact-Faiss ranking
-uses descending score followed by ascending offer ID. Approximate Faiss IVF remains approximate
-and is not guaranteed to return the exact global top K.
-
-
-## Query-level held-out split policy
-
-WDC pair files can reuse the same Table A query offer in validation and test, even when the
-pair rows themselves are disjoint. To prevent that query from selecting retrieval depth and
-then contributing to held-out test metrics, the runner partitions overlapping left-side IDs
-using a deterministic SHA-256 sort and alternating assignment to validation and test. This
-assignment uses IDs only, never pair labels or test outcomes. Non-overlapping IDs retain their
-original source split. The exact overlap count and policy are saved in the benchmark JSON and
-provenance manifest. The runner fails rather than report metrics if this process leaves either
-query population empty.
+WDC Products pairwise evaluation measures classification, thresholded decisions and entity resolution. Its precision/recall/F1, B-cubed, purity, completeness and false-merge/fragmentation examples are not WDC Block candidate-generation metrics. The two benchmark results must not be merged into one score.
 
 ## Reproduction
 
-Install the locked project dependencies and run the official small benchmark:
+Install the locked project dependencies:
 
 ```bash
 uv sync --locked --extra dev --extra monitoring
+```
+
+Run the official benchmark:
+
+```bash
 uv run --no-sync python scripts/run_wdc_block_small.py --force-download \
+  --validation-target 0.995 \
   --output reports/metrics/wdc_block_small.json \
   --manifest reports/metrics/wdc_block_small_manifest.json \
   --report reports/metrics/wdc_block_small.md
 ```
 
-The same runner can be started from **Actions → WDC Block retrieval benchmark → Run workflow**.
-Its validation target is configurable; the default is 0.995 pair completeness. The workflow
-uploads the report, metrics JSON and checksummed provenance manifest as an artifact.
+The same run is available from **Actions → WDC Block retrieval benchmark**. Its validation target defaults to 0.995 and can be supplied manually. The workflow retains the source archive, result JSON, Markdown report and SHA-256 provenance manifest as an evidence artifact.
+
+## Limitations
+
+- WDC Block's labelled pair files cover only a subset of the full A×B space. Candidate precision is therefore labelled-subset precision with explicit coverage, not fully observed catalogue-wide precision.
+- WDC Block evaluates candidate generation; it does not by itself evaluate pairwise match decisions or final entity clusters.
+- Dense retrieval is only an empirical benchmark result when trained or otherwise controlled embeddings are supplied and actually evaluated.
+- The WDC Block `cluster_id` cross-table equality diagnostic is reported separately from the explicit pair-label relevance used for retrieval metrics.
