@@ -157,6 +157,68 @@ corrected archive or explanation before treating these partitions as leakage-fre
 This observation applies to the downloaded archive digest above and must be
 rechecked if the upstream archive changes.
 
+## Entity visibility versus offer leakage
+
+The WDC evaluation modes describe **product-entity membership**, not permission to reuse
+the same offer in different partitions:
+
+- `seen`: every test product entity is represented in train or validation.
+- `half-seen`: approximately half of the distinct test product entities are represented
+  in train or validation.
+- `unseen`: no test product entities are represented in train or validation.
+
+An entity ID may therefore appear in both development and test for seen/half-seen
+configurations. This is expected and is measured separately by
+`validate_evaluation_config`. It is not a leakage failure.
+
+Offer IDs remain strictly partition-disjoint in all three modes. Pair IDs and unordered
+pair identities are independently checked for cross-partition reuse. Repeated
+appearances of an offer as an endpoint in multiple pair rows inside one partition are
+normal pairwise references; the same offer ID appearing in another partition is not.
+
+The quality report records entity-ID intersections as non-blocking evaluation diagnostics.
+Only offer-ID, pair-ID, unordered-pair reuse and other source/metadata validation
+violations affect the integrity result.
+
+## Reproducing the row-level partition investigation
+
+Run the complete acquisition, matrix profile, and raw-source investigation:
+
+~~~bash
+uv run --no-sync python scripts/profile_wdc_matrix.py \
+  --data-dir data/raw/wdc-products \
+  --output-dir reports/data-quality/wdc-pairwise-matrix
+
+uv run --no-sync python scripts/investigate_wdc_partition_integrity.py \
+  --data-dir data/raw/wdc-products \
+  --output-dir reports/data-quality/wdc-integrity-investigation
+~~~
+
+The investigation lists every archive member and records each selected train,
+validation and test member for all 27 configurations. It reads the original
+compressed JSON rows, records one-based source row numbers, row-level SHA-256
+digests, original pair IDs, endpoint offer/entity IDs and full source row payloads
+for every row implicated in cross-split offer, pair-ID or unordered-pair overlap.
+It independently compares original source IDs with the canonical loader output and
+checks that the source pair ID equals `id_left#id_right`.
+
+The investigation also records entity intersections separately and confirms that
+entity overlap does not itself fail validation. If the raw source rows already contain
+the overlapping IDs, the selected archive members are correct, and loader ID/pair
+projection mismatches are zero, the failure is attributed to the official archive
+payload rather than canonicalisation or identifier construction. No overlapping row
+is removed, rewritten, reassigned, or filtered.
+
+The source SHA-256 values in the downloader manifest establish byte-for-byte
+provenance for the files retrieved from the official URL; WDC does not publish a
+separate signed upstream checksum for these ZIP files. ZIP CRC checks verify
+archive-member integrity but are not an upstream authenticity signature.
+
+The original matrix evidence from branch head
+`a7d99fcd54df00231912d46b73e0ffe4ef7a04f5` is retained in GitHub Actions matrix
+run `48131520703` (artifact `16197569805`). The later investigation report includes
+the baseline counts and a side-by-side comparison against the refreshed 27-cell run.
+
 ## Official partition file resolution
 
 The WDC archive members use training and validation filenames with `small`,
