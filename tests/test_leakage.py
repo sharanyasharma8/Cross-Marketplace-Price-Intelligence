@@ -40,7 +40,14 @@ def test_identity_feature_allow_list_has_only_safe_fields() -> None:
 
 def test_official_profile_adds_only_price_and_currency() -> None:
     offer = Offer(
-        "offer-id-secret", "Acme", "Phone", "128 GB", "10", "USD", "cluster-secret", {}
+        "offer-id-secret",
+        "Acme",
+        "Phone",
+        "128 GB",
+        "10",
+        "USD",
+        "cluster-secret",
+        {},
     )
     features = offer_to_features(offer, "official")
     assert features.price == "10"
