@@ -24,6 +24,8 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
       - name: Install project
         run: uv sync --locked --no-dev
+      - name: Install classical runtime dependencies
+        run: uv pip install --python .venv/bin/python -r requirements-runtime.lock
       - name: Install pinned development tools
         run: uv pip install --python .venv/bin/python -r requirements-dev.lock
       - name: Lint
