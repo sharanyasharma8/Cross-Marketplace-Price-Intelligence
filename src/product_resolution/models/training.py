@@ -19,6 +19,7 @@ from product_resolution.models.base import TransformerModule
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.pairwise_scorer import OfferPair, TransformerPairwiseScorer
+from product_resolution.retrieval.common import identity_features
 from product_resolution.schema import PairwiseExample
 from product_resolution.validation import (
     raise_for_errors,
@@ -119,7 +120,10 @@ def _pairwise_logits(
     del temperature
     if not isinstance(model, TransformerPairwiseScorer):
         raise TypeError("Pairwise training requires TransformerPairwiseScorer")
-    pairs: list[OfferPair] = [(row.left, row.right) for row in examples]
+    pairs: list[OfferPair] = [
+        (identity_features(row.left), identity_features(row.right))
+        for row in examples
+    ]
     return model.score_pair_tensors(pairs)
 
 
