@@ -75,11 +75,13 @@ def model_numbers(value: str | None) -> set[str]:
 
 
 def numeric_specs(value: str | None) -> set[str]:
-    """Extract normalized numeric quantities, retaining their units when present."""
-    text = normalize_text(value)
+    """Extract numeric quantities while preserving decimal points and units."""
+    if value is None:
+        return set()
+    text = unicodedata.normalize("NFKC", str(value)).casefold()
     values = set()
     for match in _NUMBER_RE.finditer(text):
-        item = normalize_text(match.group(0)).replace(" ", "")
+        item = _UNIT_RE.sub("", match.group(0))
         if item:
             values.add(item)
     return values
