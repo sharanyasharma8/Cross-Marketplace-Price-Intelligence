@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from run_wdc_block_small import _disjoint_query_ids, run
+from run_wdc_block_small import _disjoint_query_ids, _namespace_offers, run
 
 
 def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
@@ -181,3 +181,19 @@ def test_wdc_runner_rejects_invalid_validation_target(tmp_path):
     _synthetic_archive(archive)
     with pytest.raises(ValueError, match="validation_target"):
         run(str(archive), str(tmp_path / "results.json"), validation_target=float("nan"))
+
+
+def test_wdc_table_id_namespaces_prevent_false_self_match_filtering():
+    query = _namespace_offers(
+        [{"offer_id": "65", "brand": "Acme", "title": "Model X headphones"}],
+        "A",
+    )[0]
+    catalogue = _namespace_offers(
+        [{"offer_id": "65", "brand": "Acme", "title": "Model X headphones"}],
+        "B",
+    )
+    from product_resolution.retrieval.tfidf_index import TfidfIndex
+
+    found = TfidfIndex().fit(catalogue).search(query, k=1)
+    assert query["offer_id"] == "A:65"
+    assert found[0]["offer_id"] == "B:65"
