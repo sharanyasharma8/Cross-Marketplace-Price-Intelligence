@@ -18,21 +18,41 @@ def main() -> None:
         "--data-dir",
         type=Path,
         default=Path("data/raw/wdc-products/extracted"),
-        help="Directory containing extracted 20pair, 50pair, and 80pair archives",
+        help="Directory containing the extracted 20pair, 50pair, and 80pair archives",
     )
-    parser.add_argument("--output-root", type=Path, default=Path("reports/results"))
-    parser.add_argument("--config", type=Path, default=Path("config/classical_baselines.json"))
-    parser.add_argument("--seeds", default=None)
+    parser.add_argument(
+        "--output-root",
+        type=Path,
+        default=Path("reports/results/classical-identity"),
+        help="Isolated output directory for primary and supplementary classical results",
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=Path("config/classical_baselines.json"),
+    )
+    parser.add_argument(
+        "--seeds",
+        default=None,
+        help="Required official seed set: 42,123,2026",
+    )
     args = parser.parse_args()
-    model_config = json.loads(args.config.read_text(encoding="utf-8"))
+    try:
+        model_config = json.loads(args.config.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        parser.error(f"Could not read valid configuration from {args.config}: {error}")
+
     seed_values = (
         args.seeds
         if args.seeds is not None
         else ",".join(map(str, model_config.get("seeds", SEEDS)))
     )
-    seeds = tuple(int(value) for value in seed_values.split(",") if value.strip())
-    if not seeds:
-        parser.error("At least one random seed is required")
+    try:
+        seeds = tuple(int(value.strip()) for value in seed_values.split(",") if value.strip())
+    except ValueError:
+        parser.error("--seeds must be a comma-separated list of integers")
+    if seeds != SEEDS:
+        parser.error(f"The full official matrix requires exactly these ordered seeds: {SEEDS}")
 
     def load_split(config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:
         rows = load_benchmark_split(args.data_dir, config, split)
