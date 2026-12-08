@@ -48,7 +48,10 @@ def main() -> None:
         "--report-path",
         type=Path,
         default=None,
-        help="Optional Markdown report path; unseen runs default to reports/CLASSICAL_UNSEEN_RESULTS.md.",
+        help=(
+            "Optional Markdown report path; unseen runs default to "
+            "reports/CLASSICAL_UNSEEN_RESULTS.md."
+        ),
     )
     parser.add_argument(
         "--overwrite",
