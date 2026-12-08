@@ -325,6 +325,13 @@ def test_tfidf_training_is_reproducible() -> None:
     assert np.array_equal(first.predict_scores(validation), second.predict_scores(validation))
 
 
+
+def test_tfidf_rejects_non_binary_targets_before_integer_conversion() -> None:
+    train, validation, _ = _splits()
+    invalid_train = [replace(train[0], label=0.5), *train[1:]]
+    with pytest.raises(ValueError, match="labels must be binary"):
+        fit_tfidf_model(invalid_train, validation, seed=42)
+
 def test_random_forest_and_xgboost_accept_shared_pairwise_examples() -> None:
     train, validation, _ = _splits()
     rf_params = (
@@ -365,7 +372,39 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
     tmp_path: Path,
 ) -> None:
     train, validation, test = _splits()
-    result = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
+    model_config = {
+        "tfidf": {"c_values": [1.0]},
+        "random_forest": {
+            "candidates": [
+                {
+                    "n_estimators": 20,
+                    "max_depth": 8,
+                    "min_samples_leaf": 1,
+                    "max_features": "sqrt",
+                }
+            ]
+        },
+        "xgboost": {
+            "early_stopping_rounds": 5,
+            "candidates": [
+                {
+                    "max_depth": 3,
+                    "learning_rate": 0.1,
+                    "subsample": 0.9,
+                    "colsample_bytree": 0.9,
+                }
+            ],
+        },
+    }
+    result = run_variant(
+        _config(),
+        train,
+        validation,
+        test,
+        tmp_path,
+        seeds=(42,),
+        model_config=model_config,
+    )
     variant_dir = tmp_path / "20_small_seen"
     assert set(result["models"]) == {"tfidf", "magellan_random_forest", "xgboost"}
     assert (variant_dir / "dataset_provenance.json").exists()
@@ -377,10 +416,14 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
 
     # An identical completed variant is reused; different run inputs are not
     # allowed to silently overwrite the completed result directory.
-    resumed = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
+    resumed = run_variant(
+        _config(), train, validation, test, tmp_path, seeds=(42,), model_config=model_config
+    )
     assert resumed["run_signature"] == result["run_signature"]
     with pytest.raises(FileExistsError, match="do not match this run"):
-        run_variant(_config(), train, validation, test, tmp_path, seeds=(123,))
+        run_variant(
+            _config(), train, validation, test, tmp_path, seeds=(123,), model_config=model_config
+        )
 
 
 def test_runner_rejects_offer_overlap_across_official_splits() -> None:
