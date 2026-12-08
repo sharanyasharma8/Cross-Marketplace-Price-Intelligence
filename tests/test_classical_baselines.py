@@ -367,9 +367,7 @@ def test_tfidf_word_and_character_models_select_only_on_validation() -> None:
     assert character.feature_builder.feature_mode == "character"
     assert word.classifier.class_weight == "balanced"
     assert character.classifier.class_weight == "balanced"
-    assert word.threshold in {float(value) for value in word.classifier.predict_proba(
-        word.feature_builder.transform(validation)
-    )[:, 1]} or 0.0 <= word.threshold <= 1.0
+    assert 0.0 <= word.threshold <= 1.0
     assert character.predict_scores(validation).shape == (len(validation),)
 
 
