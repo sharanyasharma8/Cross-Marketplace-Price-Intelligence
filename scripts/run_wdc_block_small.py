@@ -591,7 +591,7 @@ def run(
             ],
             "table_id_namespace": "A:/B: identifiers used only for joins and self-match filtering",
             "relevance_ground_truth": "explicit source pair labels, independently per split",
-            "candidate_precision": "retrieved candidates with an explicit pair label; labelled coverage reported separately",
+            "candidate_precision": "labelled retrieved pairs only; unlabelled pairs remain unknown",
             "cluster_id_comparison": "diagnostic only; not used as relevance ground truth",
             "index_fit_corpus": "Table B",
             "validation_target_pair_completeness": validation_target,
