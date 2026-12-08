@@ -74,19 +74,26 @@ def profile_dataset(
         1 for values in content_entities.values() if len(values) > 1
     )
 
-    missingness: dict[str, dict[str, float | int]] = {}
-    for name in ("brand", "title", "description", "price", "price_currency"):
-        missing_count = sum(
-            getattr(offer, name) is None or getattr(offer, name) == "" for offer in offers
-        )
-        missingness[name] = {
-            "count": missing_count,
-            "rate": missing_count / len(offers) if offers else 0.0,
-        }
+    unique_offer_rows = list(unique_offers.values())
+
+    def _missingness(source: Sequence[Offer]) -> dict[str, dict[str, float | int]]:
+        result: dict[str, dict[str, float | int]] = {}
+        for name in ("brand", "title", "description", "price", "price_currency"):
+            missing_count = sum(
+                getattr(offer, name) is None or getattr(offer, name) == "" for offer in source
+            )
+            result[name] = {
+                "count": missing_count,
+                "rate": missing_count / len(source) if source else 0.0,
+            }
+        return result
+
+    missingness = _missingness(unique_offer_rows)
+    occurrence_missingness = _missingness(offers)
 
     text_values = [
         " ".join(value for value in (offer.brand, offer.title, offer.description) if value)
-        for offer in offers
+        for offer in unique_offer_rows
     ]
     char_lengths = [len(value) for value in text_values]
     word_lengths = [len(value.split()) for value in text_values]
@@ -102,12 +109,18 @@ def profile_dataset(
         "duplicate_content_signature_count": duplicate_content_count,
         "duplicate_content_entity_conflict_count": duplicate_content_entity_conflicts,
         "duplicate_record_count": 0,
+        "missingness_basis": "distinct_offer_ids",
         "missingness": missingness,
+        "offer_occurrence_missingness": occurrence_missingness,
         "brand_coverage": (
-            sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0
+            sum(bool(offer.brand) for offer in unique_offer_rows) / len(unique_offer_rows)
+            if unique_offer_rows
+            else 0.0
         ),
         "description_coverage": (
-            sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
+            sum(bool(offer.description) for offer in unique_offer_rows) / len(unique_offer_rows)
+            if unique_offer_rows
+            else 0.0
         ),
         "class_distribution": dict(Counter(labels)),
         "text_length_chars": {

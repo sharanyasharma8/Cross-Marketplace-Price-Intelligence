@@ -38,11 +38,32 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _unique_manifest_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate JSON keys in the local provenance manifest."""
+
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate manifest key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_manifest_constant(value: str) -> None:
+    """Reject non-standard NaN and Infinity values in the manifest."""
+
+    raise ValueError(f"Non-standard manifest numeric constant: {value}")
+
+
 def _manifest(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"source": "WDC Products", "archives": {}}
     with path.open("r", encoding="utf-8") as file:
-        value = json.load(file)
+        value = json.load(
+            file,
+            object_pairs_hook=_unique_manifest_object,
+            parse_constant=_reject_manifest_constant,
+        )
     if not isinstance(value, dict) or not isinstance(value.get("archives"), dict):
         raise ValueError(f"Invalid dataset download manifest: {path}")
     return value
@@ -82,7 +103,8 @@ def download_archive(
     partial = data_dir / f"{dataset_name}.zip.part"
     manifest_path = data_dir / "download_manifest.json"
     manifest = _manifest(manifest_path)
-    recorded = manifest["archives"].get(dataset_name, {})
+    recorded_value = manifest["archives"].get(dataset_name, {})
+    recorded = recorded_value if isinstance(recorded_value, dict) else {}
 
     if destination.exists() and _valid_zip(destination):
         digest = sha256_file(destination)

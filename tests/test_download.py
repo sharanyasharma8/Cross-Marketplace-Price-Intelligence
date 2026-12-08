@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -154,3 +156,100 @@ def test_extract_archive_restores_a_modified_extracted_file(tmp_path: Path) -> N
     repeated = extract_archive(archive_path, tmp_path / "extract")
 
     assert repeated[0].read_bytes() == b"original"
+
+
+def test_existing_valid_archive_without_manifest_is_downloaded_again(
+    tmp_path: Path, monkeypatch
+) -> None:
+    payload = _zip_bytes()
+    destination = tmp_path / "20pair.zip"
+    destination.write_bytes(payload)
+    downloads: list[str] = []
+
+    def fake_urlopen(request, timeout):
+        downloads.append(request.full_url)
+        return _Response(payload)
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+
+    result = download_archive("20pair", tmp_path)
+
+    assert downloads == [archive_url("20pair")]
+    assert result.read_bytes() == payload
+    manifest = json.loads((tmp_path / "download_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["archives"]["20pair"]["sha256"] == sha256_file(result)
+
+
+def test_existing_archive_is_reused_only_with_matching_manifest(
+    tmp_path: Path, monkeypatch
+) -> None:
+    payload = _zip_bytes()
+    destination = tmp_path / "50pair.zip"
+    destination.write_bytes(payload)
+    manifest = {
+        "source": "WDC Products",
+        "archives": {
+            "50pair": {
+                "url": archive_url("50pair"),
+                "retrieved_at": datetime.now(UTC).isoformat(),
+                "sha256": sha256_file(destination),
+                "size_bytes": destination.stat().st_size,
+                "integrity_check": "zip_crc_and_local_sha256",
+            }
+        },
+    }
+    (tmp_path / "download_manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+
+    def unexpected_download(_request, _timeout):
+        raise AssertionError("A verified archive should be reused without a network request.")
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", unexpected_download)
+
+    assert download_archive("50pair", tmp_path) == destination
+
+
+def test_existing_archive_with_mismatched_manifest_is_replaced(
+    tmp_path: Path, monkeypatch
+) -> None:
+    payload = _zip_bytes()
+    destination = tmp_path / "80multi.zip"
+    destination.write_bytes(payload)
+    manifest = {
+        "archives": {
+            "80multi": {
+                "url": archive_url("80multi"),
+                "retrieved_at": datetime.now(UTC).isoformat(),
+                "sha256": "0" * 64,
+                "size_bytes": destination.stat().st_size,
+                "integrity_check": "zip_crc_and_local_sha256",
+            }
+        }
+    }
+    (tmp_path / "download_manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+    requested: list[str] = []
+
+    def fake_urlopen(request, _timeout):
+        requested.append(request.full_url)
+        return _Response(payload)
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+
+    result = download_archive("80multi", tmp_path)
+
+    assert requested == [archive_url("80multi")]
+    assert result.read_bytes() == payload
+    manifest_after = json.loads(
+        (tmp_path / "download_manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest_after["archives"]["80multi"]["sha256"] == sha256_file(result)
+
+
+def test_manifest_rejects_duplicate_json_keys(tmp_path: Path) -> None:
+    path = tmp_path / "download_manifest.json"
+    path.write_text('{"archives": {}, "archives": {}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate manifest key"):
+        download._manifest(path)

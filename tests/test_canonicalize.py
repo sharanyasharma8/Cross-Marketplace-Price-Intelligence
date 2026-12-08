@@ -61,3 +61,11 @@ def test_identity_offer_features_exclude_prices() -> None:
     offer = Offer("o1", "Acme", "Phone", None, "123", "USD", "p1", {})
     features = offer_to_features(offer)
     assert features.price is None and features.price_currency is None
+
+
+def test_clean_text_does_not_leak_after_mismatched_hidden_tag() -> None:
+    assert clean_text("<script>secret</style>must stay hidden</script>Visible") == "Visible"
+
+
+def test_clean_text_preserves_markup_written_as_html_entities() -> None:
+    assert clean_text("&lt;script&gt;literal product text") == "<script>literal product text"

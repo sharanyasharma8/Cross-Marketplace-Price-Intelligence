@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +72,15 @@ def _verify_archive(
         return provenance, errors
 
     provenance["retrieved_at"] = record.get("retrieved_at")
+    try:
+        retrieved_at = datetime.fromisoformat(record.get("retrieved_at"))
+        valid_timestamp = retrieved_at.tzinfo is not None
+    except (TypeError, ValueError):
+        valid_timestamp = False
+    if not valid_timestamp:
+        errors.append("Download manifest has an invalid or timezone-naive retrieval timestamp")
+    if record.get("integrity_check") != "zip_crc_and_local_sha256":
+        errors.append("Download manifest is missing the expected local integrity marker")
     if record.get("url") != provenance["url"]:
         errors.append("Archive source URL does not match the official configured URL")
     if provenance["sha256"] is not None and record.get("sha256") != provenance["sha256"]:
@@ -105,7 +115,14 @@ def _verify_partition_hashes(
             if not path.is_file():
                 errors.append(f"{split_name} source partition is missing: {source_file}")
                 continue
-            if sha256_file(path) != expected_hash:
+            try:
+                actual_hash = sha256_file(path)
+            except OSError as error:
+                errors.append(
+                    f"{split_name} source partition cannot be read: {source_file}: {error}"
+                )
+                continue
+            if actual_hash != expected_hash:
                 errors.append(f"{split_name} source partition hash changed: {source_file}")
     return errors
 
@@ -149,11 +166,18 @@ def main() -> None:
     if args.data_dir is None:
         parser.error("Either --input or --data-dir is required.")
 
-    splits: dict[str, list[PairwiseExample] | list[MulticlassExample]] = {
-        name: load_benchmark_split(args.data_dir, config, name)
-        for name in ("train", "validation", "test")
-    }
-    integrity_errors = validate_splits(
+    splits: dict[str, list[PairwiseExample] | list[MulticlassExample]] = {}
+    load_errors: list[str] = []
+    for name in ("train", "validation", "test"):
+        try:
+            splits[name] = load_benchmark_split(args.data_dir, config, name)
+        except Exception as error:
+            splits[name] = []
+            load_errors.append(
+                f"{name} partition could not be loaded: {type(error).__name__}: {error}"
+            )
+
+    integrity_errors = load_errors + validate_splits(
         splits["train"], splits["validation"], splits["test"], args.evaluation
     )
     integrity_errors.extend(_verify_partition_hashes(splits))
