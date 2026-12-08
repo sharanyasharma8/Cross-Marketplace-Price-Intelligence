@@ -228,9 +228,7 @@ def evaluate_labeled_retrieval(
         "labelled_pairs": sum(len(values) for values in labelled_by_query.values()),
         "positive_labelled_pairs": total_positive,
         "negative_labelled_pairs": sum(
-            label == 0
-            for values in labelled_by_query.values()
-            for label in values.values()
+            label == 0 for values in labelled_by_query.values() for label in values.values()
         ),
         "possible_cross_table_pairs": possible_pairs,
         "candidate_catalogue_size": len(candidate_by_id),
