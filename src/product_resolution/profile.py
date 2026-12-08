@@ -311,9 +311,22 @@ def _split_disjointness(
     ):
         left_rows = splits[left_name]
         right_rows = splits[right_name]
-        left_offers = {offer.offer_id for offer in _rows_offers(left_rows)[0]}
-        right_offers = {offer.offer_id for offer in _rows_offers(right_rows)[0]}
+        left_offer_rows = _rows_offers(left_rows)[0]
+        right_offer_rows = _rows_offers(right_rows)[0]
+        left_offers = {offer.offer_id for offer in left_offer_rows}
+        right_offers = {offer.offer_id for offer in right_offer_rows}
         offer_overlap = left_offers & right_offers
+        left_entities = {
+            offer.product_entity_id
+            for offer in left_offer_rows
+            if offer.product_entity_id is not None
+        }
+        right_entities = {
+            offer.product_entity_id
+            for offer in right_offer_rows
+            if offer.product_entity_id is not None
+        }
+        entity_overlap = left_entities & right_entities
         pair_id_overlap: set[str] = set()
         unordered_pair_overlap: set[tuple[str, str]] = set()
         if (not left_rows or isinstance(left_rows[0], PairwiseExample)) and (
@@ -339,6 +352,8 @@ def _split_disjointness(
             unordered_pair_overlap = left_keys & right_keys
         overlap_summary[f"{left_name}/{right_name}"] = {
             "offer_id_overlap_count": len(offer_overlap),
+            "entity_id_overlap_count": len(entity_overlap),
+            "entity_ids": sorted(entity_overlap),
             "pair_id_overlap_count": len(pair_id_overlap),
             "unordered_pair_overlap_count": len(unordered_pair_overlap),
             "offer_ids": sorted(offer_overlap),
@@ -352,6 +367,7 @@ def _split_disjointness(
     )
     return {
         "offer_ids_disjoint": offer_disjoint,
+        "entity_id_overlap_is_expected_by_evaluation_mode": True,
         "pair_ids_disjoint": pair_disjoint,
         "unordered_pairs_disjoint": unordered_pair_disjoint,
         "comparisons": overlap_summary,
