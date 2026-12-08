@@ -5,13 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import zipfile
 from collections import defaultdict
 from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
 from typing import Any
-import re
 
 from product_resolution.download import (
     DATASET_NAMES,
@@ -79,7 +79,13 @@ def _selection_errors(
     archive_member_names: set[str],
 ) -> list[str]:
     """Check the selected source member against the official filename contract."""
-    normalized = re.sub(r"[^a-z0-9]+", "", source_path.name.lower())
+    source_name = source_path.name.lower()
+    source_stem = source_name
+    for suffix in (".jsonl.gz", ".json.gz", ".jsonl", ".json"):
+        if source_stem.endswith(suffix):
+            source_stem = source_stem[: -len(suffix)]
+            break
+    normalized = re.sub(r"[^a-z0-9]+", "", source_stem)
     expected_corner = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
         config.corner_case_percent
     ]
@@ -117,16 +123,6 @@ def _selection_errors(
             f"{source_path.name}"
         )
     return errors
-
-
-def _pair_identity(row: dict[str, Any]) -> tuple[str, str]:
-    left_id = str(row["id_left"])
-    right_id = str(row["id_right"])
-    return (
-        (left_id, right_id)
-        if left_id <= right_id
-        else (right_id, left_id)
-    )
 
 
 def _cross_split_groups(
@@ -339,6 +335,7 @@ def _partition_evidence(
         splits["test"],
         config.evaluation,
     )
+    partition_hash_errors = _verify_partition_hashes(splits)
 
     return {
         "configuration": {
@@ -378,6 +375,7 @@ def _partition_evidence(
         "source_to_loader_identifier_mismatches": loader_identifier_mismatches,
         "pair_id_construction_mismatches": pair_id_construction_mismatches,
         "validation_errors": validation_errors,
+        "partition_hash_errors": partition_hash_errors,
     }
 
 
@@ -534,6 +532,11 @@ def main() -> None:
     ):
         config = BenchmarkConfig("pairwise", corner, development_size, evaluation)
         paths: dict[str, Path] = {}
+        archive_member_names = {
+            Path(member["name"]).name
+            for member in archive_states[config.archive_name]["archive_members"]
+            if not member["is_directory"]
+        }
         try:
             for split_name in ("train", "validation", "test"):
                 source_path = find_split_file(
@@ -542,11 +545,12 @@ def main() -> None:
                     split_name,
                 )
                 paths[split_name] = source_path
-                if split_name == "test":
-                    expected_marker = EVALUATION_MARKERS[evaluation]
-                else:
-                    expected_marker = "rnd000un"
-                if expected_marker not in source_path.name.lower():
+                for error in _selection_errors(
+                    config,
+                    split_name,
+                    source_path,
+                    archive_member_names,
+                ):
                     partition_selection_errors.append(
                         {
                             "configuration": (
@@ -554,7 +558,7 @@ def main() -> None:
                             ),
                             "split": split_name,
                             "selected_file": source_path.name,
-                            "expected_marker": expected_marker,
+                            "error": error,
                         }
                     )
             configurations.append(_partition_evidence(config, paths))
