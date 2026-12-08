@@ -104,11 +104,16 @@ class TfidfFeatureBuilder:
                     similarity = np.asarray(left_matrix.multiply(right_matrix).sum(axis=1)).ravel()
                 columns.append(similarity)
             columns.append(
-                np.asarray([token_jaccard(a, b) for a, b in zip(left_values, right_values, strict=True)])
+                np.asarray(
+                    [
+                        token_jaccard(a, b)
+                        for a, b in zip(left_values, right_values, strict=True)
+                    ]
+                )
             )
             columns.append(
                 np.asarray(
-                    [normalized_edit_similarity(a, b) for a, b in zip(left_values, right_values)]
+                    [normalized_edit_similarity(a, b) for a, b in zip(left_values, right_values, strict=True)]
                 )
             )
         if not columns:
