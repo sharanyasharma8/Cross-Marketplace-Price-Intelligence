@@ -331,10 +331,16 @@ def _split_disjointness(
                 & {row.pair_id for row in right_pairs}
             )
             left_keys = {
-                tuple(sorted((row.left.offer_id, row.right.offer_id))) for row in left_pairs
+                (row.left.offer_id, row.right.offer_id)
+                if row.left.offer_id <= row.right.offer_id
+                else (row.right.offer_id, row.left.offer_id)
+                for row in left_pairs
             }
             right_keys = {
-                tuple(sorted((row.left.offer_id, row.right.offer_id))) for row in right_pairs
+                (row.left.offer_id, row.right.offer_id)
+                if row.left.offer_id <= row.right.offer_id
+                else (row.right.offer_id, row.left.offer_id)
+                for row in right_pairs
             }
             unordered_pair_overlap = left_keys & right_keys
         overlap_summary[f"{left_name}/{right_name}"] = {
@@ -431,7 +437,7 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
         "",
         "## Split summary",
         "",
-        "| Split | Rows | Labels | Offer occurrences | Distinct offers | Repeated references | Hard negatives | Random negatives |",
+        "| Split | Rows | Labels | Offers seen | Unique offers | Repeated refs | Hard neg. | Random neg. |",
         "|---|---:|---|---:|---:|---:|---:|---:|",
     ]
     for name in ("train", "validation", "test"):
