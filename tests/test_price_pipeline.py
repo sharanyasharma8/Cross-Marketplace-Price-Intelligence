@@ -370,7 +370,7 @@ def test_pipeline_adds_only_automatic_matches_to_final_graph():
         "rejected": "reject",
     }
     assert result["match_edges"] == [
-        {"left_id": "query", "right_id": "accepted", "score": result["match_edges"][0]["score"]}
+        {"left_id": "accepted", "right_id": "query", "score": result["match_edges"][0]["score"]}
     ]
     assert result["entity_ids"]["query"] == result["entity_ids"]["accepted"]
     assert result["entity_ids"]["review"] != result["entity_ids"]["query"]
