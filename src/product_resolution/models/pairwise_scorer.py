@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import torch
@@ -65,7 +65,7 @@ class TransformerPairwiseScorer(TransformerModule):
         outputs = self.backbone(**tokens)
         hidden = self.last_hidden_state(outputs)
         pooled = self.masked_mean_pool(hidden, tokens["attention_mask"])
-        return self.classifier(pooled).squeeze(-1)
+        return cast(Tensor, self.classifier(pooled).squeeze(-1))
 
     def score_pairs(self, pairs: Sequence[OfferPair]) -> list[float]:
         """Return finite raw binary matching logits, preserving pair order."""
