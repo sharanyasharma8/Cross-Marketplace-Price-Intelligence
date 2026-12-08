@@ -641,13 +641,9 @@ def run_variant(
     validation_start = time.perf_counter()
     validation_exact = exact_match_predictions(validation)
     exact_validation_seconds = time.perf_counter() - validation_start
-    test_exact_start = time.perf_counter()
-    test_exact = exact_match_predictions(test)
-    exact_test_seconds = time.perf_counter() - test_exact_start
     exact_results: dict[str, Any] = {}
     for rule in RULE_NAMES:
         validation_prediction = validation_exact[rule]
-        test_prediction = test_exact[rule]
         validation_metrics = binary_metrics(
             labels_validation,
             validation_prediction.astype(float),
@@ -811,6 +807,51 @@ def run_variant(
             )
 
     # Stage 2: with all hyperparameters and thresholds frozen, score test.
+    # Stage 2: with every learned model and threshold frozen, open the test split.
+    test_exact_start = time.perf_counter()
+    test_exact = exact_match_predictions(test)
+    exact_test_seconds = time.perf_counter() - test_exact_start
+    for rule in RULE_NAMES:
+        test_prediction = test_exact[rule]
+        test_metrics = binary_metrics(
+            labels_test,
+            test_prediction.astype(float),
+            0.5,
+        )
+        exact_results[rule]["test"] = _json_safe(test_metrics)
+        exact_results[rule]["test_inference_seconds_all_rules"] = exact_test_seconds
+        rule_dir = variant_dir / "exact_match" / rule
+        _save_predictions(
+            rule_dir / "predictions.jsonl",
+            test,
+            labels_test,
+            test_prediction.astype(float),
+            0.5,
+        )
+        write_json(rule_dir / "metrics.json", _json_safe(test_metrics))
+        exact_errors = error_examples(
+            test,
+            labels_test,
+            test_prediction.astype(float),
+            0.5,
+        )
+        write_json(rule_dir / "error_examples.json", exact_errors)
+        write_json(
+            rule_dir / "representative_errors_for_manual_review.json",
+            representative_errors(exact_errors, limit_per_type=10),
+        )
+        write_json(
+            rule_dir / "negative_diagnostics.json",
+            negative_diagnostics(test, labels_test, test_prediction.astype(float), 0.5),
+        )
+        curve = precision_recall_data(labels_test, test_prediction.astype(float))
+        write_json(rule_dir / "precision_recall_curve.json", curve)
+        _save_pr_curve(rule_dir / "precision_recall_curve.png", curve)
+        _save_confusion_matrix(
+            rule_dir / "confusion_matrix.png",
+            test_metrics["confusion_matrix"],
+        )
+
     primary_results: dict[str, Any] = {}
     supplementary_results: dict[str, Any] = {}
     for model_name in PRIMARY_MODELS:
