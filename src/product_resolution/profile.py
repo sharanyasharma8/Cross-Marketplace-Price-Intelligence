@@ -67,7 +67,6 @@ def profile_dataset(
             sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
         ),
         "class_distribution": dict(Counter(labels)),
-        "hard_negative_or_unseen_distribution": dict(Counter(flags)),
         "text_length_chars": {
             "count": len(char_lengths),
             "mean": mean(char_lengths) if char_lengths else 0.0,
@@ -97,6 +96,9 @@ def profile_dataset(
         result["pair_count"] = len(rows)
         result["positive_count"] = sum(label == 1 for label in labels)
         result["negative_count"] = sum(label == 0 for label in labels)
+        result["hard_negative_distribution"] = dict(Counter(flags))
+    elif rows:
+        result["unseen_distribution"] = dict(Counter(flags))
     return result
 
 
