@@ -9,7 +9,7 @@ import numpy as np
 from scipy.special import expit
 
 from product_resolution.calibration.decisions import apply_decision_policy
-from product_resolution.price_intelligence.aggregation import aggregate_prices
+from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.resolution.cluster_metrics import clustering_metrics
 from product_resolution.resolution.clustering import (
     complete_linkage,
@@ -17,9 +17,31 @@ from product_resolution.resolution.clustering import (
     constrained_union_find,
 )
 from product_resolution.resolution.graph_builder import build_match_graph
-from product_resolution.retrieval.common import get_value, offer_id
+from product_resolution.retrieval.common import get_value, offer_id, offer_text
 from product_resolution.retrieval.dense_index import DenseIndex
 from product_resolution.retrieval.reranker import rerank_candidates
+
+
+def _offer_snapshot_signature(offer: Any) -> tuple[str, float | None, str | None, str | None]:
+    """Describe identity and observed-price fields for duplicate-ID consistency checks."""
+    raw_currency = get_value(offer, "price_currency")
+    currency = None
+    if raw_currency is not None:
+        text = str(raw_currency).strip()
+        if text and text.lower() not in {"nan", "none", "null", "<na>", "nat"}:
+            currency = text.upper()
+    seller = None
+    for field in ("seller", "merchant", "store"):
+        value = get_value(offer, field)
+        if value is not None and str(value).strip():
+            seller = str(value).strip()
+            break
+    return (
+        offer_text(offer),
+        parse_price(get_value(offer, "price")),
+        currency,
+        seller,
+    )
 
 
 def run_resolution_pipeline(
@@ -76,7 +98,14 @@ def run_resolution_pipeline(
             candidate_id = offer_id(candidate)
             if candidate_id == query_id:
                 continue
-            offer_map[candidate_id] = candidate
+            existing = offer_map.get(candidate_id)
+            if existing is not None:
+                if _offer_snapshot_signature(existing) != _offer_snapshot_signature(candidate):
+                    raise ValueError(
+                        f"Offer ID {candidate_id!r} has conflicting snapshots across retrieval results."
+                    )
+            else:
+                offer_map[candidate_id] = candidate
             candidate_offers.append(candidate)
 
         retrieval_rows[query_id] = list(candidate_rows)

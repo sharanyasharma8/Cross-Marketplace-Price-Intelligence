@@ -228,3 +228,44 @@ def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_pric
     assert merged["maximum_price"] == 110.0
     assert merged["price_basis"] == "observed_marketplace_offers_only"
     assert merged["inferred"] is False
+
+
+
+def test_pipeline_rejects_conflicting_candidate_snapshots_for_same_offer_id():
+    import pytest
+
+    queries = [
+        {"id": "query-a", "brand": "Acme", "title": "Phone"},
+        {"id": "query-b", "brand": "Acme", "title": "Laptop"},
+    ]
+
+    class ConflictingRetriever:
+        def search(self, query, k=10):
+            title = "Acme Phone" if query["id"] == "query-a" else "Acme Laptop"
+            return [
+                {
+                    "offer_id": "shared-candidate",
+                    "score": 1.0,
+                    "offer": {
+                        "id": "shared-candidate",
+                        "brand": "Acme",
+                        "title": title,
+                        "price": "100",
+                        "priceCurrency": "USD",
+                    },
+                }
+            ]
+
+    class Scorer:
+        def score_pairs(self, pairs):
+            return [5.0 for _ in pairs]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            queries,
+            ConflictingRetriever(),
+            Scorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
