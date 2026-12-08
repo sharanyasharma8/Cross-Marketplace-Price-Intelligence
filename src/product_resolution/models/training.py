@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
@@ -123,7 +124,7 @@ def _pairwise_logits(
     return model.score_pair_tensors(pairs)
 
 
-def _metrics(labels: np.ndarray, logits: np.ndarray) -> dict[str, float]:
+def _metrics(labels: NDArray[Any], logits: NDArray[Any]) -> dict[str, float]:
     probabilities = 1.0 / (1.0 + np.exp(-np.clip(logits.astype(np.float64), -60, 60)))
     predictions = (logits >= 0).astype(np.int64)
     y_true = labels.astype(np.int64)
@@ -168,7 +169,7 @@ def _metrics(labels: np.ndarray, logits: np.ndarray) -> dict[str, float]:
     }
 
 
-def _roc_auc(labels: np.ndarray, scores: np.ndarray) -> float:
+def _roc_auc(labels: NDArray[Any], scores: NDArray[Any]) -> float:
     positives = int(np.sum(labels == 1))
     negatives = int(np.sum(labels == 0))
     if positives == 0 or negatives == 0:
@@ -213,7 +214,7 @@ def _evaluate(
 ) -> tuple[float, dict[str, float]]:
     was_training = model.training
     model.eval()
-    all_logits: list[np.ndarray] = []
+    all_logits: list[NDArray[Any]] = []
     weighted_loss = 0.0
     with torch.no_grad():
         for batch in _batches(examples, batch_size, seed=0, shuffle=False):
@@ -315,7 +316,7 @@ def _train_one(
                 device=logits.device,
             )
             loss = F.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
-            loss.backward()
+            loss.backward()  # type: ignore[no-untyped-call]
             nn.utils.clip_grad_norm_(model.parameters(), training_config.gradient_clip)
             optimizer.step()
             total_loss += float(loss.item()) * len(batch)
