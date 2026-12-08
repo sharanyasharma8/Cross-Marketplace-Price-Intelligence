@@ -181,9 +181,7 @@ def profile_dataset(
             if pair_counts[key] > 1
         ]
         negative_sampling_distribution = {
-            "hard_negative": sum(
-                row.label == 0 and row.is_hard_negative for row in pair_rows
-            ),
+            "hard_negative": sum(row.label == 0 and row.is_hard_negative for row in pair_rows),
             "random_negative": sum(
                 row.label == 0 and not row.is_hard_negative for row in pair_rows
             ),
@@ -265,9 +263,7 @@ def _evaluation_membership(
     config: BenchmarkConfig,
 ) -> dict[str, Any]:
     """Measure test-entity membership against train plus validation."""
-    development_offers = _rows_offers(splits["train"])[0] + _rows_offers(
-        splits["validation"]
-    )[0]
+    development_offers = _rows_offers(splits["train"])[0] + _rows_offers(splits["validation"])[0]
     test_rows = splits["test"]
     test_offers = _rows_offers(test_rows)[0]
     development_entities = {
@@ -320,16 +316,14 @@ def _split_disjointness(
         offer_overlap = left_offers & right_offers
         pair_id_overlap: set[str] = set()
         unordered_pair_overlap: set[tuple[str, str]] = set()
-        if (
-            (not left_rows or isinstance(left_rows[0], PairwiseExample))
-            and (not right_rows or isinstance(right_rows[0], PairwiseExample))
+        if (not left_rows or isinstance(left_rows[0], PairwiseExample)) and (
+            not right_rows or isinstance(right_rows[0], PairwiseExample)
         ):
             left_pairs = [row for row in left_rows if isinstance(row, PairwiseExample)]
             right_pairs = [row for row in right_rows if isinstance(row, PairwiseExample)]
-            pair_id_overlap = (
-                {row.pair_id for row in left_pairs}
-                & {row.pair_id for row in right_pairs}
-            )
+            pair_id_overlap = {row.pair_id for row in left_pairs} & {
+                row.pair_id for row in right_pairs
+            }
             left_keys = {
                 (row.left.offer_id, row.right.offer_id)
                 if row.left.offer_id <= row.right.offer_id
@@ -350,12 +344,8 @@ def _split_disjointness(
             "offer_ids": sorted(offer_overlap),
             "pair_ids": sorted(pair_id_overlap),
         }
-    offer_disjoint = all(
-        item["offer_id_overlap_count"] == 0 for item in overlap_summary.values()
-    )
-    pair_disjoint = all(
-        item["pair_id_overlap_count"] == 0 for item in overlap_summary.values()
-    )
+    offer_disjoint = all(item["offer_id_overlap_count"] == 0 for item in overlap_summary.values())
+    pair_disjoint = all(item["pair_id_overlap_count"] == 0 for item in overlap_summary.values())
     unordered_pair_disjoint = all(
         item["unordered_pair_overlap_count"] == 0 for item in overlap_summary.values()
     )
@@ -459,9 +449,7 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
     )
     negative_summary = report["aggregate"].get("negative_sampling_distribution", {})
     lines.extend(["", "## Aggregate negative sampling", ""])
-    lines.extend(
-        f"- {name}: {count}" for name, count in negative_summary.items()
-    )
+    lines.extend(f"- {name}: {count}" for name, count in negative_summary.items())
     membership = report["evaluation_membership"]
     lines.extend(
         [
@@ -579,8 +567,7 @@ def write_profile(profile: dict[str, Any], output_dir: Path) -> tuple[Path, Path
         )
         lines.extend(["", "## Negative sampling distribution", ""])
         lines.extend(
-            f"- {key}: {value}"
-            for key, value in profile["negative_sampling_distribution"].items()
+            f"- {key}: {value}" for key, value in profile["negative_sampling_distribution"].items()
         )
     if "unseen_distribution" in profile:
         lines.extend(["", "## Unseen distribution", ""])
