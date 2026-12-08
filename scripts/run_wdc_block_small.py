@@ -69,17 +69,21 @@ def _render_report(results: dict[str, Any]) -> str:
         "",
         f"- Archive: `{dataset['archive_name']}`",
         f"- Archive SHA-256: `{dataset['archive_sha256']}`",
-        f"- Table A / Table B: {dataset['table_a_records']:,} / {dataset['table_b_records']:,} offers",
+        f"- Table A / Table B: {dataset['table_a_records']:,} / "
+        f"{dataset['table_b_records']:,} offers",
         (
             "- Pair rows (train / validation / test): "
             f"{dataset['train_pairs']:,} / {dataset['validation_pairs']:,} / "
             f"{dataset['test_pairs']:,}"
         ),
-        f"- Validation / test query IDs: {dataset['validation_query_ids']:,} / {dataset['test_query_ids']:,}",
+        f"- Validation / test query IDs: {dataset['validation_query_ids']:,} / "
+        f"{dataset['test_query_ids']:,}",
         "",
         "## Results at the validation-selected depth",
         "",
-        "| Method | K | Validation pair completeness | Target met | Test recall@K | Mean query recall@K | MRR@K | Precision@K | Reduction ratio@K | Test candidates | Build s | Test query s | Index bytes |",
+        "| Method | K | Validation pair completeness | Target met | "
+        "Test recall@K | Mean query recall@K | MRR@K | Precision@K | "
+        "Reduction ratio@K | Test candidates | Build s | Test query s | Index bytes |",
         "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
@@ -113,7 +117,8 @@ def _render_report(results: dict[str, Any]) -> str:
             "",
             "## Test metrics by cut-off",
             "",
-            "| Method | K | Recall@K / pair completeness | Mean query recall@K | MRR@K | Precision@K | Reduction ratio@K | Candidates returned |",
+            "| Method | K | Recall@K / pair completeness | Mean query recall@K | "
+            "MRR@K | Precision@K | Reduction ratio@K | Candidates returned |",
             "|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -132,13 +137,21 @@ def _render_report(results: dict[str, Any]) -> str:
     lines.extend(f"- {note}" for note in results["notes"])
     lines.extend(
         [
-            "- All retrieval indexes are fitted only on Table B offer records. The pairwise train split is loaded and integrity-checked, but these four candidate generators are unsupervised and do not fit on pair labels.",
-            "- Offer IDs and cluster IDs are excluded from retrieval text. Cluster IDs are used only by the evaluation metrics to establish relevance.",
-            "- Validation chooses the smallest K from 1–50 meeting the 99.5% pair-completeness target; if none meets it, K=50 is reported with the target marked unmet.",
-            "- Test candidate lists are retrieved once per method at the largest reported test cut-off, after K is selected on validation. No test result is used to select K.",
-            "- Query metrics score queries with at least one relevant Table B offer. The difference between query IDs and scored queries is reported below.",
-            f"- Validation query IDs / scored: {dataset['validation_query_ids']:,} / {dataset['validation_queries_scored']:,}.",
-            f"- Test query IDs / scored: {dataset['test_query_ids']:,} / {dataset['test_queries_scored']:,}.",
+            "- All retrieval indexes are fitted only on Table B offer records. The pairwise "
+            "train split is loaded and integrity-checked, but these four candidate generators "
+            "are unsupervised and do not fit on pair labels.",
+            "- Offer IDs and cluster IDs are excluded from retrieval text. Cluster IDs are "
+            "used only by the evaluation metrics to establish relevance.",
+            "- Validation chooses the smallest K from 1–50 meeting the 99.5% pair-completeness "
+            "target; if none meets it, K=50 is reported with the target marked unmet.",
+            "- Test candidate lists are retrieved once per method at the largest reported test "
+            "cut-off, after K is selected on validation. No test result is used to select K.",
+            "- Query metrics score queries with at least one relevant Table B offer. The "
+            "difference between query IDs and scored queries is reported below.",
+            f"- Validation query IDs / scored: {dataset['validation_query_ids']:,} / "
+            f"{dataset['validation_queries_scored']:,}.",
+            f"- Test query IDs / scored: {dataset['test_query_ids']:,} / "
+            f"{dataset['test_queries_scored']:,}.",
             "",
             "## Source verification",
             "",
@@ -146,11 +159,16 @@ def _render_report(results: dict[str, Any]) -> str:
     )
     if dataset["source_verification"] == "official_download":
         lines.append(
-            "The archive was downloaded by the repository loader from the configured WDC Block source URL. Its SHA-256 and retrieval manifest are recorded in the JSON outputs."
+            "The archive was downloaded by the repository loader from the configured "
+            "WDC Block source URL. Its SHA-256 and retrieval manifest are recorded in "
+            "the JSON outputs."
         )
     else:
         lines.append(
-            "The archive was supplied as a local file. Its bytes were hashed and its ZIP/schema/split integrity checks were run, but the file's origin has not been independently verified by this run. Do not describe the results as official-source verified until the archive provenance is confirmed."
+            "The archive was supplied as a local file. Its bytes were hashed and its "
+            "ZIP/schema/split integrity checks were run, but the file's origin has not "
+            "been independently verified by this run. Do not describe the results as "
+            "official-source verified until the archive provenance is confirmed."
         )
     lines.append("")
     return "\n".join(lines)
