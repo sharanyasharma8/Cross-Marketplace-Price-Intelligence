@@ -54,9 +54,7 @@ def offer_identity_text(offer: Offer) -> str:
         ("description", features.description),
     )
     parts = [
-        f"{name}: {value.strip()}"
-        for name, value in fields
-        if value is not None and value.strip()
+        f"{name}: {value.strip()}" for name, value in fields if value is not None and value.strip()
     ]
     return " ".join(parts) if parts else "product: [missing identity attributes]"
 
