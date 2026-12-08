@@ -113,7 +113,10 @@ class TfidfFeatureBuilder:
             )
             columns.append(
                 np.asarray(
-                    [normalized_edit_similarity(a, b) for a, b in zip(left_values, right_values, strict=True)]
+                    [
+                        normalized_edit_similarity(a, b)
+                        for a, b in zip(left_values, right_values, strict=True)
+                    ]
                 )
             )
         if not columns:
