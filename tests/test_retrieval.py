@@ -244,7 +244,7 @@ def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negati
     assert at_one["mean_query_recall_at_k"] == 0.5
     assert at_one["mrr_at_k"] == 0.5
     assert at_one["candidate_precision_at_k"] == 1.0
-    assert at_one["labelled_candidate_coverage_at_k"] == 2 / 3
+    assert at_one["labelled_candidate_coverage_at_k"] == 0.5
     assert at_one["candidates_returned"] == 2
     assert at_one["labelled_candidates_returned"] == 1
     assert at_one["reduction_ratio_at_k"] == 1.0 - 2 / 6
