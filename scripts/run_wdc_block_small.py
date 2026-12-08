@@ -223,52 +223,16 @@ def _load_candidate_benchmark_data(
                 raise ValueError(f"{name} contains a pair with a conflicting label across splits.")
             pair_labels[pair] = int(row.label)
 
-    cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)
-    cluster_b = table_b.set_index(table_b["offer_id"].astype(str))["cluster_id"].astype(str)
-    agreement = 0
-    disagreement = 0
-    label_cluster_counts = {
-        "positive_label_same_cluster": 0,
-        "positive_label_different_cluster": 0,
-        "negative_label_same_cluster": 0,
-        "negative_label_different_cluster": 0,
-    }
-    mismatch_examples: list[dict[str, Any]] = []
-    for name, pairs in split_frames.items():
-        for row in pairs.itertuples(index=False):
-            same_entity = cluster_a.loc[str(row.left_id)] == cluster_b.loc[str(row.right_id)]
-            label = int(row.label)
-            is_agreement = int(same_entity) == label
-            agreement += int(is_agreement)
-            disagreement += int(not is_agreement)
-            key = ("positive_label_" if label == 1 else "negative_label_") + (
-                "same_cluster" if same_entity else "different_cluster"
-            )
-            label_cluster_counts[key] += 1
-            if not is_agreement and len(mismatch_examples) < 20:
-                mismatch_examples.append(
-                    {
-                        "split": name,
-                        "left_id": str(row.left_id),
-                        "right_id": str(row.right_id),
-                        "pair_label": label,
-                        "left_cluster_id": str(cluster_a.loc[str(row.left_id)]),
-                        "right_cluster_id": str(cluster_b.loc[str(row.right_id)]),
-                    }
-                )
-
     label_audit = {
         "table_a_table_b_numeric_offer_id_overlap_count": len(ids_a & ids_b),
         "table_a_table_b_numeric_offer_id_overlap_examples": sorted(ids_a & ids_b)[:20],
-        "labelled_pair_rows": agreement + disagreement,
-        "cluster_id_label_agreements": agreement,
-        "cluster_id_label_disagreements": disagreement,
-        "agreement_rate": agreement / (agreement + disagreement),
-        "counts": label_cluster_counts,
-        "mismatch_examples": mismatch_examples,
-        "cluster_id_comparison_is_diagnostic_only": True,
         "retrieval_relevance_ground_truth": "official split pair labels",
+        "table_cluster_id_policy": (
+            "Table A and Table B cluster_id values are table-local and are not compared "
+            "across tables; pair-file labels are the benchmark relevance ground truth."
+        ),
         "source_pair_labels_are_used_for_retrieval_fit": False,
+        "source_pair_cluster_id_columns_are_used_for_retrieval_fit": False,
     }
 
     overlaps = {
@@ -377,15 +341,17 @@ def _render_report(results: dict[str, Any]) -> str:
             "",
         ]
     )
-    lines.extend([
-        "## Results at the validation-selected depth",
+    lines.extend(
+        [
+            "## Results at the validation-selected depth",
         "",
         "| Method | K | Validation pair completeness | Target met | "
         "Test recall@K | Mean query recall@K | MRR@K | Labelled precision@K | "
         "Label coverage@K | Reduction ratio@K | Test candidates | Build s | "
         "Test query s | Index bytes |",
         "|---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-    ]
+        ]
+    )
 
     for name, item in results["methods"].items():
         k = int(item["selected_k"])
@@ -449,9 +415,8 @@ def _render_report(results: dict[str, Any]) -> str:
             "- Candidate precision is calculated only over retrieved pairs that have an "
             "explicit split label. Unlabelled retrieved pairs are unknown, not negatives; "
             "label coverage is reported as labelled retrieved pairs / all retrieved pairs.",
-            "- Cross-table cluster_id equality is retained as an archive diagnostic only. "
-            "It is not used as benchmark relevance because the archive pair labels and "
-            "cluster_id equality do not fully agree.",
+            "- Table A and Table B cluster_id values are table-local and are not compared "
+            "across tables. Explicit pair-file labels are the benchmark relevance ground truth.",
             "- Validation chooses the smallest K from 1–50 meeting the 99.5% pair-completeness "
             "target; if none meets it, K=50 is reported with the target marked unmet.",
             "- Test candidate lists are retrieved once per method at the largest reported test "
@@ -730,7 +695,9 @@ def run(
             "table_id_namespace": "A:/B: identifiers used only for joins and self-match filtering",
             "relevance_ground_truth": "explicit source pair labels, independently per split",
             "candidate_precision": "labelled retrieved pairs only; unlabelled pairs remain unknown",
-            "cluster_id_comparison": "diagnostic only; not used as relevance ground truth",
+            "cluster_id_comparison": (
+                "not performed across A/B tables because their cluster IDs are table-local"
+            ),
             "index_fit_corpus": "Table B",
             "validation_target_pair_completeness": validation_target,
             "validation_k_range": [1, VALIDATION_MAX_K],
