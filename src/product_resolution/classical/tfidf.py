@@ -58,6 +58,8 @@ class TfidfFeatureBuilder:
         )
 
     def fit(self, train_examples: list[PairwiseExample]) -> TfidfFeatureBuilder:
+        if not train_examples:
+            raise ValueError("TF-IDF feature fitting requires non-empty training pairs")
         offers = _training_offers(train_examples)
         for field in FIELDS:
             values = [_field_text(offer, field) for offer in offers]
@@ -134,6 +136,7 @@ class TfidfModel:
     selected_c: float
     threshold: float
     validation_metrics: dict[str, Any]
+    class_weight: str | None = "balanced"
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
         scores = cast(
@@ -149,9 +152,12 @@ def fit_tfidf_model(
     c_values: tuple[float, ...] = (0.1, 1.0, 10.0),
     word_ngram_range: tuple[int, int] = (1, 2),
     character_ngram_range: tuple[int, int] = (3, 5),
+    class_weight: str | None = "balanced",
 ) -> TfidfModel:
     from product_resolution.classical.evaluation import select_threshold
 
+    if not c_values or any(not np.isfinite(value) or value <= 0 for value in c_values):
+        raise ValueError("c_values must contain finite positive regularization strengths")
     y_train = np.asarray([item.label for item in train], dtype=np.int8)
     y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
     if len(np.unique(y_train)) < 2:
@@ -168,6 +174,7 @@ def fit_tfidf_model(
             max_iter=2000,
             solver="liblinear",
             random_state=seed,
+            class_weight=class_weight,
         )
         classifier.fit(x_train, y_train)
         scores = classifier.predict_proba(x_validation)[:, 1]
@@ -185,4 +192,4 @@ def fit_tfidf_model(
             best = candidate
     if best is None:
         raise ValueError("At least one C value is required")
-    return TfidfModel(builder, best[3], best[5], best[4], best[6])
+    return TfidfModel(builder, best[3], best[5], best[4], best[6], class_weight)
