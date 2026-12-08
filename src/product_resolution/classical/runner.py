@@ -406,6 +406,92 @@ def _summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def _format_metric(value: float | None, std: float | None = None) -> str:
+    if value is None:
+        return "n/a"
+    if std is None:
+        return f"{value:.4f}"
+    return f"{value:.4f} ± {std:.4f}"
+
+
+def _render_comparison_report(
+    all_results: Mapping[str, Mapping[str, Any]],
+    seeds: tuple[int, ...],
+    matrix_signature: str,
+) -> str:
+    lines = [
+        "# Classical WDC Products pairwise baseline comparison",
+        "",
+        f"- Matrix signature: `{matrix_signature}`",
+        f"- Configurations completed: {len(all_results)} / 27",
+        f"- Random seeds: {', '.join(str(seed) for seed in seeds)}",
+        "- Evaluation: fixed official test partition per matrix variant; no test-based selection",
+        "",
+        "## Test-set comparison",
+        "",
+        "| Variant | Baseline | N | Positive / negative support | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    metric_names = (
+        "precision",
+        "recall",
+        "f1",
+        "pr_auc",
+        "roc_auc",
+        "false_positive_rate",
+        "false_negative_rate",
+    )
+
+    for variant, result in all_results.items():
+        for rule, exact in result["exact_match"].items():
+            metrics = exact["test"]
+            lines.append(
+                f"| {variant} | exact:{rule} | {metrics['n_examples']} | "
+                f"{metrics['positive_support']} / {metrics['negative_support']} | "
+                + " | ".join(_format_metric(metrics[name]) for name in metric_names)
+                + " |"
+            )
+        for model_name, model_result in result["models"].items():
+            runs = model_result["runs"]
+            support = runs[0]["test"] if runs else {}
+            summary = model_result["summary"]
+            lines.append(
+                f"| {variant} | {model_name} | {support.get('n_examples', 'n/a')} | "
+                f"{support.get('positive_support', 'n/a')} / "
+                f"{support.get('negative_support', 'n/a')} | "
+                + " | ".join(
+                    _format_metric(
+                        summary[name]["mean"],
+                        summary[name]["std"],
+                    )
+                    for name in metric_names
+                )
+                + " |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## Methodology and interpretation",
+            "",
+            "- Exact rules use fixed identity-only comparisons and have no learned threshold.",
+            "- TF-IDF plus logistic regression, Random Forest and XGBoost are fitted on training data; their hyperparameters and thresholds are selected using validation data only.",
+            "- TF-IDF vocabularies are fitted on training offers only. All predictive features use brand, title and description; prices, currency, identifiers, labels, cluster IDs, source metadata and hard-negative flags are excluded.",
+            "- Training class imbalance is handled using balanced logistic regression and Random Forest weights, plus XGBoost `scale_pos_weight` derived only from training labels.",
+            "- For learned models, metric values are the mean across configured seeds and the displayed ± value is the sample standard deviation. Exact-rule metrics are single deterministic evaluations.",
+            "- Precision, recall, F1, false-positive rate and false-negative rate use the positive match class (label 1). PR-AUC is average precision, not trapezoidal area; ROC-AUC is undefined and recorded as null for a one-class test split.",
+            "- Each metric JSON records example count, positive/negative supports, predicted-class counts, confusion-matrix cells and denominator counts.",
+            "- Completed variants are reusable only when benchmark config, seeds, source-file checksums, source-code checksums and relevant package versions match the saved run signature.",
+            "",
+            "## Limitations",
+            "",
+            "Synthetic unit fixtures validate implementation behaviour only. They are not WDC benchmark evidence. This report contains empirical comparisons only after the official source partitions have been loaded and all 27 matrix cells have completed. Missing or ambiguous partitions must fail visibly; no substitute or estimated result is permitted.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def run_variant(
     config: BenchmarkConfig,
     train: list[PairwiseExample],
@@ -745,6 +831,11 @@ def run_benchmark_matrix(
 
     for name, result_content in result_files.items():
         _atomic_json(output_root / f"{name}.json", result_content)
+    report_path = output_root / "classical_comparison_report.md"
+    report_path.write_text(
+        _render_comparison_report(all_results, seeds, matrix_signature),
+        encoding="utf-8",
+    )
     _atomic_json(
         manifest_path,
         {
@@ -761,6 +852,7 @@ def run_benchmark_matrix(
                 "tfidf_results.json",
                 "magellan_results.json",
                 "xgboost_results.json",
+                "classical_comparison_report.md",
             ],
         },
     )
