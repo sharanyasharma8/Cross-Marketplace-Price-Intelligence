@@ -133,6 +133,35 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
     assert report.exists()
     saved_results = json.loads(output.read_text(encoding="utf-8"))
     saved_manifest = json.loads(manifest.read_text(encoding="utf-8"))
+    assert saved_manifest["protocol"]["retrieval_features"] == [
+        "brand",
+        "title",
+        "description",
+    ]
+    assert set(saved_manifest["protocol"]["excluded_retrieval_features"]) >= {
+        "offer_id",
+        "id",
+        "product_entity_id",
+        "cluster_id",
+        "cluster_id_left",
+        "cluster_id_right",
+        "pair_label",
+        "label",
+        "pair_id",
+        "ltable_id",
+        "rtable_id",
+        "price",
+        "price_currency",
+        "priceCurrency",
+        "pricecurrency",
+        "category",
+        "product_type",
+        "model_number",
+        "specifications",
+        "attributes",
+        "is_hard_negative",
+        "hard_negative",
+    }
     assert saved_results["dataset"]["source_verification"] == "unverified_local_archive"
     assert saved_manifest["source_verification"] == "unverified_local_archive"
     assert saved_manifest["protocol"]["validation_target_pair_completeness"] == 0.9
