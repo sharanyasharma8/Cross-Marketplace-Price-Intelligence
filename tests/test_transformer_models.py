@@ -16,6 +16,7 @@ from product_resolution.models.common import (
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
+from product_resolution.retrieval.common import identity_features
 from product_resolution.schema import (
     BenchmarkConfig,
     BenchmarkSplitMetadata,
@@ -160,7 +161,11 @@ def test_pairwise_scorer_returns_finite_ordered_logits_and_batches(
 ) -> None:
     torch.manual_seed(17)
     scorer = TransformerPairwiseScorer(TinyBackbone(), TinyTokenizer(), _model_config(2))
-    pairs = [(offers[0], offers[1]), (offers[1], offers[2]), (offers[2], offers[0])]
+    pairs = [
+        (identity_features(offers[0]), identity_features(offers[1])),
+        (identity_features(offers[1]), identity_features(offers[2])),
+        (identity_features(offers[2]), identity_features(offers[0])),
+    ]
     scores = scorer.score_pairs(pairs)
     by_one = [scorer.score_pairs([pair])[0] for pair in pairs]
     assert len(scores) == len(pairs)
@@ -176,7 +181,8 @@ def test_empty_identity_attributes_are_safe(offers: list[Offer]) -> None:
     text = offer_identity_text(empty)
     assert text == "product: [missing identity attributes]"
     assert np.isfinite(encoder.encode_offers([empty])).all()
-    assert np.isfinite(scorer.score_pairs([(empty, empty)])).all()
+    empty_features = identity_features(empty)
+    assert np.isfinite(scorer.score_pairs([(empty_features, empty_features)])).all()
 
 
 def test_identity_text_excludes_ids_price_currency_and_source_metadata(
@@ -220,8 +226,10 @@ def test_mutating_non_identity_metadata_does_not_change_model_outputs(
         encoder.encode_offers([changed]),
         atol=1e-6,
     )
-    assert scorer.score_pairs([(offers[0], offers[1])]) == pytest.approx(
-        scorer.score_pairs([(changed, offers[1])]),
+    original_pair = (identity_features(offers[0]), identity_features(offers[1]))
+    changed_pair = (identity_features(changed), identity_features(offers[1]))
+    assert scorer.score_pairs([original_pair]) == pytest.approx(
+        scorer.score_pairs([changed_pair]),
         abs=1e-6,
     )
 
@@ -248,7 +256,10 @@ def test_pairwise_scorer_save_load_preserves_logits(
 ) -> None:
     torch.manual_seed(37)
     scorer = TransformerPairwiseScorer(TinyBackbone(), TinyTokenizer(), _model_config())
-    pairs = [(offers[0], offers[1]), (offers[2], offers[0])]
+    pairs = [
+        (identity_features(offers[0]), identity_features(offers[1])),
+        (identity_features(offers[2]), identity_features(offers[0])),
+    ]
     expected = scorer.score_pairs(pairs)
     checkpoint = tmp_path / "pairwise-scorer"
     scorer.save_pretrained(checkpoint)
@@ -266,7 +277,10 @@ def test_dense_encoder_and_pair_scorer_follow_external_adapter_contracts(
     encoder = TransformerBiEncoder(TinyBackbone(), TinyTokenizer(), _model_config())
     scorer = TransformerPairwiseScorer(TinyBackbone(), TinyTokenizer(), _model_config())
     dense_embeddings = encoder(offers)
-    candidate_pairs = [(offers[0], offers[1]), (offers[0], offers[2])]
+    candidate_pairs = [
+        (identity_features(offers[0]), identity_features(offers[1])),
+        (identity_features(offers[0]), identity_features(offers[2])),
+    ]
     reranker_scores = scorer.score_pairs(candidate_pairs)
     assert isinstance(dense_embeddings, np.ndarray)
     assert dense_embeddings.shape == (len(offers), 8)
