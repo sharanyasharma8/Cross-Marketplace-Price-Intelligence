@@ -234,14 +234,24 @@ def run(
         },
         "methods": {},
         "notes": [
-            "Each candidate generator is fitted on Table B only; the labelled pairwise train split is loaded and validated but is not used by these unsupervised retrieval methods.",
-            "Retrieval depth is selected on validation data only using the configured 99.5% pair-completeness target.",
-            "The smallest validation K meeting the target is selected; K=50 is used and explicitly marked as target-unmet when the target is not reached.",
-            "For test reporting, each method retrieves once at max(20, selected K) after validation selection; metrics at all reported cut-offs are computed from that single ranked result set.",
-            "Test data is evaluated once after validation selection and is not used for parameter, method, or depth selection.",
-            "Offer IDs and cluster IDs are not retrieval features; cluster IDs are used only to derive ground-truth relevance for evaluation.",
-            "The local-archive route validates ZIP/schema/split integrity but does not independently verify the archive's origin.",
-            "Dense retrieval is exposed through a separate embedding interface and is not included in this lexical-blocker benchmark.",
+            "Each candidate generator is fitted on Table B only; the labelled pairwise train "
+            "split is loaded and validated but is not used by these unsupervised retrieval "
+            "methods.",
+            "Retrieval depth is selected on validation data only using the configured 99.5% "
+            "pair-completeness target.",
+            "The smallest validation K meeting the target is selected; K=50 is used and "
+            "explicitly marked as target-unmet when the target is not reached.",
+            "For test reporting, each method retrieves once at max(20, selected K) after "
+            "validation selection; metrics at all reported cut-offs are computed from that "
+            "single ranked result set.",
+            "Test data is evaluated once after validation selection and is not used for "
+            "parameter, method, or depth selection.",
+            "Offer IDs and cluster IDs are not retrieval features; cluster IDs are used only "
+            "to derive ground-truth relevance for evaluation.",
+            "The local-archive route validates ZIP/schema/split integrity but does not "
+            "independently verify the archive's origin.",
+            "Dense retrieval is exposed through a separate embedding interface and is not "
+            "included in this lexical-blocker benchmark.",
         ],
     }
 
