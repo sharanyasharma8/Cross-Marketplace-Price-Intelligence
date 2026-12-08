@@ -9,7 +9,6 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
-from profile_wdc import _verify_archive, _verify_partition_hashes
 from product_resolution.download import (
     DATASET_NAMES,
     archive_url,
@@ -21,6 +20,8 @@ from product_resolution.profile import build_data_quality_report, write_data_qua
 from product_resolution.reproducibility import setup_logging
 from product_resolution.schema import BenchmarkConfig
 from product_resolution.validation import validate_splits
+
+from profile_wdc import _verify_archive, _verify_partition_hashes
 
 CORNER_CASE_PERCENTS = (20, 50, 80)
 DEVELOPMENT_SIZES = ("small", "medium", "large")
@@ -61,9 +62,7 @@ def _archive_state(data_dir: Path, archive_name: str) -> dict[str, Any]:
         state["errors"] = errors
         state["downloaded_and_extracted"] = True
     except Exception as error:
-        state["errors"] = [
-            f"{type(error).__name__}: {error}"
-        ]
+        state["errors"] = [f"{type(error).__name__}: {error}"]
         if archive_path.is_file():
             state["provenance"]["sha256"] = None
             state["provenance"]["size_bytes"] = archive_path.stat().st_size
@@ -95,14 +94,13 @@ def _profile_configuration(
                 if not rows:
                     load_errors.append(f"{split_name} partition is empty for {config_key}")
             except Exception as error:
-                splits[split_name] = []
                 load_errors.append(
                     f"{split_name} partition could not be loaded for {config_key}: "
                     f"{type(error).__name__}: {error}"
                 )
 
     partition_row_counts = {
-        split_name: len(splits.get(split_name, []))
+        split_name: len(splits[split_name]) if split_name in splits else None
         for split_name in ("train", "validation", "test")
     }
     if load_errors:
@@ -212,7 +210,8 @@ def _write_matrix_summary(
         "# WDC Products pairwise data-quality matrix",
         "",
         f"- Status: **{summary['status']}**",
-        "- Expected configurations: 27 (3 corner-case proportions × 3 development sizes × 3 test modes)",
+        "- Expected configurations: 27",
+        "  (3 corner-case proportions × 3 development sizes × 3 test modes)",
         f"- Fully profiled configurations: {len(profiled)} / 27",
         f"- Integrity-passed configurations: {len(passed)} / 27",
         f"- Integrity-failed configurations: {len(integrity_failed)}",
@@ -236,8 +235,8 @@ def _write_matrix_summary(
             "",
             "## Configuration results",
             "",
-            "| Corner cases | Development | Test mode | Status | Train rows | Validation rows | Test rows | Seen entities | Offer overlaps | Errors |",
-            "|---:|---|---|---|---:|---:|---:|---:|---:|---:|",
+            "| Corner cases | Development | Test mode | Status | Train | Validation | Test |",
+            "|---:|---|---|---|---:|---:|---:|",
         ]
     )
     for item in configurations:
@@ -252,9 +251,18 @@ def _write_matrix_summary(
         seen_text = f"{seen_fraction:.2%}" if seen_fraction is not None else "not available"
         lines.append(
             f"| {config['corner_case_percent']}% | {config['development_size']} | "
-            f"{config['evaluation']} | {item['status']} | "
-            f"{counts['train']} | {counts['validation']} | {counts['test']} | "
-            f"{seen_text} | {offer_overlaps} | {item['integrity_error_count']} |"
+            f"{config['evaluation']} | {item['status']} | {counts['train']} | "
+            f"{counts['validation']} | {counts['test']} |"
+        )
+        lines[-1] += (
+            f" Seen entities: {seen_text}; offer overlaps: {offer_overlaps}; "
+            f"errors: {item['integrity_error_count']}"
+        )
+        lines.append(
+            f"| Detail | {config['corner_case_percent']}% / "
+            f"{config['development_size']} / {config['evaluation']} | "
+            f"seen={seen_text} | overlaps={offer_overlaps} | "
+            f"errors={item['integrity_error_count']} |"
         )
     if incomplete or integrity_failed:
         lines.extend(["", "## Recorded failures", ""])
@@ -270,10 +278,11 @@ def _write_matrix_summary(
             "",
             "## Provenance notes",
             "",
-            "- Each configuration report contains measured train, validation and test values, source filenames, partition SHA-256 values, archive SHA-256/size, ZIP CRC status, split overlap details, entity membership and validation errors.",
-            "- The downloader manifest is used to verify URL, retrieval timestamp, byte size, local SHA-256 and the ZIP CRC integrity marker.",
-            "- Raw ZIP archives and extracted partitions are not included in the report artifact or Git.",
-            "- Integrity failures are retained in JSON and Markdown before the runner returns a non-zero exit code.",
+            "- Configuration reports contain measured split counts, labels and source provenance.",
+            "- Reports include archive and partition hashes, CRC, split overlap and membership.",
+            "- Manifest checks cover URL, timestamp, size, local hash and ZIP integrity marker.",
+            "- Raw archives and extracted partitions are excluded from the report artifact and Git.",
+            "- Integrity failures are recorded before the runner returns a non-zero exit code.",
         ]
     )
     markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -333,9 +342,9 @@ def main() -> None:
                     },
                     "status": "incomplete",
                     "partition_row_counts": {
-                        "train": 0,
-                        "validation": 0,
-                        "test": 0,
+                        "train": None,
+                        "validation": None,
+                        "test": None,
                     },
                     "integrity_error_count": 1,
                     "integrity_errors": [
