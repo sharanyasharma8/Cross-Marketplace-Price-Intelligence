@@ -116,9 +116,7 @@ def _pair(split: str, index: int, label: int) -> PairwiseExample:
     right = _offer(
         f"{split}-right-{index}",
         title=(
-            f"Acme Model {index} headphones"
-            if label
-            else f"Acme Model {index + 100} headphones"
+            f"Acme Model {index} headphones" if label else f"Acme Model {index + 100} headphones"
         ),
         entity=f"entity-{split}-{index}" if label else f"negative-{split}-{index}",
     )
