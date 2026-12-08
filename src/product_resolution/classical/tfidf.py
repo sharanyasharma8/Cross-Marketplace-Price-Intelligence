@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
-from scipy.sparse import csr_matrix
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
+from scipy.sparse import csr_matrix  # type: ignore[import-untyped]
+from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[import-untyped]
+from sklearn.linear_model import LogisticRegression  # type: ignore[import-untyped]
 
 from product_resolution.classical.normalization import normalized_edit_similarity, token_jaccard
 from product_resolution.schema import Offer, PairwiseExample, offer_to_features
@@ -136,7 +136,8 @@ class TfidfModel:
     validation_metrics: dict[str, Any]
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
-        return self.classifier.predict_proba(self.feature_builder.transform(examples))[:, 1]
+        scores = cast(np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples)))
+        return scores[:, 1]
 
 
 def fit_tfidf_model(
