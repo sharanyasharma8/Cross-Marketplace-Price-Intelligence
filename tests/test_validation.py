@@ -16,7 +16,19 @@ from product_resolution.validation import (
     validate_task_consistency,
 )
 
-from tests.conftest import make_offer
+
+
+def make_offer(offer_id: str, entity: str, title: str | None = "Phone") -> Offer:
+    return Offer(
+        offer_id,
+        "Acme",
+        title,
+        "Model X 128 GB, black",
+        "10.00",
+        "USD",
+        entity,
+        {},
+    )
 
 
 def pair(
