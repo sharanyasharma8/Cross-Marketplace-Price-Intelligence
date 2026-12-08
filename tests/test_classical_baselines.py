@@ -446,7 +446,6 @@ def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
     assert all(item.task == "pairwise" for item in configs)
 
 
-
 def test_classical_matrix_is_declared_and_validated_from_configuration() -> None:
     project_root = Path(__file__).resolve().parents[1]
     actual_config = json.loads(
