@@ -1,0 +1,26 @@
+{
+  "seeds": [42, 123, 2026],
+  "tfidf": {
+    "classifier": "logistic_regression",
+    "c_values": [0.1, 1.0, 10.0],
+    "word_ngram_range": [1, 2],
+    "character_ngram_range": [3, 5]
+  },
+  "random_forest": {
+    "candidates": [
+      {"n_estimators": 300, "max_depth": null, "min_samples_leaf": 1, "max_features": "sqrt"},
+      {"n_estimators": 300, "max_depth": 32, "min_samples_leaf": 1, "max_features": "sqrt"},
+      {"n_estimators": 300, "max_depth": null, "min_samples_leaf": 2, "max_features": "sqrt"},
+      {"n_estimators": 300, "max_depth": 32, "min_samples_leaf": 2, "max_features": "sqrt"}
+    ]
+  },
+  "xgboost": {
+    "early_stopping_rounds": 40,
+    "candidates": [
+      {"max_depth": 3, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8},
+      {"max_depth": 5, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.8},
+      {"max_depth": 3, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9},
+      {"max_depth": 5, "learning_rate": 0.1, "subsample": 0.9, "colsample_bytree": 0.9}
+    ]
+  }
+}

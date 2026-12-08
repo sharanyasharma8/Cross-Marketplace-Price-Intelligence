@@ -1,0 +1,31 @@
+{
+  "dataset": {
+    "task": "pairwise",
+    "corner_case_percent": 80,
+    "development_size": "small",
+    "evaluation": "seen"
+  },
+  "model": {
+    "model_checkpoint": "distilbert-base-uncased",
+    "revision": null,
+    "max_length": 128,
+    "embedding_dim": 256,
+    "batch_size": 16,
+    "temperature": 0.07,
+    "pooling": "mean"
+  },
+  "training": {
+    "epochs": 2,
+    "batch_size": 16,
+    "learning_rate": 0.00002,
+    "weight_decay": 0.01,
+    "patience": 1,
+    "seed": 42,
+    "gradient_clip": 1.0,
+    "class_weight_cap": 10.0
+  },
+  "paths": {
+    "data_dir": "data/raw/wdc-products/extracted",
+    "output_dir": "artifacts/transformer/wdc_80_small"
+  }
+}

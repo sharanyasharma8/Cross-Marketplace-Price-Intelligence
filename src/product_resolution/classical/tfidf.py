@@ -1,0 +1,188 @@
+"""Sparse TF-IDF pair features and a validation-tuned logistic-regression baseline."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, cast
+
+import numpy as np
+from scipy.sparse import csr_matrix
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+from product_resolution.classical.normalization import normalized_edit_similarity, token_jaccard
+from product_resolution.schema import Offer, PairwiseExample, offer_to_features
+
+FIELDS = ("brand", "title", "description")
+
+
+def _field_text(offer: Offer, field: str) -> str:
+    value = getattr(offer_to_features(offer, profile="identity"), field)
+    return value if isinstance(value, str) else ""
+
+
+def _training_offers(examples: list[PairwiseExample]) -> list[Offer]:
+    offers: dict[str, Offer] = {}
+    for example in examples:
+        for offer in (example.left, example.right):
+            prior = offers.get(offer.offer_id)
+            if prior is not None and (
+                prior.brand,
+                prior.title,
+                prior.description,
+            ) != (offer.brand, offer.title, offer.description):
+                raise ValueError(f"Offer ID {offer.offer_id!r} has conflicting training values")
+            offers[offer.offer_id] = offer
+    return list(offers.values())
+
+
+@dataclass
+class TfidfFeatureBuilder:
+    """Fit word and character vocabularies on training offers only."""
+
+    vectorizers: dict[str, TfidfVectorizer | None]
+    fitted: bool = False
+    word_ngram_range: tuple[int, int] = (1, 2)
+    character_ngram_range: tuple[int, int] = (3, 5)
+
+    @classmethod
+    def create(
+        cls,
+        word_ngram_range: tuple[int, int] = (1, 2),
+        character_ngram_range: tuple[int, int] = (3, 5),
+    ) -> TfidfFeatureBuilder:
+        return cls(
+            vectorizers={},
+            word_ngram_range=word_ngram_range,
+            character_ngram_range=character_ngram_range,
+        )
+
+    def fit(self, train_examples: list[PairwiseExample]) -> TfidfFeatureBuilder:
+        offers = _training_offers(train_examples)
+        for field in FIELDS:
+            values = [_field_text(offer, field) for offer in offers]
+            for kind, settings in (
+                ("word", {"analyzer": "word", "ngram_range": self.word_ngram_range}),
+                ("char", {"analyzer": "char", "ngram_range": self.character_ngram_range}),
+            ):
+                key = f"{field}_{kind}"
+                vectorizer = TfidfVectorizer(
+                    lowercase=True,
+                    min_df=1,
+                    dtype=np.float64,
+                    **settings,
+                )
+                if not any(value.strip() for value in values):
+                    self.vectorizers[key] = None
+                    continue
+                try:
+                    vectorizer.fit(values)
+                    self.vectorizers[key] = vectorizer
+                except ValueError as exc:
+                    if "empty vocabulary" not in str(exc).lower():
+                        raise
+                    self.vectorizers[key] = None
+        self.fitted = True
+        return self
+
+    def transform(self, examples: list[PairwiseExample]) -> csr_matrix:
+        if not self.fitted:
+            raise RuntimeError("TF-IDF vectorizers must be fitted on training examples first")
+        left_offers = [pair.left for pair in examples]
+        right_offers = [pair.right for pair in examples]
+        columns: list[np.ndarray] = []
+        for field in FIELDS:
+            left_values = [_field_text(offer, field) for offer in left_offers]
+            right_values = [_field_text(offer, field) for offer in right_offers]
+            for kind in ("word", "char"):
+                vectorizer = self.vectorizers[f"{field}_{kind}"]
+                if vectorizer is None:
+                    similarity = np.zeros(len(examples), dtype=np.float64)
+                else:
+                    left_matrix = vectorizer.transform(left_values)
+                    right_matrix = vectorizer.transform(right_values)
+                    similarity = np.asarray(left_matrix.multiply(right_matrix).sum(axis=1)).ravel()
+                columns.append(similarity)
+            columns.append(
+                np.asarray(
+                    [token_jaccard(a, b) for a, b in zip(left_values, right_values, strict=True)]
+                )
+            )
+            columns.append(
+                np.asarray(
+                    [
+                        normalized_edit_similarity(a, b)
+                        for a, b in zip(left_values, right_values, strict=True)
+                    ]
+                )
+            )
+        if not columns:
+            return csr_matrix((len(examples), 0), dtype=np.float64)
+        return csr_matrix(np.column_stack(columns), dtype=np.float64)
+
+    def vocabulary_sizes(self) -> dict[str, int]:
+        return {
+            key: 0 if vectorizer is None else len(vectorizer.vocabulary_)
+            for key, vectorizer in self.vectorizers.items()
+        }
+
+
+@dataclass
+class TfidfModel:
+    feature_builder: TfidfFeatureBuilder
+    classifier: LogisticRegression
+    selected_c: float
+    threshold: float
+    validation_metrics: dict[str, Any]
+
+    def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
+        scores = cast(
+            np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples))
+        )
+        return scores[:, 1]
+
+
+def fit_tfidf_model(
+    train: list[PairwiseExample],
+    validation: list[PairwiseExample],
+    seed: int,
+    c_values: tuple[float, ...] = (0.1, 1.0, 10.0),
+    word_ngram_range: tuple[int, int] = (1, 2),
+    character_ngram_range: tuple[int, int] = (3, 5),
+) -> TfidfModel:
+    from product_resolution.classical.evaluation import select_threshold
+
+    y_train = np.asarray([item.label for item in train], dtype=np.int8)
+    y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
+    if len(np.unique(y_train)) < 2:
+        raise ValueError("Training split must contain both classes")
+    if len(np.unique(y_validation)) < 2:
+        raise ValueError("Validation split must contain both classes for model selection")
+    builder = TfidfFeatureBuilder.create(word_ngram_range, character_ngram_range).fit(train)
+    x_train = builder.transform(train)
+    x_validation = builder.transform(validation)
+    best: tuple[float, float, float, LogisticRegression, float, float, dict[str, Any]] | None = None
+    for c_value in c_values:
+        classifier = LogisticRegression(
+            C=c_value,
+            max_iter=2000,
+            solver="liblinear",
+            random_state=seed,
+        )
+        classifier.fit(x_train, y_train)
+        scores = classifier.predict_proba(x_validation)[:, 1]
+        threshold, metrics = select_threshold(y_validation, scores)
+        candidate = (
+            float(metrics["f1"]),
+            float(metrics["pr_auc"]),
+            -c_value,
+            classifier,
+            threshold,
+            c_value,
+            metrics,
+        )
+        if best is None or candidate[:3] > best[:3]:
+            best = candidate
+    if best is None:
+        raise ValueError("At least one C value is required")
+    return TfidfModel(builder, best[3], best[5], best[4], best[6])

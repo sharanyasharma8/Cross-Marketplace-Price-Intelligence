@@ -1,0 +1,181 @@
+"""Reusable pairwise metrics, threshold selection, and error diagnostics."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from sklearn.metrics import (
+    average_precision_score,
+    confusion_matrix,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+
+from product_resolution.classical.normalization import (
+    model_numbers,
+    normalize_text,
+    numeric_specs,
+    tokens,
+)
+from product_resolution.classical.structured import original_values
+from product_resolution.schema import PairwiseExample
+
+
+def _safe_auc(metric: Any) -> float:
+    try:
+        value = float(metric)
+    except (TypeError, ValueError):
+        return float("nan")
+    return value if math.isfinite(value) else float("nan")
+
+
+def binary_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, Any]:
+    y_true = np.asarray(labels, dtype=np.int8)
+    y_score = np.asarray(scores, dtype=np.float64)
+    if y_true.shape != y_score.shape or y_true.ndim != 1:
+        raise ValueError("labels and scores must be one-dimensional arrays with equal length")
+    if len(y_true) == 0:
+        raise ValueError("Cannot evaluate an empty split")
+    if not np.isin(y_true, [0, 1]).all():
+        raise ValueError("labels must contain only 0 or 1")
+    if not np.isfinite(y_score).all():
+        raise ValueError("scores must all be finite")
+    predicted = (y_score >= threshold).astype(np.int8)
+    tn, fp, fn, tp = confusion_matrix(y_true, predicted, labels=[0, 1]).ravel()
+    precision = precision_score(y_true, predicted, zero_division=0)
+    recall = recall_score(y_true, predicted, zero_division=0)
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    pr_auc = (
+        _safe_auc(average_precision_score(y_true, y_score))
+        if len(np.unique(y_true)) == 2
+        else float("nan")
+    )
+    roc_auc = (
+        _safe_auc(roc_auc_score(y_true, y_score)) if len(np.unique(y_true)) == 2 else float("nan")
+    )
+    return {
+        "precision": float(precision),
+        "recall": float(recall),
+        "f1": float(f1),
+        "pr_auc": pr_auc,
+        "roc_auc": roc_auc,
+        "false_positive_rate": float(fp / (fp + tn)) if fp + tn else 0.0,
+        "false_negative_rate": float(fn / (fn + tp)) if fn + tp else 0.0,
+        "threshold": float(threshold),
+        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+    }
+
+
+def select_threshold(labels: np.ndarray, scores: np.ndarray) -> tuple[float, dict[str, Any]]:
+    y_true = np.asarray(labels, dtype=np.int8)
+    y_score = np.asarray(scores, dtype=np.float64)
+    if len(np.unique(y_true)) != 2:
+        raise ValueError("Validation split must contain both classes for threshold selection")
+    precision, recall, thresholds = precision_recall_curve(y_true, y_score)
+    if len(thresholds) == 0:
+        threshold = 0.5
+    else:
+        f1_values = (
+            2
+            * precision[:-1]
+            * recall[:-1]
+            / np.maximum(precision[:-1] + recall[:-1], np.finfo(float).eps)
+        )
+        best = np.flatnonzero(f1_values == f1_values.max())
+        threshold = float(thresholds[best[-1]])
+    return threshold, binary_metrics(y_true, y_score, threshold)
+
+
+def precision_recall_data(labels: np.ndarray, scores: np.ndarray) -> dict[str, list[float]]:
+    precision, recall, thresholds = precision_recall_curve(labels, scores)
+    return {
+        "precision": precision.astype(float).tolist(),
+        "recall": recall.astype(float).tolist(),
+        "thresholds": thresholds.astype(float).tolist(),
+    }
+
+
+def _error_reason(pair: PairwiseExample, false_positive: bool) -> str:
+    left, right = pair.left, pair.right
+    left_model = model_numbers(" ".join(filter(None, [left.title, left.description])))
+    right_model = model_numbers(" ".join(filter(None, [right.title, right.description])))
+    if false_positive:
+        if left_model and right_model and left_model != right_model:
+            return "different_model_numbers"
+        left_numbers = numeric_specs(" ".join(filter(None, [left.title, left.description])))
+        right_numbers = numeric_specs(" ".join(filter(None, [right.title, right.description])))
+        if left_numbers and right_numbers and left_numbers != right_numbers:
+            return "different_capacities_or_quantities"
+        if normalize_text(left.brand) != normalize_text(right.brand):
+            return "different_brands_or_variants"
+        if tokens(left.title) != tokens(right.title):
+            return "different_product_variants_or_wording"
+        if tokens(left.description) & tokens(right.description):
+            return "similar_descriptions_different_products"
+        return "other_false_positive"
+    if not normalize_text(left.brand) or not normalize_text(right.brand):
+        return "missing_brand"
+    if normalize_text(left.title) != normalize_text(right.title) and tokens(left.title) == tokens(
+        right.title
+    ):
+        return "different_word_ordering_or_formatting"
+    if not normalize_text(left.description) or not normalize_text(right.description):
+        return "incomplete_description"
+    if normalize_text(left.title) and normalize_text(right.title):
+        return "abbreviation_or_formatting_difference"
+    return "other_false_negative"
+
+
+def error_examples(
+    examples: list[PairwiseExample], labels: np.ndarray, scores: np.ndarray, threshold: float
+) -> list[dict[str, Any]]:
+    predicted = np.asarray(scores) >= threshold
+    results = []
+    for index, pair in enumerate(examples):
+        if int(predicted[index]) == int(labels[index]):
+            continue
+        is_fp = int(labels[index]) == 0
+        results.append(
+            {
+                "pair_id": pair.pair_id,
+                "error_type": "false_positive" if is_fp else "false_negative",
+                "diagnostic": _error_reason(pair, is_fp),
+                "label": int(labels[index]),
+                "score": float(scores[index]),
+                "is_hard_negative": bool(pair.is_hard_negative),
+                "original_values": original_values(pair),
+            }
+        )
+    return results
+
+
+def negative_diagnostics(
+    examples: list[PairwiseExample], labels: np.ndarray, scores: np.ndarray, threshold: float
+) -> dict[str, Any]:
+    predicted = np.asarray(scores) >= threshold
+    output: dict[str, Any] = {}
+    for name, hard in (("hard_negative", True), ("random_negative", False)):
+        indexes = [
+            i
+            for i, pair in enumerate(examples)
+            if int(labels[i]) == 0 and pair.is_hard_negative is hard
+        ]
+        count = len(indexes)
+        false_positives = int(sum(bool(predicted[i]) for i in indexes))
+        output[name] = {
+            "count": count,
+            "false_positives": false_positives,
+            "false_positive_rate": false_positives / count if count else None,
+        }
+    return output
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
