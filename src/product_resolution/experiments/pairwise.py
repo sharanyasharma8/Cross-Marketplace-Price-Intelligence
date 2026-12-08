@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from sklearn.metrics import precision_recall_fscore_support
@@ -28,9 +28,6 @@ from product_resolution.retrieval.common import get_value, identity_features, of
 from product_resolution.schema import OfferFeatures, PairwiseExample
 
 FeaturePair = tuple[OfferFeatures, OfferFeatures]
-TrainingFeaturePair = tuple[OfferFeatures, OfferFeatures, int]
-
-
 def _feature_pair(example: PairwiseExample) -> FeaturePair:
     return identity_features(example.left), identity_features(example.right)
 
@@ -85,7 +82,7 @@ def run_pairwise_experiment(
     train: Sequence[PairwiseExample],
     validation: Sequence[PairwiseExample],
     test: Sequence[PairwiseExample],
-    scorer_factory: Callable[..., Any],
+    scorer: Any,
     *,
     artifact_dir: str | Path,
     output_path: str | Path,
@@ -97,11 +94,11 @@ def run_pairwise_experiment(
     max_review_rate: float | None = None,
     clustering_method: str = "constrained_union_find",
 ) -> dict[str, Any]:
-    """Fit a scorer on train features, calibrate on validation, and evaluate test once.
+    """Calibrate a trained scorer on validation and evaluate the held-out test split.
 
-    The scorer factory receives only identity-feature tuples and binary training
-    labels. Validation/test scoring also receives OfferFeatures only. Product IDs,
-    labels, source metadata, prices and currencies never enter the scoring interface.
+    Model fitting is performed separately with train and validation partitions.
+    Scoring receives identity-profile OfferFeatures only; identifiers, labels,
+    source metadata, prices and currencies never enter the inference interface.
     """
     if not train or not validation or not test:
         raise ValueError("Train, validation and test partitions must all be non-empty.")
@@ -114,9 +111,6 @@ def run_pairwise_experiment(
     }:
         raise ValueError("Unknown clustering method.")
 
-    train_feature_pairs: list[TrainingFeaturePair] = [
-        (*_feature_pair(row), int(row.label)) for row in train
-    ]
     train_labels = {row.label for row in train}
     validation_labels = np.asarray([row.label for row in validation], dtype=int)
     test_labels = np.asarray([row.label for row in test], dtype=int)
@@ -129,22 +123,20 @@ def run_pairwise_experiment(
 
     artifact_path = Path(artifact_dir)
     artifact_path.mkdir(parents=True, exist_ok=True)
-    scorer = scorer_factory(
-        train_feature_pairs,
-        artifact_dir=artifact_path,
-        seed=seed,
-    )
+    if not hasattr(scorer, "score_pairs") and not callable(scorer):
+        raise TypeError("The trained scorer must expose score_pairs(pairs) or be callable.")
 
     validation_pairs = [_feature_pair(row) for row in validation]
     validation_logits = _score_pairs(scorer, validation_pairs)
+    calibrator: TemperatureScaler | IsotonicCalibrator
     if calibration_method == "temperature":
         calibrator = TemperatureScaler().fit(validation_logits, validation_labels)
     else:
         calibrator = IsotonicCalibrator().fit(validation_logits, validation_labels)
     validation_probabilities = calibrator.predict_proba(validation_logits)
     decision_policy = select_thresholds(
-        validation_probabilities,
-        validation_labels,
+        validation_probabilities.tolist(),
+        validation_labels.tolist(),
         false_positive_cost=false_positive_cost,
         false_negative_cost=false_negative_cost,
         review_cost=review_cost,
@@ -155,7 +147,7 @@ def run_pairwise_experiment(
     test_logits = _score_pairs(scorer, test_pairs)
     test_probabilities = calibrator.predict_proba(test_logits)
     decisions = apply_decision_policy(
-        test_probabilities,
+        test_probabilities.tolist(),
         match_threshold=float(decision_policy["match_threshold"]),
         reject_threshold=float(decision_policy["reject_threshold"]),
     )
@@ -171,7 +163,7 @@ def run_pairwise_experiment(
             average="binary",
             zero_division=0,
         )
-        selective_metrics = {
+        selective_metrics: dict[str, float | int | None] = {
             "precision": float(precision),
             "recall": float(recall),
             "f1": float(f1),
@@ -233,9 +225,9 @@ def run_pairwise_experiment(
         "model": {
             "scorer_class": type(scorer).__name__,
             "seed": seed,
-            "training_feature_pairs": len(train_feature_pairs),
+            "training_pairs": len(train),
             "feature_profile": "identity",
-            "training_interface": "OfferFeatures pair + binary label",
+            "scoring_interface": "OfferFeatures pair",
         },
         "calibration": {
             "method": calibration_method,
@@ -249,7 +241,9 @@ def run_pairwise_experiment(
                 name: decisions.count(name)
                 for name in ("automatic_match", "manual_review", "reject")
             },
-            "risk_coverage": risk_coverage_curve(test_probabilities, test_labels),
+            "risk_coverage": risk_coverage_curve(
+                test_probabilities.tolist(), test_labels.tolist()
+            ),
         },
         "clustering": clustering,
         "resolved_entity_ids": predicted_entities,
@@ -273,4 +267,4 @@ def run_pairwise_experiment(
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(serializable, indent=2, allow_nan=False), encoding="utf-8")
-    return serializable
+    return cast(dict[str, Any], serializable)
