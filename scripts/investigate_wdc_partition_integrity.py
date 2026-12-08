@@ -1,0 +1,616 @@
+"""Trace cross-partition offer and pair overlaps to exact WDC source rows."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import zipfile
+from collections import defaultdict
+from datetime import UTC, datetime
+from itertools import product
+from pathlib import Path
+from typing import Any
+
+from product_resolution.download import (
+    DATASET_NAMES,
+    archive_url,
+    download_archive,
+    extract_archive,
+    sha256_file,
+)
+from product_resolution.loader import find_split_file, load_pairwise, read_jsonl
+from product_resolution.reproducibility import setup_logging
+from product_resolution.schema import BenchmarkConfig
+from product_resolution.validation import validate_splits
+
+from profile_wdc import _verify_archive, _verify_partition_hashes
+
+CORNER_CASE_PERCENTS = (20, 50, 80)
+DEVELOPMENT_SIZES = ("small", "medium", "large")
+EVALUATIONS = ("seen", "half-seen", "unseen")
+ARCHIVE_NAMES = tuple(f"{percent}pair" for percent in CORNER_CASE_PERCENTS)
+EVALUATION_MARKERS = {
+    "seen": "rnd000un",
+    "half-seen": "rnd050un",
+    "unseen": "rnd100un",
+}
+OFFER_SOURCE_FIELDS = (
+    "brand",
+    "title",
+    "description",
+    "price",
+    "priceCurrency",
+    "cluster_id",
+)
+
+
+def _digest_record(row: dict[str, Any]) -> str:
+    encoded = json.dumps(
+        row,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _source_offer(row: dict[str, Any], suffix: str) -> dict[str, Any]:
+    return {
+        "offer_id": str(row[f"id{suffix}"]),
+        "product_entity_id": str(row[f"cluster_id{suffix}"]),
+        **{
+            field: row.get(f"{field}{suffix}")
+            for field in OFFER_SOURCE_FIELDS
+            if field != "cluster_id"
+        },
+    }
+
+
+def _row_reference(split: str, row_number: int) -> str:
+    return f"{split}:{row_number}"
+
+
+def _pair_identity(row: dict[str, Any]) -> tuple[str, str]:
+    left_id = str(row["id_left"])
+    right_id = str(row["id_right"])
+    return (
+        (left_id, right_id)
+        if left_id <= right_id
+        else (right_id, left_id)
+    )
+
+
+def _cross_split_groups(
+    occurrences: dict[str, list[dict[str, str]]],
+) -> dict[str, list[dict[str, str]]]:
+    return {
+        key: sorted(values, key=lambda item: (item["split"], item["row_reference"]))
+        for key, values in sorted(occurrences.items())
+        if len({item["split"] for item in values}) > 1
+    }
+
+
+def _partition_evidence(
+    config: BenchmarkConfig,
+    paths: dict[str, Path],
+) -> dict[str, Any]:
+    """Inspect raw rows and compare the canonical loader projection to source IDs."""
+    row_evidence: dict[str, dict[str, Any]] = {}
+    partition_summary: dict[str, dict[str, Any]] = {}
+    offer_occurrences: dict[str, list[dict[str, str]]] = defaultdict(list)
+    pair_id_occurrences: dict[str, list[dict[str, str]]] = defaultdict(list)
+    unordered_pair_occurrences: dict[str, list[dict[str, str]]] = defaultdict(list)
+    loader_identifier_mismatches: list[dict[str, Any]] = []
+    pair_id_construction_mismatches: list[dict[str, Any]] = []
+    splits: dict[str, list[Any]] = {}
+
+    for split_name in ("train", "validation", "test"):
+        source_path = paths[split_name]
+        source_hash = sha256_file(source_path)
+        source_rows = read_jsonl(source_path)
+        loaded_rows = load_pairwise(source_path, config, split_name)
+        splits[split_name] = loaded_rows
+        positive_count = sum(row.get("label") == 1 for row in source_rows)
+        negative_count = sum(row.get("label") == 0 for row in source_rows)
+        hard_negative_count = sum(
+            row.get("label") == 0 and row.get("is_hard_negative") is True
+            for row in source_rows
+        )
+        random_negative_count = sum(
+            row.get("label") == 0 and row.get("is_hard_negative") is False
+            for row in source_rows
+        )
+        unique_offers = {
+            str(row[key])
+            for row in source_rows
+            for key in ("id_left", "id_right")
+        }
+        partition_summary[split_name] = {
+            "source_file": str(source_path),
+            "source_file_name": source_path.name,
+            "source_sha256": source_hash,
+            "row_count": len(source_rows),
+            "loaded_row_count": len(loaded_rows),
+            "positive_count": positive_count,
+            "negative_count": negative_count,
+            "hard_negative_count": hard_negative_count,
+            "random_negative_count": random_negative_count,
+            "offer_endpoint_occurrences": 2 * len(source_rows),
+            "distinct_offer_count": len(unique_offers),
+        }
+
+        if len(source_rows) != len(loaded_rows):
+            loader_identifier_mismatches.append(
+                {
+                    "split": split_name,
+                    "source_row_count": len(source_rows),
+                    "loaded_row_count": len(loaded_rows),
+                }
+            )
+
+        for row_number, source_row in enumerate(source_rows, start=1):
+            row_ref = _row_reference(split_name, row_number)
+            pair_id = str(source_row["pair_id"])
+            left_offer = _source_offer(source_row, "_left")
+            right_offer = _source_offer(source_row, "_right")
+            row_record = {
+                "split": split_name,
+                "source_file": str(source_path),
+                "source_file_sha256": source_hash,
+                "row_number_1_based": row_number,
+                "row_reference": row_ref,
+                "source_row_sha256": _digest_record(source_row),
+                "pair_id": pair_id,
+                "label": source_row.get("label"),
+                "is_hard_negative": source_row.get("is_hard_negative"),
+                "left_offer": left_offer,
+                "right_offer": right_offer,
+                "source_row": source_row,
+                "overlap_reasons": [],
+            }
+            row_evidence[row_ref] = row_record
+
+            for endpoint, offer in (("left", left_offer), ("right", right_offer)):
+                offer_occurrences[offer["offer_id"]].append(
+                    {
+                        "split": split_name,
+                        "row_reference": row_ref,
+                        "endpoint": endpoint,
+                    }
+                )
+            pair_id_occurrences[pair_id].append(
+                {"split": split_name, "row_reference": row_ref, "endpoint": "pair"}
+            )
+            left_id = left_offer["offer_id"]
+            right_id = right_offer["offer_id"]
+            pair_key = (
+                (left_id, right_id)
+                if left_id <= right_id
+                else (right_id, left_id)
+            )
+            unordered_pair_occurrences[f"{pair_key[0]}#{pair_key[1]}"].append(
+                {"split": split_name, "row_reference": row_ref, "endpoint": "pair"}
+            )
+
+            if pair_id != f"{left_id}#{right_id}":
+                pair_id_construction_mismatches.append(
+                    {
+                        "split": split_name,
+                        "row_reference": row_ref,
+                        "source_pair_id": pair_id,
+                        "id_left": left_id,
+                        "id_right": right_id,
+                        "expected_pair_id_from_source_ids": f"{left_id}#{right_id}",
+                    }
+                )
+
+            if row_number <= len(loaded_rows):
+                loaded = loaded_rows[row_number - 1]
+                mismatches = []
+                if loaded.pair_id != pair_id:
+                    mismatches.append("pair_id")
+                if loaded.left.offer_id != left_id:
+                    mismatches.append("id_left")
+                if loaded.right.offer_id != right_id:
+                    mismatches.append("id_right")
+                if loaded.left.product_entity_id != left_offer["product_entity_id"]:
+                    mismatches.append("cluster_id_left")
+                if loaded.right.product_entity_id != right_offer["product_entity_id"]:
+                    mismatches.append("cluster_id_right")
+                if loaded.metadata.source_file != str(source_path):
+                    mismatches.append("source_file")
+                if loaded.metadata.source_sha256 != source_hash:
+                    mismatches.append("source_sha256")
+                if mismatches:
+                    loader_identifier_mismatches.append(
+                        {
+                            "split": split_name,
+                            "row_reference": row_ref,
+                            "fields": mismatches,
+                        }
+                    )
+
+    offer_overlaps = _cross_split_groups(dict(offer_occurrences))
+    pair_id_overlaps = _cross_split_groups(dict(pair_id_occurrences))
+    unordered_pair_overlaps = _cross_split_groups(dict(unordered_pair_occurrences))
+
+    for offer_id, records in offer_overlaps.items():
+        for record in records:
+            row_evidence[record["row_reference"]]["overlap_reasons"].append(
+                f"offer_id:{offer_id}"
+            )
+    for pair_id, records in pair_id_overlaps.items():
+        for record in records:
+            row_evidence[record["row_reference"]]["overlap_reasons"].append(
+                f"pair_id:{pair_id}"
+            )
+    for pair_key, records in unordered_pair_overlaps.items():
+        for record in records:
+            row_evidence[record["row_reference"]]["overlap_reasons"].append(
+                f"unordered_pair:{pair_key}"
+            )
+
+    affected_rows = {
+        key: row
+        for key, row in sorted(row_evidence.items())
+        if row["overlap_reasons"]
+    }
+    overlap_boundary_summary: dict[str, dict[str, Any]] = {}
+    for left_name, right_name in (
+        ("train", "validation"),
+        ("train", "test"),
+        ("validation", "test"),
+    ):
+        left = [
+            offer
+            for row in splits[left_name]
+            for offer in (row.left, row.right)
+        ]
+        right = [
+            offer
+            for row in splits[right_name]
+            for offer in (row.left, row.right)
+        ]
+        left_offer_ids = {offer.offer_id for offer in left}
+        right_offer_ids = {offer.offer_id for offer in right}
+        left_entities = {offer.product_entity_id for offer in left}
+        right_entities = {offer.product_entity_id for offer in right}
+        left_entities.discard(None)
+        right_entities.discard(None)
+        overlap_boundary_summary[f"{left_name}/{right_name}"] = {
+            "shared_offer_id_count": len(left_offer_ids & right_offer_ids),
+            "shared_product_entity_id_count": len(left_entities & right_entities),
+            "shared_product_entity_ids": sorted(left_entities & right_entities),
+            "entity_overlap_is_allowed_for_seen_modes": True,
+        }
+
+    validation_errors = validate_splits(
+        splits["train"],
+        splits["validation"],
+        splits["test"],
+        config.evaluation,
+    )
+
+    return {
+        "configuration": {
+            "corner_case_percent": config.corner_case_percent,
+            "development_size": config.development_size,
+            "evaluation": config.evaluation,
+            "archive_name": config.archive_name,
+        },
+        "selected_partitions": {
+            split_name: {
+                "file_name": path.name,
+                "relative_path": str(path),
+                "sha256": partition_summary[split_name]["source_sha256"],
+                "evaluation_marker": (
+                    EVALUATION_MARKERS[config.evaluation]
+                    if split_name == "test"
+                    else "rnd000un"
+                ),
+            }
+            for split_name, path in paths.items()
+        },
+        "partition_summary": partition_summary,
+        "split_boundary_entity_diagnostics": overlap_boundary_summary,
+        "offer_overlap_groups": offer_overlaps,
+        "pair_id_overlap_groups": pair_id_overlaps,
+        "unordered_pair_overlap_groups": unordered_pair_overlaps,
+        "affected_source_rows": affected_rows,
+        "counts": {
+            "offer_ids_shared_across_splits": len(offer_overlaps),
+            "pair_ids_shared_across_splits": len(pair_id_overlaps),
+            "unordered_pairs_shared_across_splits": len(unordered_pair_overlaps),
+            "source_rows_with_overlap_evidence": len(affected_rows),
+            "source_to_loader_identifier_mismatch_count": len(loader_identifier_mismatches),
+            "pair_id_construction_mismatch_count": len(pair_id_construction_mismatches),
+            "validation_error_count": len(validation_errors),
+        },
+        "source_to_loader_identifier_mismatches": loader_identifier_mismatches,
+        "pair_id_construction_mismatches": pair_id_construction_mismatches,
+        "validation_errors": validation_errors,
+    }
+
+
+def _archive_state(data_dir: Path, archive_name: str) -> dict[str, Any]:
+    archive_path = download_archive(archive_name, data_dir)
+    extracted = extract_archive(archive_path, data_dir / "extracted")
+    provenance, errors = _verify_archive(
+        archive_path,
+        data_dir / "download_manifest.json",
+        archive_name,
+    )
+    with zipfile.ZipFile(archive_path) as archive:
+        members = [
+            {
+                "name": item.filename,
+                "uncompressed_size_bytes": item.file_size,
+                "compressed_size_bytes": item.compress_size,
+                "crc32": f"{item.CRC:08x}",
+                "is_directory": item.is_dir(),
+            }
+            for item in archive.infolist()
+        ]
+        crc_ok = archive.testzip() is None
+    return {
+        "archive_name": archive_name,
+        "url": archive_url(archive_name),
+        "provenance": provenance,
+        "manifest_verified": not errors,
+        "integrity_errors": errors,
+        "zip_crc_ok": crc_ok,
+        "extracted_file_count": len(extracted),
+        "archive_members": members,
+    }
+
+
+def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = output_dir / "wdc_partition_integrity_investigation.json"
+    markdown_path = output_dir / "wdc_partition_integrity_investigation.md"
+    json_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+    lines = [
+        "# WDC Products pairwise partition-integrity investigation",
+        "",
+        f"- Overall conclusion: **{report['root_cause_attribution']['conclusion']}**",
+        f"- Configurations inspected: {report['configuration_count']}",
+        f"- Source-to-loader identifier mismatches: "
+        f"{report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}",
+        f"- Pair ID construction mismatches: "
+        f"{report['root_cause_attribution']['pair_id_construction_mismatch_count']}",
+        "",
+        "## Official archive and member provenance",
+        "",
+        "| Archive | Bytes | SHA-256 | ZIP CRC | Manifest | Members |",
+        "|---|---:|---|---|---|---:|",
+    ]
+    for name, state in report["archives"].items():
+        provenance = state["provenance"]
+        lines.append(
+            f"| {name} | {provenance.get('size_bytes')} | "
+            f"{provenance.get('sha256')} | {state['zip_crc_ok']} | "
+            f"{state['manifest_verified']} | {len(state['archive_members'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Root-cause findings",
+            "",
+            "- Evaluation mode controls the product-entity membership ratio in the test set.",
+            "- Product-entity IDs are allowed to appear in development and test for seen and half-seen modes.",
+            "- The independent leakage boundary is offer-ID disjointness, with pair-ID and unordered-pair reuse checked separately.",
+            "- Every selected test member is checked against its expected rnd000un/rnd050un/rnd100un marker.",
+            "- Raw source JSON identifiers are compared field-by-field with the canonical loader output.",
+            "- Canonical text processing is not part of the loader's identifier projection; no IDs are normalized or regenerated.",
+            "",
+            "## Results by configuration",
+            "",
+            "| Corner | Size | Mode | Shared offer IDs | Shared pair IDs | Shared unordered pairs | Shared entities (train/test) | Source row evidence | Validation errors |",
+            "|---:|---|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for item in report["configurations"]:
+        config = item["configuration"]
+        boundary = item["split_boundary_entity_diagnostics"]
+        train_test = boundary["train/test"]
+        lines.append(
+            f"| {config['corner_case_percent']}% | {config['development_size']} | "
+            f"{config['evaluation']} | {item['counts']['offer_ids_shared_across_splits']} | "
+            f"{item['counts']['pair_ids_shared_across_splits']} | "
+            f"{item['counts']['unordered_pairs_shared_across_splits']} | "
+            f"{train_test['shared_product_entity_id_count']} | "
+            f"{item['counts']['source_rows_with_overlap_evidence']} | "
+            f"{item['counts']['validation_error_count']} |"
+        )
+    lines.extend(["", "## Exact source-row references", ""])
+    for item in report["configurations"]:
+        if not item["affected_source_rows"]:
+            continue
+        config = item["configuration"]
+        lines.append(
+            f"### {config['corner_case_percent']}% / {config['development_size']} / "
+            f"{config['evaluation']}"
+        )
+        lines.append("")
+        for ref, row in item["affected_source_rows"].items():
+            lines.append(
+                f"- {ref}: `{row['source_file_name']}`, source row "
+                f"{row['row_number_1_based']}, pair `{row['pair_id']}`, "
+                f"label {row['label']}; overlaps: "
+                f"{', '.join(row['overlap_reasons'])}"
+            )
+        lines.append("")
+    lines.extend(
+        [
+            "## Implementation attribution",
+            "",
+            f"- Member selection errors: {report['root_cause_attribution']['partition_selection_error_count']}",
+            f"- Source-to-loader ID mismatches: {report['root_cause_attribution']['source_to_loader_identifier_mismatch_count']}",
+            f"- Pair-ID construction mismatches: {report['root_cause_attribution']['pair_id_construction_mismatch_count']}",
+            "- Source row hashes and original row payloads for every affected row are in the JSON report.",
+            "- Entity overlaps are reported as evaluation diagnostics and do not independently fail integrity.",
+            "- No source rows are deleted, reassigned, rewritten, or suppressed.",
+        ]
+    )
+    markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return json_path, markdown_path
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=Path("data/raw/wdc-products"))
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("reports/data-quality/wdc-integrity-investigation"),
+    )
+    args = parser.parse_args()
+    setup_logging()
+
+    archive_states = {
+        name: _archive_state(args.data_dir, name)
+        for name in ARCHIVE_NAMES
+        if name in DATASET_NAMES
+    }
+    configurations: list[dict[str, Any]] = []
+    partition_selection_errors: list[dict[str, str]] = []
+    for corner, development_size, evaluation in product(
+        CORNER_CASE_PERCENTS,
+        DEVELOPMENT_SIZES,
+        EVALUATIONS,
+    ):
+        config = BenchmarkConfig("pairwise", corner, development_size, evaluation)
+        paths: dict[str, Path] = {}
+        try:
+            for split_name in ("train", "validation", "test"):
+                source_path = find_split_file(
+                    args.data_dir / "extracted",
+                    config,
+                    split_name,
+                )
+                paths[split_name] = source_path
+                if split_name == "test":
+                    expected_marker = EVALUATION_MARKERS[evaluation]
+                else:
+                    expected_marker = "rnd000un"
+                if expected_marker not in source_path.name.lower():
+                    partition_selection_errors.append(
+                        {
+                            "configuration": (
+                                f"{corner}%/{development_size}/{evaluation}"
+                            ),
+                            "split": split_name,
+                            "selected_file": source_path.name,
+                            "expected_marker": expected_marker,
+                        }
+                    )
+            configurations.append(_partition_evidence(config, paths))
+        except Exception as error:
+            configurations.append(
+                {
+                    "configuration": {
+                        "corner_case_percent": corner,
+                        "development_size": development_size,
+                        "evaluation": evaluation,
+                        "archive_name": config.archive_name,
+                    },
+                    "status": "incomplete",
+                    "selection_or_read_error": (
+                        f"{type(error).__name__}: {error}"
+                    ),
+                    "selected_partitions": {
+                        key: str(value) for key, value in paths.items()
+                    },
+                    "counts": {
+                        "offer_ids_shared_across_splits": None,
+                        "pair_ids_shared_across_splits": None,
+                        "unordered_pairs_shared_across_splits": None,
+                        "source_rows_with_overlap_evidence": None,
+                        "source_to_loader_identifier_mismatch_count": None,
+                        "pair_id_construction_mismatch_count": None,
+                        "validation_error_count": None,
+                    },
+                    "affected_source_rows": {},
+                }
+            )
+
+    complete = [item for item in configurations if item.get("status") != "incomplete"]
+    incomplete = [item for item in configurations if item.get("status") == "incomplete"]
+    source_loader_mismatches = sum(
+        item["counts"]["source_to_loader_identifier_mismatch_count"] or 0
+        for item in complete
+    )
+    pair_construction_mismatches = sum(
+        item["counts"]["pair_id_construction_mismatch_count"] or 0
+        for item in complete
+    )
+    offer_overlap_configurations = sum(
+        item["counts"]["offer_ids_shared_across_splits"] > 0
+        for item in complete
+    )
+    archive_errors = {
+        name: state["integrity_errors"]
+        for name, state in archive_states.items()
+        if state["integrity_errors"]
+    }
+    source_overlaps_present = offer_overlap_configurations > 0
+    selection_errors = len(partition_selection_errors)
+    if source_overlaps_present and source_loader_mismatches == 0 and selection_errors == 0:
+        conclusion = "official source archives contain cross-partition offer reuse"
+    elif source_loader_mismatches or selection_errors:
+        conclusion = "processing or partition-selection defect requires correction"
+    elif incomplete or archive_errors:
+        conclusion = "investigation incomplete because source inputs could not be verified"
+    else:
+        conclusion = "no cross-partition offer reuse found in the inspected source rows"
+
+    report = {
+        "report_schema_version": 1,
+        "generated_at": datetime.now(UTC).isoformat(),
+        "baseline": {
+            "branch_head": "a7d99fcd54df00231912d46b73e0ffe4ef7a04f5",
+            "matrix_workflow_run_id": 48131520703,
+            "matrix_artifact_id": 16197569805,
+            "configuration_count": 27,
+            "passed_count": 9,
+            "integrity_failed_count": 18,
+            "incomplete_count": 0,
+            "matrix_artifact_path": "wdc-pairwise-data-quality-matrix-16",
+        },
+        "configuration_count": len(complete),
+        "incomplete_configuration_count": len(incomplete),
+        "archives": archive_states,
+        "partition_selection_errors": partition_selection_errors,
+        "configurations": configurations,
+        "root_cause_attribution": {
+            "conclusion": conclusion,
+            "cross_partition_offer_overlap_configuration_count": offer_overlap_configurations,
+            "source_to_loader_identifier_mismatch_count": source_loader_mismatches,
+            "pair_id_construction_mismatch_count": pair_construction_mismatches,
+            "partition_selection_error_count": selection_errors,
+            "archive_integrity_errors": archive_errors,
+            "canonicalization_used_for_identifiers": False,
+            "entity_overlap_is_a_separate_non_blocking_evaluation_dimension": True,
+            "source_overlaps_present_in_raw_json_before_loader": source_overlaps_present,
+            "no_records_modified": True,
+        },
+    }
+    json_path, markdown_path = _write_reports(args.output_dir, report)
+    print(f"Wrote {json_path} and {markdown_path}")
+    print(
+        f"Inspected {len(complete)}/27 configurations; "
+        f"source-overlap configurations: {offer_overlap_configurations}; "
+        f"selection errors: {selection_errors}; loader mismatches: "
+        f"{source_loader_mismatches}; incomplete: {len(incomplete)}."
+    )
+    if incomplete or archive_errors or selection_errors or source_loader_mismatches:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
