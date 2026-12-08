@@ -57,7 +57,9 @@ METRIC_DEFINITIONS = {
 }
 
 
-def _matrix_dimensions(model_config: Mapping[str, Any] | None) -> tuple[
+def _matrix_dimensions(
+    model_config: Mapping[str, Any] | None,
+) -> tuple[
     tuple[Literal[20, 50, 80], ...],
     tuple[DevelopmentSize, ...],
     tuple[EvaluationConfig, ...],
@@ -72,13 +74,9 @@ def _matrix_dimensions(model_config: Mapping[str, Any] | None) -> tuple[
     if len(corners) != len(set(corners)) or set(corners) != set(CORNER_CASES):
         raise ValueError("Matrix corner_case_percentages must be exactly [20, 50, 80]")
     if len(sizes) != len(set(sizes)) or set(sizes) != set(DEVELOPMENT_SIZES):
-        raise ValueError(
-            "Matrix development_sizes must be exactly ['small', 'medium', 'large']"
-        )
+        raise ValueError("Matrix development_sizes must be exactly ['small', 'medium', 'large']")
     if len(evaluations) != len(set(evaluations)) or set(evaluations) != set(EVALUATIONS):
-        raise ValueError(
-            "Matrix evaluation_modes must be exactly ['seen', 'half-seen', 'unseen']"
-        )
+        raise ValueError("Matrix evaluation_modes must be exactly ['seen', 'half-seen', 'unseen']")
     expected = int(matrix.get("expected_variants", 27))
     if expected != 27:
         raise ValueError("The official pairwise classical matrix must contain 27 variants")
@@ -173,9 +171,7 @@ def _validate_split(
             raise ValueError(f"Pair {item.pair_id!r} has the same offer on both sides")
     labels = {item.label for item in examples}
     if labels != {0, 1}:
-        raise ValueError(
-            f"{split} split for {_variant_name(config)} must contain both classes"
-        )
+        raise ValueError(f"{split} split for {_variant_name(config)} must contain both classes")
 
 
 def _variant_name(config: BenchmarkConfig) -> str:
@@ -366,9 +362,7 @@ def _run_one_model(
     importance = model.feature_importance() if hasattr(model, "feature_importance") else {}
     if importance:
         write_json(model_dir / "feature_importance.json", importance)
-    parameters = getattr(
-        model, "parameters", {"C": getattr(model, "selected_c", None)}
-    )
+    parameters = getattr(model, "parameters", {"C": getattr(model, "selected_c", None)})
     config = {
         "model": model_name,
         "seed": seed,
@@ -403,11 +397,7 @@ def _summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
         values = [run["test"][metric] for run in runs if run["test"][metric] is not None]
         summary[metric] = {
             "mean": float(np.mean(values)) if values else None,
-            "std": (
-                float(np.std(values, ddof=1))
-                if len(values) > 1
-                else (0.0 if values else None)
-            ),
+            "std": float(np.std(values, ddof=1)) if len(values) > 1 else (0.0 if values else None),
             "runs": len(values),
         }
     return summary
@@ -629,32 +619,21 @@ def run_variant(
             train,
             validation,
             seed,
-            tuple(
-                float(value)
-                for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))
+            tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))),
+            cast(
+                tuple[int, int],
+                tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
             ),
             cast(
                 tuple[int, int],
-                tuple(
-                    int(value)
-                    for value in tfidf_settings.get("word_ngram_range", (1, 2))
-                ),
-            ),
-            cast(
-                tuple[int, int],
-                tuple(
-                    int(value)
-                    for value in tfidf_settings.get("character_ngram_range", (3, 5))
-                ),
+                tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
             ),
             tfidf_settings.get("class_weight", "balanced"),
         )
         fitted_models.append(("tfidf", tfidf_model, seed))
 
         rf_settings = model_config.get("random_forest", {})
-        rf_candidates = (
-            tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None
-        )
+        rf_candidates = tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None
         rf_model = fit_random_forest(
             train,
             validation,
@@ -665,9 +644,7 @@ def run_variant(
         fitted_models.append(("magellan_random_forest", rf_model, seed))
 
         xgb_settings = model_config.get("xgboost", {})
-        xgb_candidates = (
-            tuple(xgb_settings["candidates"]) if "candidates" in xgb_settings else None
-        )
+        xgb_candidates = tuple(xgb_settings["candidates"]) if "candidates" in xgb_settings else None
         xgb_model = fit_xgboost(
             train,
             validation,
