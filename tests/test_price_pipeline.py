@@ -129,4 +129,5 @@ def test_integrated_pipeline_supports_dense_query_encoder():
     )
     assert result["decisions"]["a"][0]["offer_id"] == "b"
     assert result["decisions"]["a"][0]["decision"] == "automatic_match"
-    assert result["clustering_metrics"]["offer_count"] == 2
+    assert result["clustering_metrics"]["offer_count"] == 3
+    assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
