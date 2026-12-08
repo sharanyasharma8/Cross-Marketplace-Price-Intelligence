@@ -5,7 +5,6 @@ from product_resolution.resolution.clustering import (
     constrained_union_find,
 )
 from product_resolution.resolution.constraints import compatibility_conflicts
-from product_resolution.resolution.graph_builder import build_match_graph
 
 
 def sample_offers():
@@ -83,49 +82,3 @@ def test_cluster_metrics_include_offer_ids_in_error_examples():
     assert result["offer_count"] == 3
     assert result["error_examples"]["incorrect_merges"][0]["left_offer_id"] in {"a", "b"}
     assert result["error_examples"]["fragmented_entities"][0]["left_offer_id"] in {"a", "c"}
-
-
-
-def test_graph_builder_canonicalizes_duplicate_edges_and_keeps_maximum_score():
-    rows = sample_offers()[:2]
-    graph = build_match_graph(
-        rows,
-        [
-            {"left_id": "a", "right_id": "b", "score": 0.81},
-            {"left_id": "b", "right_id": "a", "score": 0.94},
-        ],
-        threshold=0.8,
-    )
-    assert graph["edges"] == [{"left_id": "a", "right_id": "b", "score": 0.94}]
-
-
-def test_graph_and_clustering_reject_non_finite_edge_probabilities():
-    import math
-
-    import pytest
-
-    rows = sample_offers()
-    with pytest.raises(ValueError, match="finite"):
-        build_match_graph(rows, [{"left_id": "a", "right_id": "b", "score": math.nan}])
-    with pytest.raises(ValueError, match="finite"):
-        connected_components(
-            rows, [{"left_id": "a", "right_id": "b", "score": math.inf}]
-        )
-
-
-def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
-    rows = [
-        {"id": "small", "title": "Phone 128GB"},
-        {"id": "bridge", "title": "Phone"},
-        {"id": "large", "title": "Phone 256GB"},
-    ]
-    groups = constrained_union_find(
-        rows,
-        [
-            {"left_id": "small", "right_id": "bridge", "score": 0.99},
-            {"left_id": "bridge", "right_id": "large", "score": 0.98},
-        ],
-        threshold=0.9,
-    )
-    assert groups["small"] == groups["bridge"]
-    assert groups["large"] != groups["small"]

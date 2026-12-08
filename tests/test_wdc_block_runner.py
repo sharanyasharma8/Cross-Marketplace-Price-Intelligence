@@ -4,12 +4,13 @@ import zipfile
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from run_wdc_block_small import run
 
 
-def _synthetic_archive(path: Path) -> None:
+def _synthetic_archive(path: Path, overlap_test_query: bool = False) -> None:
     frames = {
         "tableA.csv": pd.DataFrame(
             [
@@ -73,6 +74,33 @@ def _synthetic_archive(path: Path) -> None:
             ]
         ),
     }
+    if overlap_test_query:
+        frames["tableB.csv"] = pd.concat(
+            [
+                frames["tableB.csv"],
+                pd.DataFrame(
+                    [
+                        {
+                            "id": 6,
+                            "cluster_id": 12,
+                            "brand": "LG",
+                            "title": "LG television",
+                            "description": "screen",
+                            "product_type": "television",
+                        }
+                    ]
+                ),
+            ],
+            ignore_index=True,
+        )
+        frames["test.csv"] = pd.concat(
+            [
+                frames["test.csv"],
+                pd.DataFrame([{"ltable_id": 1, "rtable_id": 6, "label": 0}]),
+            ],
+            ignore_index=True,
+        )
+
     with zipfile.ZipFile(path, "w") as zipped:
         for name, frame in frames.items():
             zipped.writestr(name, frame.to_csv(index=False))
@@ -120,3 +148,11 @@ def test_wdc_block_small_runner_writes_results_report_and_manifest(tmp_path):
         assert value["test_query_seconds"] >= 0
         assert value["index_memory_bytes"] >= 0
         assert value["process_rss_bytes_after_search"] >= 0
+
+
+
+def test_wdc_runner_rejects_validation_test_query_overlap(tmp_path):
+    archive = tmp_path / "overlapping-query-splits.zip"
+    _synthetic_archive(archive, overlap_test_query=True)
+    with pytest.raises(ValueError, match="query populations overlap"):
+        run(str(archive), str(tmp_path / "should-not-exist.json"))
