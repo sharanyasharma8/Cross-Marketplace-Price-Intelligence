@@ -3,30 +3,23 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import json
 from pathlib import Path
-from typing import Callable
+from typing import cast
 
 from product_resolution.classical.runner import SEEDS, run_benchmark_matrix
+from product_resolution.loader import load_benchmark_split
 from product_resolution.schema import BenchmarkConfig, PairwiseExample, SplitName
-
-
-def _load_callable(specification: str) -> Callable[..., object]:
-    module_name, separator, function_name = specification.partition(":")
-    if not separator:
-        raise ValueError("Loader must use the form package.module:function")
-    module = importlib.import_module(module_name)
-    function = getattr(module, function_name)
-    if not callable(function):
-        raise TypeError(f"{specification} is not callable")
-    return function
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--loader", default="product_resolution.loader:load_pairwise")
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=Path("data/raw/wdc-products/extracted"),
+        help="Directory containing extracted 20pair, 50pair, and 80pair archives",
+    )
     parser.add_argument("--output-root", type=Path, default=Path("reports/results"))
     parser.add_argument("--config", type=Path, default=Path("config/classical_baselines.json"))
     parser.add_argument("--seeds", default=None)
@@ -40,17 +33,12 @@ def main() -> None:
     seeds = tuple(int(value) for value in seed_values.split(",") if value.strip())
     if not seeds:
         parser.error("At least one random seed is required")
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    loader = _load_callable(args.loader)
 
     def load_split(config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:
-        key = f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
-        try:
-            path = Path(manifest["pairwise"][key][split])
-        except KeyError as exc:
-            raise KeyError(f"Manifest is missing pairwise.{key}.{split}") from exc
-        examples = loader(path, config, split=split)
-        return list(examples)
+        rows = load_benchmark_split(args.data_dir, config, split)
+        if not all(isinstance(row, PairwiseExample) for row in rows):
+            raise TypeError(f"Expected pairwise records for {config}, split={split}")
+        return cast(list[PairwiseExample], rows)
 
     run_benchmark_matrix(load_split, args.output_root, seeds, model_config)
 
