@@ -131,9 +131,7 @@ def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_pa
 
 def test_data_quality_report_identifies_cross_split_offer_details() -> None:
     splits = _valid_splits()
-    splits["test"] = [
-        _pair("test", "a#z", "a", "z", "p1", "p3", 0)
-    ]
+    splits["test"] = [_pair("test", "a#z", "a", "z", "p1", "p3", 0)]
     report = build_data_quality_report(
         splits,
         BenchmarkConfig("pairwise", 80, "small", "seen"),

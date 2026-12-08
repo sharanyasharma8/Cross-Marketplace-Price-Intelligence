@@ -214,9 +214,7 @@ def _split_overlap_details(
     split_names = ("train", "validation", "test")
     for left_index, left_name in enumerate(split_names):
         for right_name in split_names[left_index + 1 :]:
-            shared_ids = sorted(
-                occurrences[left_name].keys() & occurrences[right_name].keys()
-            )
+            shared_ids = sorted(occurrences[left_name].keys() & occurrences[right_name].keys())
             for offer_id in shared_ids:
                 splits_detail: dict[str, Any] = {}
                 for split_name in (left_name, right_name):
