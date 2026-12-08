@@ -85,14 +85,8 @@ def _selection_errors(
             source_stem = source_stem[: -len(suffix)]
             break
     normalized = re.sub(r"[^a-z0-9]+", "", source_stem)
-    expected_corner = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
-        config.corner_case_percent
-    ]
-    expected_evaluation = (
-        EVALUATION_MARKERS[config.evaluation]
-        if split_name == "test"
-        else "rnd000un"
-    )
+    expected_corner = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[config.corner_case_percent]
+    expected_evaluation = EVALUATION_MARKERS[config.evaluation] if split_name == "test" else "rnd000un"
     errors: list[str] = []
     if expected_corner not in normalized:
         errors.append(
@@ -156,19 +150,9 @@ def _partition_evidence(
         splits[split_name] = loaded_rows
         positive_count = sum(row.get("label") == 1 for row in source_rows)
         negative_count = sum(row.get("label") == 0 for row in source_rows)
-        hard_negative_count = sum(
-            row.get("label") == 0 and row.get("is_hard_negative") is True
-            for row in source_rows
-        )
-        random_negative_count = sum(
-            row.get("label") == 0 and row.get("is_hard_negative") is False
-            for row in source_rows
-        )
-        unique_offers = {
-            str(row[key])
-            for row in source_rows
-            for key in ("id_left", "id_right")
-        }
+        hard_negative_count = sum(row.get("label") == 0 and row.get("is_hard_negative") is True for row in source_rows)
+        random_negative_count = sum(row.get("label") == 0 and row.get("is_hard_negative") is False for row in source_rows)
+        unique_offers = {str(row[key]) for row in source_rows for key in ("id_left", "id_right")}
         partition_summary[split_name] = {
             "source_file": str(source_path),
             "source_file_name": source_path.name,
@@ -228,11 +212,7 @@ def _partition_evidence(
             )
             left_id = left_offer["offer_id"]
             right_id = right_offer["offer_id"]
-            pair_key = (
-                (left_id, right_id)
-                if left_id <= right_id
-                else (right_id, left_id)
-            )
+            pair_key = (left_id, right_id) if left_id <= right_id else (right_id, left_id)
             unordered_pair_occurrences[f"{pair_key[0]}#{pair_key[1]}"].append(
                 {"split": split_name, "row_reference": row_ref, "endpoint": "pair"}
             )
@@ -281,41 +261,25 @@ def _partition_evidence(
 
     for offer_id, records in offer_overlaps.items():
         for record in records:
-            row_evidence[record["row_reference"]]["overlap_reasons"].append(
-                f"offer_id:{offer_id}"
-            )
+            row_evidence[record["row_reference"]]["overlap_reasons"].append(f"offer_id:{offer_id}")
     for pair_id, records in pair_id_overlaps.items():
         for record in records:
-            row_evidence[record["row_reference"]]["overlap_reasons"].append(
-                f"pair_id:{pair_id}"
-            )
+            row_evidence[record["row_reference"]]["overlap_reasons"].append(f"pair_id:{pair_id}")
     for pair_key, records in unordered_pair_overlaps.items():
         for record in records:
             row_evidence[record["row_reference"]]["overlap_reasons"].append(
                 f"unordered_pair:{pair_key}"
             )
 
-    affected_rows = {
-        key: row
-        for key, row in sorted(row_evidence.items())
-        if row["overlap_reasons"]
-    }
+    affected_rows = {key: row for key, row in sorted(row_evidence.items()) if row["overlap_reasons"]}
     overlap_boundary_summary: dict[str, dict[str, Any]] = {}
     for left_name, right_name in (
         ("train", "validation"),
         ("train", "test"),
         ("validation", "test"),
     ):
-        left = [
-            offer
-            for row in splits[left_name]
-            for offer in (row.left, row.right)
-        ]
-        right = [
-            offer
-            for row in splits[right_name]
-            for offer in (row.left, row.right)
-        ]
+        left = [offer for row in splits[left_name] for offer in (row.left, row.right)]
+        right = [offer for row in splits[right_name] for offer in (row.left, row.right)]
         left_offer_ids = {offer.offer_id for offer in left}
         right_offer_ids = {offer.offer_id for offer in right}
         left_entities = {offer.product_entity_id for offer in left}
@@ -349,11 +313,7 @@ def _partition_evidence(
                 "file_name": path.name,
                 "relative_path": str(path),
                 "sha256": partition_summary[split_name]["source_sha256"],
-                "evaluation_marker": (
-                    EVALUATION_MARKERS[config.evaluation]
-                    if split_name == "test"
-                    else "rnd000un"
-                ),
+                "evaluation_marker": EVALUATION_MARKERS[config.evaluation] if split_name == "test" else "rnd000un",
             }
             for split_name, path in paths.items()
         },
@@ -447,9 +407,7 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
             "",
             "## Root-cause findings",
             "",
-            (
-                "- Evaluation mode controls product-entity membership in the test set."
-            ),
+            "- Evaluation mode controls product-entity membership in the test set.",
             (
                 "- Product-entity IDs may appear in development and test for seen and "
                 "half-seen modes."
@@ -462,10 +420,7 @@ def _write_reports(output_dir: Path, report: dict[str, Any]) -> tuple[Path, Path
                 "- Test members are checked against the expected rnd000un, rnd050un, "
                 "or rnd100un marker."
             ),
-            (
-                "- Raw source identifiers are compared field-by-field with canonical "
-                "loader output."
-            ),
+            "- Raw source identifiers are compared field-by-field with canonical loader output.",
             (
                 "- Canonical text processing is not involved in ID projection; IDs are "
                 "not normalized or regenerated."
@@ -589,11 +544,7 @@ def main() -> None:
     args = parser.parse_args()
     setup_logging()
 
-    archive_states = {
-        name: _archive_state(args.data_dir, name)
-        for name in ARCHIVE_NAMES
-        if name in DATASET_NAMES
-    }
+    archive_states = {name: _archive_state(args.data_dir, name) for name in ARCHIVE_NAMES if name in DATASET_NAMES}
     configurations: list[dict[str, Any]] = []
     partition_selection_errors: list[dict[str, str]] = []
     for corner, development_size, evaluation in product(
@@ -624,9 +575,7 @@ def main() -> None:
                 ):
                     partition_selection_errors.append(
                         {
-                            "configuration": (
-                                f"{corner}%/{development_size}/{evaluation}"
-                            ),
+                            "configuration": (f"{corner}%/{development_size}/{evaluation}"),
                             "split": split_name,
                             "selected_file": source_path.name,
                             "error": error,
@@ -643,12 +592,8 @@ def main() -> None:
                         "archive_name": config.archive_name,
                     },
                     "status": "incomplete",
-                    "selection_or_read_error": (
-                        f"{type(error).__name__}: {error}"
-                    ),
-                    "selected_partitions": {
-                        key: str(value) for key, value in paths.items()
-                    },
+                    "selection_or_read_error": (f"{type(error).__name__}: {error}"),
+                    "selected_partitions": {key: str(value) for key, value in paths.items()},
                     "counts": {
                         "offer_ids_shared_across_splits": None,
                         "pair_ids_shared_across_splits": None,
@@ -664,18 +609,9 @@ def main() -> None:
 
     complete = [item for item in configurations if item.get("status") != "incomplete"]
     incomplete = [item for item in configurations if item.get("status") == "incomplete"]
-    source_loader_mismatches = sum(
-        item["counts"]["source_to_loader_identifier_mismatch_count"] or 0
-        for item in complete
-    )
-    pair_construction_mismatches = sum(
-        item["counts"]["pair_id_construction_mismatch_count"] or 0
-        for item in complete
-    )
-    offer_overlap_configurations = sum(
-        item["counts"]["offer_ids_shared_across_splits"] > 0
-        for item in complete
-    )
+    source_loader_mismatches = sum(item["counts"]["source_to_loader_identifier_mismatch_count"] or 0 for item in complete)
+    pair_construction_mismatches = sum(item["counts"]["pair_id_construction_mismatch_count"] or 0 for item in complete)
+    offer_overlap_configurations = sum(item["counts"]["offer_ids_shared_across_splits"] > 0 for item in complete)
     archive_errors = {
         name: state["integrity_errors"]
         for name, state in archive_states.items()
