@@ -64,9 +64,7 @@ def verify_approved_unseen_provenance(
 ) -> dict[str, dict[str, Any]]:
     """Verify approved archives and all selected partitions before fitting."""
     expected_variants = {
-        (corner, size, "unseen")
-        for corner in (20, 50, 80)
-        for size in ("small", "medium", "large")
+        (corner, size, "unseen") for corner in (20, 50, 80) for size in ("small", "medium", "large")
     }
     actual_variants = {
         (config.corner_case_percent, config.development_size, config.evaluation)
@@ -98,8 +96,7 @@ def verify_approved_unseen_provenance(
         digest = _sha256(archive_path)
         if size_bytes != expected["size_bytes"] or digest != expected["sha256"]:
             raise ValueError(
-                f"Archive integrity mismatch for {archive_name}: "
-                f"size={size_bytes}, sha256={digest}"
+                f"Archive integrity mismatch for {archive_name}: size={size_bytes}, sha256={digest}"
             )
         with zipfile.ZipFile(archive_path) as archive:
             broken_member = archive.testzip()
@@ -157,9 +154,7 @@ def verify_approved_unseen_provenance(
             relative = path.relative_to(extracted_data_dir / config.archive_name).as_posix()
             digest = _sha256(path)
             if archive["extracted_files"].get(relative) != digest:
-                raise ValueError(
-                    f"Partition SHA-256 does not match extraction manifest: {path}"
-                )
+                raise ValueError(f"Partition SHA-256 does not match extraction manifest: {path}")
             partitions[split] = {
                 "path": str(path),
                 "archive_relative_path": relative,
@@ -167,9 +162,7 @@ def verify_approved_unseen_provenance(
                 "sha256": digest,
             }
         provenance[variant] = {
-            "archive": {
-                key: value for key, value in archive.items() if key != "extracted_files"
-            },
+            "archive": {key: value for key, value in archive.items() if key != "extracted_files"},
             "partitions": partitions,
         }
     return provenance
