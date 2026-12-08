@@ -287,7 +287,7 @@ def evaluate_tfidf_resolution(
             "The test partition was scored once after C and threshold selection on validation.",
             "Only threshold-positive pair predictions entered the accepted match graph.",
             "Clustering metrics use unique offers in the labelled test-pair population.",
-            "Prices are grouped by predicted entity and currency; no historical, seller or FX claims are made.",
+            "Prices are grouped by predicted entity and currency only.",
         ],
     }
 
