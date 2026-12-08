@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import UTC, datetime
 from itertools import product
 from pathlib import Path
@@ -174,6 +175,7 @@ def _write_matrix_summary(
     summary: dict[str, Any] = {
         "report_schema_version": 1,
         "generated_at": datetime.now(UTC).isoformat(),
+        "source_revision": os.environ.get("GITHUB_SHA"),
         "benchmark_task": "pairwise",
         "expected_configuration_count": 27,
         "profiled_configuration_count": len(profiled),
@@ -204,6 +206,7 @@ def _write_matrix_summary(
         "# WDC Products pairwise data-quality matrix",
         "",
         f"- Status: **{summary['status']}**",
+        f"- Source revision: `{summary['source_revision'] or 'not supplied'}`",
         "- Expected configurations: 27",
         "  (3 corner-case proportions × 3 development sizes × 3 test modes)",
         f"- Fully profiled configurations: {len(profiled)} / 27",
