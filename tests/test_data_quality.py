@@ -163,7 +163,7 @@ def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_pa
     markdown = markdown_path.read_text(encoding="utf-8")
     assert "Archive SHA-256" in markdown
     assert "Aggregate missingness" in markdown
-    assert "Negative sampling" in markdown
+    assert "negative sampling" in markdown.lower()
     assert "Test entity membership" in markdown
     assert "train.jsonl" in markdown
 
