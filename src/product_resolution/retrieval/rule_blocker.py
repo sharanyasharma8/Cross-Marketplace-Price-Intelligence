@@ -45,10 +45,7 @@ def _models(record: Any) -> set[str]:
 
 
 def _specs(record: Any) -> set[str]:
-    text = " ".join(
-        str(get_value(record, field, "") or "")
-        for field in ("title", "description")
-    )
+    text = " ".join(str(get_value(record, field, "") or "") for field in ("title", "description"))
     return {_clean(item) for item in _SPEC_RE.findall(text)}
 
 
@@ -63,10 +60,7 @@ class RuleBlocker:
         self.records, self.ids = unique_records(records)
         if not self.records:
             raise ValueError("Cannot build rule blocks from an empty catalogue.")
-        self.blocks = {
-            name: defaultdict(list)
-            for name in ("brand_model", "model", "brand_spec")
-        }
+        self.blocks = {name: defaultdict(list) for name in ("brand_model", "model", "brand_spec")}
         for index, record in enumerate(self.records):
             brand = _brand(record)
             models = _models(record)

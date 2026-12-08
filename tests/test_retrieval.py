@@ -250,7 +250,6 @@ def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negati
     assert at_one["reduction_ratio_at_k"] == 1.0 - 2 / 6
 
 
-
 def test_retrieval_text_uses_only_brand_title_and_description() -> None:
     from product_resolution.retrieval.common import offer_text
 
