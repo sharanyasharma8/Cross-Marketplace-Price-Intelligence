@@ -1,0 +1,78 @@
+name: Classical WDC identity-only benchmark matrix
+
+on:
+  push:
+    branches:
+      - evaluation/classical-identity-primary
+    paths:
+      - .github/workflows/classical-wdc-benchmark.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: classical-wdc-identity-matrix
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Official WDC pairwise matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MPLBACKEND: Agg
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out the benchmark branch
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            uv.lock
+            requirements-runtime.lock
+
+      - name: Install Python 3.11
+        run: uv python install 3.11
+
+      - name: Install project and classical runtime
+        run: |
+          uv sync --locked --extra dev
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+
+      - name: Download and verify official pairwise archives
+        run: |
+          for dataset in 20pair 50pair 80pair; do
+            uv run --no-sync python scripts/download_wdc.py --dataset "$dataset"
+          done
+
+      - name: Run the complete official 27-configuration matrix
+        run: |
+          uv run --no-sync python scripts/run_classical_benchmarks.py \
+            --data-dir data/raw/wdc-products/extracted \
+            --output-root reports/results/classical-identity \
+            --seeds 42,123,2026
+
+      - name: Upload benchmark reports and provenance only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: classical-wdc-identity-matrix-${{ github.run_number }}
+          path: |
+            reports/results/classical-identity/*.json
+            reports/results/classical-identity/*.md
+            reports/results/classical-identity/*/variant_results.json
+            reports/results/classical-identity/*/dataset_provenance.json
+            reports/results/classical-identity/*/exact_match/**/*.json
+            reports/results/classical-identity/primary/**/*.json
+            reports/results/classical-identity/supplementary_price_aware/**/*.json
+            !reports/results/classical-identity/**/*.joblib
+            !reports/results/classical-identity/**/predictions.jsonl
+            !reports/results/classical-identity/**/error_examples.json
+            !reports/results/classical-identity/**/*.png
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 9
