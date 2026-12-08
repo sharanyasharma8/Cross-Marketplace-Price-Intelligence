@@ -54,14 +54,12 @@ python scripts/download_wdc.py --dataset 80pair
 Run the matrix with the three configured seeds:
 
 ```bash
-python scripts/run_classical_benchmarks.py
+python scripts/run_classical_benchmarks.py --evaluation-modes unseen
 ```
 
-The default seed list is `42, 123, 2026`. To choose a different deterministic seed set:
+The approved run uses exactly seeds `42, 123, 2026`. No alternative seed set is accepted for the approved empirical experiment.
 
-```bash
-python scripts/run_classical_benchmarks.py --seeds 42,123,2026
-```
+The command defaults to the same approved unseen-only scope. The complete 27-cell Cartesian product remains documented as the benchmark design, but only nine cells are currently eligible for scoring.
 
 The runner writes a matrix manifest at `reports/results/matrix_manifest.json` and persists a completed `variant_results.json` only after a variant's artifacts and test metrics are complete. On restart, completed variants are reused only when the configuration, seeds and train/validation/test source-file hashes match. An interrupted in-progress variant is discarded and rerun; already completed variants remain reusable. Aggregate summary files and the Markdown report are written only after every cell selected for the current run scope finishes; a nine-cell unseen run has its own output root, scope-aware signature and manifest and does not set full-matrix completion.
 
@@ -112,11 +110,11 @@ Only the nine unseen-mode configurations are approved for empirical scoring beca
 
 ## Approved unseen-mode empirical run
 
-The default invocation remains the full 27-configuration Cartesian matrix. For the approved baseline evidence, run only the nine unseen cells:
+The default invocation and the only supported empirical scope are the nine unseen cells:
 
-    python scripts/run_classical_benchmarks.py --evaluation-modes unseen
+    python scripts/run_classical_benchmarks.py
 
-The CLI intentionally accepts only unseen for subset execution. The original matrix definition and full-matrix validation remain unchanged. The subset is written to reports/results/classical_unseen with a separate run signature and manifest; its manifest records expected_variant_count=9, full_matrix_expected_variant_count=27, and full_matrix_complete=false. It cannot be treated as a completed 27-cell benchmark.
+The CLI defaults to unseen and intentionally accepts only unseen as an evaluation mode. The original 27-cell matrix definition remains unchanged as a record of the official benchmark design, but seen/half-seen scoring is blocked in the runner. The run is written to reports/results/classical_unseen with a scope-specific signature and manifest; its manifest records expected_variant_count=9, full_matrix_expected_variant_count=27, and full_matrix_complete=false. It cannot be treated as a completed 27-cell benchmark.
 
 The unseen mode is selected because the independent official-data integrity report found all nine unseen partitions disjoint across train, validation and test. The nine seen and nine half-seen configurations fail cross-split offer/pair disjointness checks and remain blocked. No source rows are filtered, reassigned or regenerated.
 

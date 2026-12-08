@@ -1209,7 +1209,7 @@ def run_benchmark_matrix(
     final_report = report_path or output_root / "classical_comparison_report.md"
     final_report.parent.mkdir(parents=True, exist_ok=True)
     final_report.write_text(
-        _render_comparison_report(results, seeds, matrix_signature, evaluation_modes),
+        _render_comparison_report(results, seeds, matrix_signature, selected_modes),
         encoding="utf-8",
     )
     _atomic_json(

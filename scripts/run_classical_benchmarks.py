@@ -1,4 +1,4 @@
-"""Run the full WDC matrix or the approved nine-cell unseen-mode subset."""
+"""Run the nine source-integrity-approved WDC unseen pairwise configurations."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def main() -> None:
         "--output-root",
         type=Path,
         default=None,
-        help="Result directory; defaults to reports/results or reports/results/classical_unseen",
+        help="Result directory; defaults to reports/results/classical_unseen",
     )
     parser.add_argument("--config", type=Path, default=Path("config/classical_baselines.json"))
     parser.add_argument(
@@ -41,8 +41,8 @@ def main() -> None:
         "--evaluation-modes",
         nargs="+",
         choices=("unseen",),
-        default=None,
-        help="Run only the approved unseen subset (nine configurations); omit for all 27.",
+        default=("unseen",),
+        help="Only the approved unseen subset (nine configurations) can be scored.",
     )
     parser.add_argument(
         "--report-path",
@@ -74,23 +74,18 @@ def main() -> None:
     if len(seeds) != len(set(seeds)) or any(seed < 0 for seed in seeds):
         parser.error("Seeds must be unique non-negative integers")
 
-    evaluation_modes = tuple(args.evaluation_modes) if args.evaluation_modes else None
-    if evaluation_modes is not None and seeds != SEEDS:
+    evaluation_modes = tuple(args.evaluation_modes)
+    if seeds != SEEDS:
         parser.error("The approved unseen experiment must use exactly seeds 42, 123, 2026")
     configs = select_benchmark_configs(model_config, evaluation_modes)
-    archive_provenance = (
-        verify_approved_unseen_provenance(args.data_dir, configs)
-        if evaluation_modes == ("unseen",)
-        else None
-    )
+    archive_provenance = verify_approved_unseen_provenance(args.data_dir, configs)
 
     output_root = args.output_root or (
         Path("reports/results/classical_unseen")
-        if evaluation_modes is not None
-        else Path("reports/results")
+        else Path("reports/results/classical_unseen")
     )
     report_path = args.report_path or (
-        Path("reports/CLASSICAL_UNSEEN_RESULTS.md") if evaluation_modes == ("unseen",) else None
+        Path("reports/CLASSICAL_UNSEEN_RESULTS.md")
     )
 
     def load_split(config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:

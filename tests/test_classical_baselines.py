@@ -619,9 +619,9 @@ def test_runner_rejects_duplicate_or_negative_seeds(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("evaluation_modes", "expected_count", "full_matrix"),
-    [(None, 27, True), (("unseen",), 9, False)],
+    [(None, 9, False), (("unseen",), 9, False)],
 )
-def test_matrix_runner_preserves_full_matrix_and_marks_subset_runs(
+def test_matrix_runner_defaults_to_and_preserves_only_the_approved_unseen_scope(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     evaluation_modes: tuple[str, ...] | None,
@@ -716,7 +716,7 @@ def test_matrix_runner_preserves_full_matrix_and_marks_subset_runs(
 
     monkeypatch.setattr(classical_runner, "validate_splits", lambda *args, **kwargs: [])
     monkeypatch.setattr(classical_runner, "run_variant", fake_run_variant)
-    output_root = tmp_path / ("subset" if evaluation_modes else "full")
+    output_root = tmp_path / ("explicit" if evaluation_modes else "default")
     results = run_benchmark_matrix(
         load_split,
         output_root,
@@ -734,22 +734,21 @@ def test_matrix_runner_preserves_full_matrix_and_marks_subset_runs(
     assert manifest["is_full_matrix"] is full_matrix
     assert manifest["full_matrix_complete"] is full_matrix
     assert manifest["status"] == "complete"
-    if full_matrix:
-        assert len(manifest["expected_variants"]) == 27
-    else:
-        assert manifest["evaluation_modes"] == ["unseen"]
-        assert len(manifest["expected_variants"]) == 9
-        assert manifest["full_matrix_complete"] is False
-        report = (output_root / "classical_comparison_report.md").read_text(encoding="utf-8")
-        assert "Selected configurations completed: 9 / 9" in report
-        assert "Full 27-cell matrix completed: no" in report
+    assert manifest["evaluation_modes"] == ["unseen"]
+    assert len(manifest["expected_variants"]) == 9
+    assert manifest["full_matrix_complete"] is False
+    report = (output_root / "classical_comparison_report.md").read_text(encoding="utf-8")
+    assert "Selected configurations completed: 9 / 9" in report
+    assert "Full 27-cell matrix completed: no" in report
 
 
 def test_evaluation_subset_selection_keeps_official_27_cell_definition() -> None:
     full = benchmark_configs()
     unseen = select_benchmark_configs(evaluation_modes=("unseen",))
+    default_unseen = select_benchmark_configs()
     assert len(full) == 27
     assert len(unseen) == 9
+    assert default_unseen == unseen
     assert {item.evaluation for item in unseen} == {"unseen"}
     assert {(item.corner_case_percent, item.development_size) for item in unseen} == {
         (corner, size) for corner in (20, 50, 80) for size in ("small", "medium", "large")
@@ -758,6 +757,10 @@ def test_evaluation_subset_selection_keeps_official_27_cell_definition() -> None
         select_benchmark_configs(evaluation_modes=("unseen", "unseen"))
     with pytest.raises(ValueError, match="Unsupported evaluation"):
         select_benchmark_configs(evaluation_modes=("other",))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Only the unseen"):
+        select_benchmark_configs(evaluation_modes=("seen",))
+    with pytest.raises(ValueError, match="Only the unseen"):
+        select_benchmark_configs(evaluation_modes=("half-seen",))
 
 
 def test_approved_archive_provenance_requires_exactly_nine_unseen_configs(
