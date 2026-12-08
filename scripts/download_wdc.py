@@ -6,7 +6,12 @@ import argparse
 import logging
 from pathlib import Path
 
-from product_resolution.download import DATASET_NAMES, download_archive, download_all, extract_archive
+from product_resolution.download import (
+    DATASET_NAMES,
+    download_all,
+    download_archive,
+    extract_archive,
+)
 from product_resolution.reproducibility import setup_logging
 
 

@@ -159,13 +159,17 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
     if not root.exists():
         root = data_dir
     suffixes = (".json", ".jsonl", ".json.gz", ".jsonl.gz")
-    files = sorted(path for path in root.rglob("*") if path.is_file() and path.name.endswith(suffixes))
+    files = sorted(
+        path for path in root.rglob("*") if path.is_file() and path.name.endswith(suffixes)
+    )
     matches: list[Path] = []
     for path in files:
         name = _normalized_name(path.relative_to(root))
         if split == "train" and not any(token in name for token in ("train", "training")):
             continue
-        if split == "validation" and not any(token in name for token in ("validation", "valid", "val", "dev")):
+        if split == "validation" and not any(
+            token in name for token in ("validation", "valid", "val", "dev")
+        ):
             continue
         if split == "test" and "test" not in name:
             continue
@@ -185,7 +189,9 @@ def find_split_file(data_dir: Path, config: BenchmarkConfig, split: SplitName) -
                 continue
         matches.append(path)
     if len(matches) != 1:
-        raise FileNotFoundError(f"Expected one {split} file for {config}: {[str(p) for p in matches]}")
+        raise FileNotFoundError(
+            f"Expected one {split} file for {config}: {[str(p) for p in matches]}"
+        )
     return matches[0]
 
 

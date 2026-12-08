@@ -72,11 +72,7 @@ def run_resolution_pipeline(
 
         candidate_offers = []
         for row in candidate_rows:
-            candidate = (
-                row.get("offer")
-                if isinstance(row, Mapping) and "offer" in row
-                else row
-            )
+            candidate = row.get("offer") if isinstance(row, Mapping) and "offer" in row else row
             candidate_id = offer_id(candidate)
             if candidate_id == query_id:
                 continue

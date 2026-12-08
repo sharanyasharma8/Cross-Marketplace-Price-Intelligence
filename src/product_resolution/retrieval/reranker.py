@@ -112,9 +112,7 @@ def evaluate_reranking(
             score = float(row.get("match_probability", row.get("score", 0.0)))
             y_pred.append(int(score >= match_threshold))
     precision, recall, f1, _ = (
-        precision_recall_fscore_support(
-            y_true, y_pred, average="binary", zero_division=0
-        )
+        precision_recall_fscore_support(y_true, y_pred, average="binary", zero_division=0)
         if y_true
         else (0.0, 0.0, 0.0, None)
     )

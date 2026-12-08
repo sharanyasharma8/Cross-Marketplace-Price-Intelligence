@@ -83,7 +83,9 @@ def download_wdc_block(
             if bad_file:
                 raise RuntimeError(f"Existing WDC Block archive failed integrity check: {bad_file}")
     except zipfile.BadZipFile as exc:
-        raise RuntimeError("Existing WDC Block archive is not a valid ZIP file; download it again.") from exc
+        raise RuntimeError(
+            "Existing WDC Block archive is not a valid ZIP file; download it again."
+        ) from exc
     digest = _sha256(archive)
     manifest = {
         "dataset": "WDC Block",
@@ -187,7 +189,9 @@ def _label_value(value: Any) -> int:
     raise ValueError(f"Unrecognised WDC Block pair label: {value!r}")
 
 
-def load_wdc_block(archive: str | Path, dataset_size: str = "small", development_size: str = "small") -> WDCBlockData:
+def load_wdc_block(
+    archive: str | Path, dataset_size: str = "small", development_size: str = "small"
+) -> WDCBlockData:
     archive = Path(archive)
     if not archive.exists():
         raise FileNotFoundError(archive)
@@ -210,7 +214,11 @@ def load_wdc_block(archive: str | Path, dataset_size: str = "small", development
         name: set(zip(frame["left_id"].astype(str), frame["right_id"].astype(str)))
         for name, frame in (("train", train), ("validation", validation), ("test", test))
     }
-    for left_name, right_name in (("train", "validation"), ("train", "test"), ("validation", "test")):
+    for left_name, right_name in (
+        ("train", "validation"),
+        ("train", "test"),
+        ("validation", "test"),
+    ):
         if split_pairs[left_name] & split_pairs[right_name]:
             raise ValueError(f"{left_name} and {right_name} contain duplicate pair records.")
     cluster_a = table_a.set_index(table_a["offer_id"].astype(str))["cluster_id"].astype(str)

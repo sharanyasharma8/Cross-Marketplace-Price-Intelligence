@@ -39,7 +39,7 @@ class DenseIndex:
             raise ValueError("Embeddings must not contain zero vectors.")
         return values / norms
 
-    def fit(self, records: Sequence[Any], embeddings: np.ndarray) -> "DenseIndex":
+    def fit(self, records: Sequence[Any], embeddings: np.ndarray) -> DenseIndex:
         start = time.perf_counter()
         self.records, self.ids = unique_records(records)
         if not self.records:
@@ -66,7 +66,9 @@ class DenseIndex:
                 dim = self.vectors.shape[1]
                 if self.approximate and len(self.vectors) >= max(self.nlist * 10, 1000):
                     quantizer = faiss.IndexFlatIP(dim)
-                    index = faiss.IndexIVFFlat(quantizer, dim, self.nlist, faiss.METRIC_INNER_PRODUCT)
+                    index = faiss.IndexIVFFlat(
+                        quantizer, dim, self.nlist, faiss.METRIC_INNER_PRODUCT
+                    )
                     index.train(self.vectors)
                     index.nprobe = min(8, self.nlist)
                     self.index = index

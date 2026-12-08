@@ -56,9 +56,7 @@ def aggregate_prices(
     for offer in offers:
         item_id = offer_id(offer)
         entity = (
-            entity_ids.get(item_id)
-            if entity_ids is not None
-            else get_value(offer, entity_field)
+            entity_ids.get(item_id) if entity_ids is not None else get_value(offer, entity_field)
         )
         if entity is None or not str(entity).strip():
             raise ValueError(f"Offer {item_id} does not have a resolved entity identifier.")
@@ -88,9 +86,7 @@ def aggregate_prices(
                 "priced_offer_count": len(prices),
                 "seller_count": len(sellers) if sellers else None,
                 "relative_price_spread": (
-                    float((prices[-1] - prices[0]) / median_price)
-                    if median_price
-                    else None
+                    float((prices[-1] - prices[0]) / median_price) if median_price else None
                 ),
                 "price_basis": "historical_observed_offer",
             }

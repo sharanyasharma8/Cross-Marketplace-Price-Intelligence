@@ -56,12 +56,13 @@ def profile_dataset(
         "duplicate_record_count": sum(count - 1 for count in signatures.values() if count > 1),
         "missingness": {
             name: sum(
-                getattr(offer, name) is None or getattr(offer, name) == ""
-                for offer in offers
+                getattr(offer, name) is None or getattr(offer, name) == "" for offer in offers
             )
             for name in ("brand", "title", "description", "price", "price_currency")
         },
-        "brand_coverage": sum(bool(offer.brand) for offer in offers) / len(offers) if offers else 0.0,
+        "brand_coverage": sum(bool(offer.brand) for offer in offers) / len(offers)
+        if offers
+        else 0.0,
         "description_coverage": (
             sum(bool(offer.description) for offer in offers) / len(offers) if offers else 0.0
         ),
@@ -79,16 +80,18 @@ def profile_dataset(
             "median": median(word_lengths) if word_lengths else 0.0,
             "max": max(word_lengths, default=0),
         },
-        "benchmark_configurations": sorted({
-            f"{row.metadata.config.archive_name}/"
-            f"{row.metadata.config.development_size}/{row.metadata.config.evaluation}"
-            for row in rows
-        }),
+        "benchmark_configurations": sorted(
+            {
+                f"{row.metadata.config.archive_name}/"
+                f"{row.metadata.config.development_size}/{row.metadata.config.evaluation}"
+                for row in rows
+            }
+        ),
         "split": sorted({row.metadata.split for row in rows}),
         "source_files": sorted({row.metadata.source_file for row in rows}),
-        "source_sha256": sorted({
-            row.metadata.source_sha256 for row in rows if row.metadata.source_sha256 is not None
-        }),
+        "source_sha256": sorted(
+            {row.metadata.source_sha256 for row in rows if row.metadata.source_sha256 is not None}
+        ),
     }
     if rows and isinstance(rows[0], PairwiseExample):
         result["pair_count"] = len(rows)

@@ -7,9 +7,27 @@ from product_resolution.retrieval.tfidf_index import TfidfIndex
 
 def offers():
     return [
-        {"id": "a1", "cluster_id": "p1", "brand": "Sony", "title": "Sony WH-1000XM5 headphones", "description": "Wireless noise cancelling"},
-        {"id": "a2", "cluster_id": "p1", "brand": "Sony", "title": "WH1000XM5 wireless headset", "description": "Noise cancelling headphones"},
-        {"id": "a3", "cluster_id": "p2", "brand": "Sony", "title": "Sony WH-1000XM4 headphones", "description": "Wireless noise cancelling"},
+        {
+            "id": "a1",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "Sony WH-1000XM5 headphones",
+            "description": "Wireless noise cancelling",
+        },
+        {
+            "id": "a2",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "WH1000XM5 wireless headset",
+            "description": "Noise cancelling headphones",
+        },
+        {
+            "id": "a3",
+            "cluster_id": "p2",
+            "brand": "Sony",
+            "title": "Sony WH-1000XM4 headphones",
+            "description": "Wireless noise cancelling",
+        },
     ]
 
 

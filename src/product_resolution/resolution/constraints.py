@@ -41,7 +41,9 @@ def _values(record: Any, field: str, pattern: re.Pattern[str]) -> set[str]:
     values = _explicit(record, field)
     if values:
         return values
-    return {re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in pattern.findall(_text(record))}
+    return {
+        re.sub(r"[^a-z0-9]+", "", normalise_text(value)) for value in pattern.findall(_text(record))
+    }
 
 
 def compatibility_conflicts(left: Any, right: Any) -> list[str]:
@@ -50,9 +52,21 @@ def compatibility_conflicts(left: Any, right: Any) -> list[str]:
     right_model = _values(right, "model_number", _MODEL_RE) or _explicit(right, "model")
     checks = [
         ("model_number", left_model, right_model),
-        ("capacity", _values(left, "capacity", _CAPACITY_RE), _values(right, "capacity", _CAPACITY_RE)),
-        ("dimensions", _values(left, "dimensions", _DIMENSION_RE), _values(right, "dimensions", _DIMENSION_RE)),
-        ("pack_quantity", _values(left, "pack_quantity", _PACK_RE), _values(right, "pack_quantity", _PACK_RE)),
+        (
+            "capacity",
+            _values(left, "capacity", _CAPACITY_RE),
+            _values(right, "capacity", _CAPACITY_RE),
+        ),
+        (
+            "dimensions",
+            _values(left, "dimensions", _DIMENSION_RE),
+            _values(right, "dimensions", _DIMENSION_RE),
+        ),
+        (
+            "pack_quantity",
+            _values(left, "pack_quantity", _PACK_RE),
+            _values(right, "pack_quantity", _PACK_RE),
+        ),
         ("configuration", _explicit(left, "configuration"), _explicit(right, "configuration")),
         ("generation", _explicit(left, "generation"), _explicit(right, "generation")),
     ]

@@ -39,8 +39,11 @@ def test_threshold_policy_routes_all_three_decisions():
 
 def test_threshold_selection_uses_supplied_validation_labels():
     output = select_thresholds(
-        [0.99, 0.95, 0.5, 0.05, 0.01], [1, 1, 0, 0, 0],
-        false_positive_cost=10, false_negative_cost=1, review_cost=0.2,
+        [0.99, 0.95, 0.5, 0.05, 0.01],
+        [1, 1, 0, 0, 0],
+        false_positive_cost=10,
+        false_negative_cost=1,
+        review_cost=0.2,
     )
     assert output["validation_count"] == 5
     assert output["match_threshold"] > output["reject_threshold"]

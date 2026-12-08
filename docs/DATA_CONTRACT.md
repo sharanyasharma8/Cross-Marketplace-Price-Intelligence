@@ -40,8 +40,9 @@ from pathlib import Path
 from product_resolution.schema import BenchmarkConfig
 from product_resolution.loader import load_pairwise, load_multiclass
 
-config = BenchmarkConfig(task="pairwise", corner_case_percent=80,
-                         development_size="small", evaluation="seen")
+config = BenchmarkConfig(
+    task="pairwise", corner_case_percent=80, development_size="small", evaluation="seen"
+)
 train = load_pairwise(Path("train.json.gz"), config, split="train")
 ```
 

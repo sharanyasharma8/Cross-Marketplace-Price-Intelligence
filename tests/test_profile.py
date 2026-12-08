@@ -1,8 +1,6 @@
 from pathlib import Path
 
 from product_resolution.profile import profile_dataset, write_profile
-from product_resolution.schema import PairwiseExample
-
 from tests.test_validation import pair
 
 
@@ -18,7 +16,6 @@ def test_profile_reports_measured_pairwise_counts() -> None:
 
 
 def test_profile_writes_json_and_markdown(tmp_path: Path) -> None:
-    from product_resolution.profile import write_profile
 
     rows = [pair("a#b", "a", "b")]
     json_path, markdown_path = write_profile(profile_dataset(rows), tmp_path / "report")

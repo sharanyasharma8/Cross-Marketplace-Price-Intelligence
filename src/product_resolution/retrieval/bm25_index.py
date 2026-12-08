@@ -12,6 +12,7 @@ import numpy as np
 
 from product_resolution.retrieval.common import make_result, offer_id, offer_text, unique_records
 
+
 def _tokens(text: str, with_trigrams: bool) -> list[str]:
     words = text.lower().split()
     if not with_trigrams:
@@ -19,14 +20,12 @@ def _tokens(text: str, with_trigrams: bool) -> list[str]:
     grams = []
     for word in words:
         padded = f"^{word}$"
-        grams.extend(f"c:{padded[i:i + 3]}" for i in range(max(0, len(padded) - 2)))
+        grams.extend(f"c:{padded[i : i + 3]}" for i in range(max(0, len(padded) - 2)))
     return words + grams
 
 
 class BM25Index:
-    def __init__(
-        self, k1: float = 1.5, b: float = 0.75, with_trigrams: bool = False
-    ) -> None:
+    def __init__(self, k1: float = 1.5, b: float = 0.75, with_trigrams: bool = False) -> None:
         self.k1 = k1
         self.b = b
         self.with_trigrams = with_trigrams
@@ -40,7 +39,7 @@ class BM25Index:
         self.fit_seconds = 0.0
         self.memory_bytes = 0
 
-    def fit(self, records: Sequence[Any]) -> "BM25Index":
+    def fit(self, records: Sequence[Any]) -> BM25Index:
         start = time.perf_counter()
         self.records, self.ids = unique_records(records)
         if not self.records:

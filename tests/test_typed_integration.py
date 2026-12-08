@@ -137,18 +137,14 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
         assert seed == 2026
         assert all(isinstance(left, OfferFeatures) for left, _, _ in training_pairs)
         assert all(
-            right.price is None and right.price_currency is None
-            for _, right, _ in training_pairs
+            right.price is None and right.price_currency is None for _, right, _ in training_pairs
         )
 
         class FeatureScorer:
             def score_pairs(self, pairs):
                 assert all(isinstance(left, OfferFeatures) for left, _ in pairs)
                 assert all(not hasattr(left, "offer_id") for left, _ in pairs)
-                return [
-                    5.0 if left.title == right.title else -5.0
-                    for left, right in pairs
-                ]
+                return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
 
         return FeatureScorer()
 
@@ -169,6 +165,5 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     assert loaded["historical_price_comparisons"]
     assert result["calibration"]["validation"]["brier_score"] >= 0
     assert (
-        result["decision_policy"]["match_threshold"]
-        > result["decision_policy"]["reject_threshold"]
+        result["decision_policy"]["match_threshold"] > result["decision_policy"]["reject_threshold"]
     )

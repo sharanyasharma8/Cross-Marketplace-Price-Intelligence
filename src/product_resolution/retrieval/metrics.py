@@ -77,7 +77,9 @@ def evaluate_retrieval(
     return output
 
 
-def benchmark_search(index: Any, queries: Sequence[Any], k: int = 50) -> tuple[dict[str, list[dict[str, Any]]], dict[str, float]]:
+def benchmark_search(
+    index: Any, queries: Sequence[Any], k: int = 50
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, float]]:
     import time
 
     start = time.perf_counter()

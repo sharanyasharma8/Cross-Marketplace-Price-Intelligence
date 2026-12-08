@@ -10,7 +10,8 @@ class SimpleRetriever:
     def search(self, query, k=10):
         return [
             {"offer_id": row["id"], "score": 1.0, "offer": row}
-            for row in self.rows if row["id"] != query["id"]
+            for row in self.rows
+            if row["id"] != query["id"]
         ][:k]
 
 
@@ -47,13 +48,39 @@ def test_price_aggregation_separates_currencies():
 
 def test_integrated_pipeline_routes_and_aggregates():
     rows = [
-        {"id": "a", "cluster_id": "p1", "brand": "Sony", "title": "WH-1000XM5", "price": "100", "priceCurrency": "USD"},
-        {"id": "b", "cluster_id": "p1", "brand": "Sony", "title": "WH1000XM5", "price": "110", "priceCurrency": "USD"},
-        {"id": "c", "cluster_id": "p2", "brand": "Samsung", "title": "Galaxy S24", "price": "700", "priceCurrency": "USD"},
+        {
+            "id": "a",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "WH-1000XM5",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "b",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "WH1000XM5",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "c",
+            "cluster_id": "p2",
+            "brand": "Samsung",
+            "title": "Galaxy S24",
+            "price": "700",
+            "priceCurrency": "USD",
+        },
     ]
     result = run_resolution_pipeline(
-        [rows[0]], SimpleRetriever(rows[1:]), SimpleScorer(), k=10,
-        match_threshold=0.98, reject_threshold=0.1, scores_are_logits=True,
+        [rows[0]],
+        SimpleRetriever(rows[1:]),
+        SimpleScorer(),
+        k=10,
+        match_threshold=0.98,
+        reject_threshold=0.1,
+        scores_are_logits=True,
         clustering_method="constrained_union_find",
     )
     assert result["decisions"]["a"][0]["decision"] == "automatic_match"
@@ -64,14 +91,39 @@ def test_integrated_pipeline_routes_and_aggregates():
 
 def test_integrated_pipeline_supports_dense_query_encoder():
     rows = [
-        {"id": "a", "cluster_id": "p1", "brand": "Sony", "title": "WH-1000XM5", "price": "100", "priceCurrency": "USD"},
-        {"id": "b", "cluster_id": "p1", "brand": "Sony", "title": "WH1000XM5", "price": "110", "priceCurrency": "USD"},
-        {"id": "c", "cluster_id": "p2", "brand": "Samsung", "title": "Galaxy S24", "price": "700", "priceCurrency": "USD"},
+        {
+            "id": "a",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "WH-1000XM5",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "b",
+            "cluster_id": "p1",
+            "brand": "Sony",
+            "title": "WH1000XM5",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "c",
+            "cluster_id": "p2",
+            "brand": "Samsung",
+            "title": "Galaxy S24",
+            "price": "700",
+            "priceCurrency": "USD",
+        },
     ]
     retriever = DenseIndex(use_faiss=False).fit(rows[1:], [[1.0, 0.0], [0.0, 1.0]])
     result = run_resolution_pipeline(
-        [rows[0]], retriever, SimpleScorer(), k=10,
-        match_threshold=0.98, reject_threshold=0.1,
+        [rows[0]],
+        retriever,
+        SimpleScorer(),
+        k=10,
+        match_threshold=0.98,
+        reject_threshold=0.1,
         query_encoder=lambda items: [[1.0, 0.0] for _ in items],
     )
     assert result["decisions"]["a"][0]["offer_id"] == "b"

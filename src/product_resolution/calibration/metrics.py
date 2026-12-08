@@ -23,7 +23,9 @@ def calibration_metrics(
     rows = []
     ece = 0.0
     for i in range(n_bins):
-        mask = (probs >= edges[i]) & (probs < edges[i + 1] if i < n_bins - 1 else probs <= edges[i + 1])
+        mask = (probs >= edges[i]) & (
+            probs < edges[i + 1] if i < n_bins - 1 else probs <= edges[i + 1]
+        )
         count = int(mask.sum())
         if not count:
             continue
@@ -31,13 +33,15 @@ def calibration_metrics(
         observed_rate = float(truth[mask].mean())
         weight = count / len(probs)
         ece += weight * abs(mean_confidence - observed_rate)
-        rows.append({
-            "lower": float(edges[i]),
-            "upper": float(edges[i + 1]),
-            "count": float(count),
-            "mean_confidence": mean_confidence,
-            "observed_match_rate": observed_rate,
-        })
+        rows.append(
+            {
+                "lower": float(edges[i]),
+                "upper": float(edges[i + 1]),
+                "count": float(count),
+                "mean_confidence": mean_confidence,
+                "observed_match_rate": observed_rate,
+            }
+        )
     return {
         "brier_score": float(brier_score_loss(truth, probs)),
         "log_loss": float(log_loss(truth, np.clip(probs, 1e-12, 1 - 1e-12), labels=[0, 1])),

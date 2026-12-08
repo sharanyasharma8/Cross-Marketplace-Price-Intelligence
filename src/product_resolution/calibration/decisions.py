@@ -12,7 +12,7 @@ import numpy as np
 
 def _binary_labels(labels: Sequence[int]) -> np.ndarray:
     values = np.asarray(labels).reshape(-1)
-    if not set(np.unique(values)).issubset({0, 1, False, True}):
+    if not set(np.unique(values)).issubset({0, 1}):
         raise ValueError("labels must be binary.")
     return values.astype(int)
 
@@ -26,9 +26,11 @@ def apply_decision_policy(
     if not np.isfinite(values).all() or np.any((values < 0) | (values > 1)):
         raise ValueError("probabilities must be finite values between 0 and 1.")
     return [
-        "automatic_match" if value >= match_threshold else
-        "reject" if value <= reject_threshold else
-        "manual_review"
+        "automatic_match"
+        if value >= match_threshold
+        else "reject"
+        if value <= reject_threshold
+        else "manual_review"
         for value in values
     ]
 
@@ -60,9 +62,11 @@ def select_thresholds(
     if len(unique) + 2 <= max_thresholds:
         candidates = np.unique(np.concatenate(([0.0, 1.0], unique)))
     else:
-        candidates = np.unique(np.concatenate((
-            [0.0, 1.0], np.quantile(probs, np.linspace(0.0, 1.0, max_thresholds - 2))
-        )))
+        candidates = np.unique(
+            np.concatenate(
+                ([0.0, 1.0], np.quantile(probs, np.linspace(0.0, 1.0, max_thresholds - 2)))
+            )
+        )
 
     order = np.argsort(probs, kind="stable")
     sorted_probs = probs[order]
@@ -94,8 +98,15 @@ def select_thresholds(
                 + false_negative_cost * false_negative
                 + review_cost * review_count
             ) / total
-            row = (cost, -(auto_count / total), reject_threshold, match_threshold,
-                   false_positive, false_negative, review_count)
+            row = (
+                cost,
+                -(auto_count / total),
+                reject_threshold,
+                match_threshold,
+                false_positive,
+                false_negative,
+                review_count,
+            )
             if best is None or row < best:
                 best = row
     if best is None:
@@ -155,11 +166,15 @@ def save_decision_policy(policy: dict[str, Any], path: str | Path) -> None:
     required = {"match_threshold", "reject_threshold"}
     if not required.issubset(policy):
         raise ValueError("Decision policy is missing its thresholds.")
-    apply_decision_policy([0.0], float(policy["match_threshold"]), float(policy["reject_threshold"]))
+    apply_decision_policy(
+        [0.0], float(policy["match_threshold"]), float(policy["reject_threshold"])
+    )
     Path(path).write_text(json.dumps(policy, indent=2), encoding="utf-8")
 
 
 def load_decision_policy(path: str | Path) -> dict[str, Any]:
     policy = json.loads(Path(path).read_text(encoding="utf-8"))
-    apply_decision_policy([0.0], float(policy["match_threshold"]), float(policy["reject_threshold"]))
+    apply_decision_policy(
+        [0.0], float(policy["match_threshold"]), float(policy["reject_threshold"])
+    )
     return policy

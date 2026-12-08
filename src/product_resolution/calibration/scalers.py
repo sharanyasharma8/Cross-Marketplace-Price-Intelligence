@@ -15,7 +15,7 @@ from sklearn.isotonic import IsotonicRegression
 def _check_inputs(scores: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     scores = np.asarray(scores, dtype=float).reshape(-1)
     raw_labels = np.asarray(labels).reshape(-1)
-    if not set(np.unique(raw_labels)).issubset({0, 1, False, True}):
+    if not set(np.unique(raw_labels)).issubset({0, 1}):
         raise ValueError("labels must be binary.")
     labels = raw_labels.astype(int)
     if len(scores) != len(labels) or len(scores) == 0:
@@ -37,7 +37,7 @@ class TemperatureScaler:
         self.temperature = 1.0
         self.sample_count = 0
 
-    def fit(self, logits: np.ndarray, labels: np.ndarray) -> "TemperatureScaler":
+    def fit(self, logits: np.ndarray, labels: np.ndarray) -> TemperatureScaler:
         logits, labels = _check_inputs(logits, labels)
         result = minimize_scalar(
             lambda log_temp: _log_loss_from_logits(logits / np.exp(log_temp), labels),
@@ -59,7 +59,7 @@ class TemperatureScaler:
         return expit(values / self.temperature)
 
     @classmethod
-    def load(cls, path: str | Path) -> "TemperatureScaler":
+    def load(cls, path: str | Path) -> TemperatureScaler:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if data.get("method") != "temperature_scaling" or float(data["temperature"]) <= 0:
             raise ValueError("Invalid temperature-scaling file.")
@@ -85,7 +85,7 @@ class IsotonicCalibrator:
         self.model: IsotonicRegression | None = None
         self.sample_count = 0
 
-    def fit(self, scores: np.ndarray, labels: np.ndarray) -> "IsotonicCalibrator":
+    def fit(self, scores: np.ndarray, labels: np.ndarray) -> IsotonicCalibrator:
         scores, labels = _check_inputs(scores, labels)
         self.model = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
         self.model.fit(scores, labels)
@@ -101,7 +101,7 @@ class IsotonicCalibrator:
         return np.asarray(self.model.predict(values), dtype=float)
 
     @classmethod
-    def load(cls, path: str | Path) -> "IsotonicCalibrator":
+    def load(cls, path: str | Path) -> IsotonicCalibrator:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if data.get("method") != "isotonic_regression":
             raise ValueError("Invalid isotonic-calibration file.")

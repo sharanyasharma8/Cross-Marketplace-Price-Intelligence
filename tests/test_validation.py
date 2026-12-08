@@ -15,7 +15,6 @@ from product_resolution.validation import (
     validate_splits,
     validate_task_consistency,
 )
-
 from tests.conftest import make_offer
 
 
@@ -99,13 +98,9 @@ def test_multiclass_rejects_duplicate_offer_ids(metadata: BenchmarkSplitMetadata
 
 def test_splits_reject_offer_overlap() -> None:
     train = [pair("a#b", "a", "b")]
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "test", "test", None
-    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
     test = [
-        PairwiseExample(
-            "a#c", train[0].left, make_offer("c", "entity-c"), 0, False, test_meta, {}
-        )
+        PairwiseExample("a#c", train[0].left, make_offer("c", "entity-c"), 0, False, test_meta, {})
     ]
     errors = validate_split_overlap(train, test, "test")
     assert any("offer overlap" in error for error in errors)
@@ -172,19 +167,21 @@ def test_validate_splits_flags_partition_overlap() -> None:
     validation_meta = BenchmarkSplitMetadata(
         BenchmarkConfig("pairwise", 80), "validation", "validation", None
     )
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "test", "test", None
-    )
+    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
     validation = [
         PairwiseExample(
-            "c#d", make_offer("c", "entity-c"), make_offer("d", "entity-d"),
-            0, False, validation_meta, {}
+            "c#d",
+            make_offer("c", "entity-c"),
+            make_offer("d", "entity-d"),
+            0,
+            False,
+            validation_meta,
+            {},
         )
     ]
     test = [
         PairwiseExample(
-            "a#c", make_offer("a", "entity-a"), make_offer("c", "entity-c"),
-            0, False, test_meta, {}
+            "a#c", make_offer("a", "entity-a"), make_offer("c", "entity-c"), 0, False, test_meta, {}
         )
     ]
     errors = validate_splits(train, validation, test, "seen")
@@ -195,10 +192,11 @@ def test_pairwise_and_multiclass_shared_offer_attributes_match(metadata) -> None
     pairwise = [pair("a#b", "a", "b")]
     multiclass = [
         MulticlassExample(
-            pairwise[0].left, "entity-a", False,
-            BenchmarkSplitMetadata(
-                BenchmarkConfig("multiclass", 80), "train", "multi", None
-            ), {}
+            pairwise[0].left,
+            "entity-a",
+            False,
+            BenchmarkSplitMetadata(BenchmarkConfig("multiclass", 80), "train", "multi", None),
+            {},
         )
     ]
     assert validate_task_consistency(pairwise, multiclass) == []
@@ -211,9 +209,7 @@ def test_pairwise_and_multiclass_shared_offer_mismatch_is_detected(metadata) -> 
             make_offer("a", "entity-a", "other title"),
             "entity-a",
             False,
-            BenchmarkSplitMetadata(
-                BenchmarkConfig("multiclass", 80), "train", "multi", None
-            ),
+            BenchmarkSplitMetadata(BenchmarkConfig("multiclass", 80), "train", "multi", None),
             {},
         )
     ]

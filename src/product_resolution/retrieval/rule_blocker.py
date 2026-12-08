@@ -62,11 +62,14 @@ class RuleBlocker:
         self.blocks: dict[str, dict[str, list[int]]] = {}
         self.memory_bytes = 0
 
-    def fit(self, records: Sequence[Any]) -> "RuleBlocker":
+    def fit(self, records: Sequence[Any]) -> RuleBlocker:
         self.records, self.ids = unique_records(records)
         if not self.records:
             raise ValueError("Cannot build rule blocks from an empty catalogue.")
-        self.blocks = {name: defaultdict(list) for name in ("brand_model", "model", "brand_category", "brand_spec")}
+        self.blocks = {
+            name: defaultdict(list)
+            for name in ("brand_model", "model", "brand_category", "brand_spec")
+        }
         for index, record in enumerate(self.records):
             brand = _brand(record)
             category = _category(record)
@@ -121,10 +124,6 @@ class RuleBlocker:
             blocked.add(offer_id(query))
         except ValueError:
             pass
-        ranked = [
-            (index, score)
-            for index, score in hits.items()
-            if self.ids[index] not in blocked
-        ]
+        ranked = [(index, score) for index, score in hits.items() if self.ids[index] not in blocked]
         ranked.sort(key=lambda item: (-item[1], self.ids[item[0]]))
         return [make_result(self.records[i], score) for i, score in ranked[:k]]

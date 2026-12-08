@@ -21,15 +21,19 @@ def test_identity_feature_allow_list_has_only_safe_fields() -> None:
         },
     )
     features = offer_to_features(offer)
-    assert set(asdict(features)) == {
-        "brand", "title", "description", "price", "price_currency"
-    }
+    assert set(asdict(features)) == {"brand", "title", "description", "price", "price_currency"}
     assert features.price is None
     assert features.price_currency is None
     serialized = repr(features)
     for restricted in (
-        "offer-secret", "cluster-secret", "pair-secret", "label",
-        "is_hard_negative", "unseen", "999.00", "USD"
+        "offer-secret",
+        "cluster-secret",
+        "pair-secret",
+        "label",
+        "is_hard_negative",
+        "unseen",
+        "999.00",
+        "USD",
     ):
         assert restricted not in serialized
 
@@ -60,10 +64,20 @@ def test_predictive_features_do_not_have_identifier_attributes() -> None:
 
 
 def test_identity_features_cannot_copy_pair_or_test_metadata() -> None:
-    offer = Offer("o", "Acme", "Phone", "details", None, None, "p", {
-        "pair_id": "p1", "label": 1, "unseen": True, "is_hard_negative": True
-    })
+    offer = Offer(
+        "o",
+        "Acme",
+        "Phone",
+        "details",
+        None,
+        None,
+        "p",
+        {"pair_id": "p1", "label": 1, "unseen": True, "is_hard_negative": True},
+    )
     assert asdict(offer_to_features(offer)) == {
-        "brand": "Acme", "title": "Phone", "description": "details",
-        "price": None, "price_currency": None
+        "brand": "Acme",
+        "title": "Phone",
+        "description": "details",
+        "price": None,
+        "price_currency": None,
     }

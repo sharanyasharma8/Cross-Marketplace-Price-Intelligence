@@ -7,7 +7,6 @@ import json
 import time
 from pathlib import Path
 
-
 from product_resolution.data.wdc_block import download_wdc_block, load_wdc_block
 from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.metrics import evaluate_retrieval
@@ -63,8 +62,7 @@ def run(archive: str | None, output: str, force_download: bool = False) -> dict:
     for name, index in methods.items():
         index.fit(table_b)
         validation_results = {
-            str(query["offer_id"]): index.search(query, k=50)
-            for query in validation_queries
+            str(query["offer_id"]): index.search(query, k=50) for query in validation_queries
         }
         validation_metrics = evaluate_retrieval(
             validation_queries, table_b, validation_results, k_values=tuple(range(1, 51))
@@ -81,8 +79,7 @@ def run(archive: str | None, output: str, force_download: bool = False) -> dict:
         validation_recall = validation_metrics["by_k"][str(selected_k)]["pair_completeness_at_k"]
         test_start = time.perf_counter()
         test_results = {
-            str(query["offer_id"]): index.search(query, k=selected_k)
-            for query in test_queries
+            str(query["offer_id"]): index.search(query, k=selected_k) for query in test_queries
         }
         test_seconds = time.perf_counter() - test_start
         try:
@@ -105,8 +102,7 @@ def run(archive: str | None, output: str, force_download: bool = False) -> dict:
             "validation_target_reached": target_reached,
             "validation_pair_completeness_at_selected_k": validation_recall,
             "validation_metrics": {
-                str(k): validation_metrics["by_k"][str(k)]
-                for k in (1, 5, 10, 20, 50)
+                str(k): validation_metrics["by_k"][str(k)] for k in (1, 5, 10, 20, 50)
             },
             "test_metrics": test_metrics,
             "index_build_seconds": float(getattr(index, "fit_seconds", 0.0)),
@@ -130,14 +126,19 @@ def main() -> None:
     parser.add_argument("--force-download", action="store_true")
     args = parser.parse_args()
     result = run(args.archive, args.output, args.force_download)
-    print(json.dumps({
-        "output": args.output,
-        "dataset": result["dataset"],
-        "methods": {
-            name: {"selected_k": value["selected_k"], "test_metrics": value["test_metrics"]}
-            for name, value in result["methods"].items()
-        },
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "output": args.output,
+                "dataset": result["dataset"],
+                "methods": {
+                    name: {"selected_k": value["selected_k"], "test_metrics": value["test_metrics"]}
+                    for name, value in result["methods"].items()
+                },
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

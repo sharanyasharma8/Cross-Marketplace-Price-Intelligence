@@ -6,11 +6,13 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from product_resolution.retrieval.common import offer_id
 from product_resolution.resolution.constraints import are_compatible
+from product_resolution.retrieval.common import offer_id
 
 
-def _edge_rows(edges: Iterable[Mapping[str, Any]], threshold: float) -> list[tuple[str, str, float]]:
+def _edge_rows(
+    edges: Iterable[Mapping[str, Any]], threshold: float
+) -> list[tuple[str, str, float]]:
     if not 0 <= threshold <= 1:
         raise ValueError("threshold must be between 0 and 1.")
     rows = []
@@ -92,9 +94,7 @@ def constrained_union_find(
         left_members = union.members[left_root]
         right_members = union.members[right_root]
         compatible = all(
-            are_compatible(records[a], records[b])
-            for a in left_members
-            for b in right_members
+            are_compatible(records[a], records[b]) for a in left_members for b in right_members
         )
         if compatible:
             union.merge(left_root, right_root)
@@ -128,7 +128,9 @@ def complete_linkage(
         for a in left_members:
             for b in right_members:
                 pair = tuple(sorted((a, b)))
-                if all_scores.get(pair, 0.0) < threshold or not are_compatible(records[a], records[b]):
+                if all_scores.get(pair, 0.0) < threshold or not are_compatible(
+                    records[a], records[b]
+                ):
                     valid = False
                     break
             if not valid:

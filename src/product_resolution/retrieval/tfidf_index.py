@@ -29,8 +29,11 @@ class TfidfIndex:
             ngram_range=(1, 2), max_features=max_features, strip_accents="unicode"
         )
         self.char_vectorizer = TfidfVectorizer(
-            analyzer="char", ngram_range=(3, 5), max_features=max_features,
-            min_df=1, strip_accents="unicode"
+            analyzer="char",
+            ngram_range=(3, 5),
+            max_features=max_features,
+            min_df=1,
+            strip_accents="unicode",
         )
         self.records: list[Any] = []
         self.ids: list[str] = []
@@ -38,7 +41,7 @@ class TfidfIndex:
         self.fit_seconds = 0.0
         self.memory_bytes = 0
 
-    def fit(self, records: Sequence[Any]) -> "TfidfIndex":
+    def fit(self, records: Sequence[Any]) -> TfidfIndex:
         start = time.perf_counter()
         self.records, self.ids = unique_records(records)
         if not self.records:
@@ -94,7 +97,5 @@ class TfidfIndex:
         ranked = sorted(candidates[local], key=lambda i: (-float(scores[i]), self.ids[i]))
         return [make_result(self.records[i], scores[i]) for i in ranked]
 
-    def search_many(
-        self, queries: Sequence[Any], k: int = 10
-    ) -> dict[str, list[dict[str, Any]]]:
+    def search_many(self, queries: Sequence[Any], k: int = 10) -> dict[str, list[dict[str, Any]]]:
         return {offer_id(query): self.search(query, k=k) for query in queries}

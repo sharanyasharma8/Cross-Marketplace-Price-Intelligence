@@ -20,14 +20,18 @@ def test_reranking_metrics_compare_retrieval_before_and_after():
         {"id": "b", "cluster_id": "p2"},
         {"id": "c", "cluster_id": "p1"},
     ]
-    before = {"a": [
-        {"offer_id": "b", "score": 0.9},
-        {"offer_id": "c", "score": 0.8},
-    ]}
-    after = {"a": [
-        {"offer_id": "c", "score": 0.99, "match_probability": 0.99},
-        {"offer_id": "b", "score": 0.1, "match_probability": 0.1},
-    ]}
+    before = {
+        "a": [
+            {"offer_id": "b", "score": 0.9},
+            {"offer_id": "c", "score": 0.8},
+        ]
+    }
+    after = {
+        "a": [
+            {"offer_id": "c", "score": 0.99, "match_probability": 0.99},
+            {"offer_id": "b", "score": 0.1, "match_probability": 0.1},
+        ]
+    }
     metrics = evaluate_reranking([query], candidates, before, after, k_values=(1, 2))
     assert metrics["candidate_generation"]["by_k"]["2"]["recall_at_k"] == 1.0
     assert metrics["reranked_pairwise"]["f1"] == 1.0

@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
@@ -31,9 +32,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--scorer-factory", required=True)
     parser.add_argument("--corner-case-percent", type=int, choices=(20, 50, 80), default=80)
-    parser.add_argument(
-        "--development-size", choices=("small", "medium", "large"), default="small"
-    )
+    parser.add_argument("--development-size", choices=("small", "medium", "large"), default="small")
     parser.add_argument("--evaluation", choices=("seen", "half-seen", "unseen"), default="seen")
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
     parser.add_argument("--seed", type=int, default=42)
@@ -70,13 +69,18 @@ def main() -> None:
         seed=args.seed,
         calibration_method=args.calibration,
     )
-    print(json.dumps({
-        "output": str(args.output),
-        "benchmark": result["benchmark"],
-        "decision_policy": result["decision_policy"],
-        "test_pairwise": result["test_pairwise"]["selective_metrics"],
-        "clustering": result["clustering"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "output": str(args.output),
+                "benchmark": result["benchmark"],
+                "decision_policy": result["decision_policy"],
+                "test_pairwise": result["test_pairwise"]["selective_metrics"],
+                "clustering": result["clustering"],
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
