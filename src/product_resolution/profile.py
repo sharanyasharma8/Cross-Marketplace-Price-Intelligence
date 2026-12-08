@@ -183,6 +183,52 @@ def profile_dataset(
     return result
 
 
+def _split_overlap_details(
+    splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
+) -> list[dict[str, Any]]:
+    """Return exact offer-level evidence for IDs repeated across benchmark splits."""
+
+    occurrences: dict[str, dict[str, dict[str, Any]]] = {}
+    for split_name in ("train", "validation", "test"):
+        occurrences[split_name] = {}
+        for row in splits[split_name]:
+            if isinstance(row, PairwiseExample):
+                row_offers = ((row.left, row.pair_id), (row.right, row.pair_id))
+            else:
+                row_offers = ((row.offer, None),)
+            for offer, pair_id in row_offers:
+                entry = occurrences[split_name].setdefault(
+                    offer.offer_id,
+                    {
+                        "product_entity_id": offer.product_entity_id,
+                        "brand": offer.brand,
+                        "title": offer.title,
+                        "source_file": row.metadata.source_file,
+                        "pair_ids": set(),
+                    },
+                )
+                if pair_id is not None:
+                    entry["pair_ids"].add(pair_id)
+
+    details: list[dict[str, Any]] = []
+    split_names = ("train", "validation", "test")
+    for left_index, left_name in enumerate(split_names):
+        for right_name in split_names[left_index + 1 :]:
+            shared_ids = sorted(
+                occurrences[left_name].keys() & occurrences[right_name].keys()
+            )
+            for offer_id in shared_ids:
+                splits_detail: dict[str, Any] = {}
+                for split_name in (left_name, right_name):
+                    entry = occurrences[split_name][offer_id]
+                    splits_detail[split_name] = {
+                        **entry,
+                        "pair_ids": sorted(entry["pair_ids"]),
+                    }
+                details.append({"offer_id": offer_id, "splits": splits_detail})
+    return details
+
+
 def build_data_quality_report(
     splits: Mapping[str, Sequence[PairwiseExample] | Sequence[MulticlassExample]],
     config: BenchmarkConfig,
@@ -215,6 +261,7 @@ def build_data_quality_report(
         },
         "per_split": per_split,
         "aggregate": profile_dataset(aggregate_rows),
+        "split_overlap_details": _split_overlap_details(ordered_splits),
         "partition_provenance": partition_sources,
         "archive_provenance": dict(archive_provenance),
         "integrity_checks": {
@@ -290,6 +337,20 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
     ):
         if key in aggregate:
             lines.append(f"- {key}: {aggregate[key]}")
+    lines.extend(["", "## Cross-split offer overlap details", ""])
+    overlap_details = report["split_overlap_details"]
+    if not overlap_details:
+        lines.append("- No offer IDs were found in more than one split.")
+    else:
+        for detail in overlap_details:
+            lines.append(f"- Offer ID `{detail['offer_id']}`")
+            for split_name, evidence in detail["splits"].items():
+                pair_ids = ", ".join(evidence["pair_ids"]) or "not applicable"
+                lines.append(
+                    f"  - {split_name}: entity={evidence['product_entity_id']}, "
+                    f"source={evidence['source_file']}, pair_ids={pair_ids}, "
+                    f"title={evidence['title']!r}"
+                )
     lines.extend(["", "## Integrity checks", ""])
     if integrity["errors"]:
         lines.extend(f"- FAIL: {error}" for error in integrity["errors"])

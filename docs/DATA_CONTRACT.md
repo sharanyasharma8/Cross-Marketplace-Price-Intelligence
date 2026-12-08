@@ -91,7 +91,10 @@ the downloaded archive against `download_manifest.json`, checks the ZIP CRC and
 recomputes each partition SHA-256. It writes `data_quality_report.json` and
 `data_quality_report.md` with measured per-split and aggregate counts, missingness
 counts/rates, label distributions, duplicate/conflict diagnostics, source hashes and
-integrity-check outcomes. Missingness rates use distinct offer IDs as the population;
+integrity-check outcomes. When offer IDs cross a split boundary, the report also records
+the affected source partitions, entity IDs, titles and associated pair IDs so the
+violation can be traced back to source rows without committing raw archives.
+Missingness rates use distinct offer IDs as the population;
 a separate occurrence-weighted view is included for pairwise endpoints. A failed
 integrity check is recorded in the report and returns a non-zero exit status. Repeated
 offer references in pairwise rows are reported separately from duplicated pair records;

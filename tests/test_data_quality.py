@@ -129,6 +129,40 @@ def test_data_quality_report_contains_split_hashes_missingness_and_counts(tmp_pa
     assert "train.jsonl" in markdown
 
 
+def test_data_quality_report_identifies_cross_split_offer_details() -> None:
+    splits = _valid_splits()
+    splits["test"] = [
+        _pair("test", "a#z", "a", "z", "p1", "p3", 0)
+    ]
+    report = build_data_quality_report(
+        splits,
+        BenchmarkConfig("pairwise", 80, "small", "seen"),
+        {},
+        ["train/test offer overlap: ['a']"],
+    )
+    assert report["split_overlap_details"] == [
+        {
+            "offer_id": "a",
+            "splits": {
+                "train": {
+                    "product_entity_id": "p1",
+                    "brand": "Acme",
+                    "title": "Phone",
+                    "source_file": "train.jsonl",
+                    "pair_ids": ["a#b"],
+                },
+                "test": {
+                    "product_entity_id": "p1",
+                    "brand": "Acme",
+                    "title": "Phone",
+                    "source_file": "test.jsonl",
+                    "pair_ids": ["a#z"],
+                },
+            },
+        }
+    ]
+
+
 def test_data_quality_report_records_failed_integrity_checks(tmp_path: Path) -> None:
     report = build_data_quality_report(
         _valid_splits(),
