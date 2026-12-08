@@ -12,7 +12,7 @@ from typing import Any
 
 from product_resolution.download import archive_url
 from product_resolution.loader import find_split_file
-from product_resolution.schema import BenchmarkConfig, SplitName
+from product_resolution.schema import BenchmarkConfig
 
 APPROVED_ARCHIVES: dict[str, dict[str, Any]] = {
     "20pair": {
