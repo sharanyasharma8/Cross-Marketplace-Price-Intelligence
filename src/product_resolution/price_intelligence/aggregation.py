@@ -59,14 +59,6 @@ def _currency_code(value: Any) -> str | None:
     return None
 
 
-def _seller(record: Any) -> str | None:
-    for field in ("seller", "merchant", "store"):
-        value = _text_value(get_value(record, field))
-        if value:
-            return value
-    return None
-
-
 def aggregate_prices(
     offers: Sequence[Any],
     entity_ids: Mapping[str, str] | None = None,
@@ -77,7 +69,7 @@ def aggregate_prices(
     Missing or malformed currencies are counted independently and never receive
     cross-offer price statistics.
     """
-    groups: dict[tuple[str, str | None], list[tuple[float, str | None]]] = defaultdict(list)
+    groups: dict[tuple[str, str | None], list[float]] = defaultdict(list)
     offer_counts: dict[tuple[str, str | None], int] = defaultdict(int)
     for offer in offers:
         item_id = offer_id(offer)
@@ -91,7 +83,7 @@ def aggregate_prices(
         offer_counts[key] += 1
         price_value = parse_price(get_value(offer, "price"))
         if price_value is not None:
-            groups[key].append((price_value, _seller(offer)))
+            groups[key].append(price_value)
 
     output: list[dict[str, Any]] = []
     for key, offer_count in sorted(
@@ -99,9 +91,8 @@ def aggregate_prices(
     ):
         entity, currency = key
         rows = groups.get(key, [])
-        prices = sorted(row[0] for row in rows)
+        prices = sorted(rows)
         comparable = currency is not None and bool(prices)
-        sellers = {seller for _, seller in rows if seller}
         minimum = float(prices[0]) if comparable else None
         maximum = float(prices[-1]) if comparable else None
         median_price = float(median(prices)) if comparable else None
@@ -115,7 +106,6 @@ def aggregate_prices(
                 "offer_count": int(offer_count),
                 "priced_offer_count": len(prices),
                 "missing_or_invalid_price_count": int(offer_count - len(prices)),
-                "seller_count": len(sellers) if sellers else None,
                 "relative_price_spread": (
                     float((prices[-1] - prices[0]) / median_price)
                     if comparable and median_price
