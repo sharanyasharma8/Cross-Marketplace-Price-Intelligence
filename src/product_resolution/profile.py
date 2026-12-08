@@ -437,7 +437,7 @@ def write_data_quality_report(report: Mapping[str, Any], output_dir: Path) -> tu
         "",
         "## Split summary",
         "",
-        "| Split | Rows | Labels | Offers seen | Unique offers | Repeated refs | Hard neg. | Random neg. |",
+        "| Split | Rows | Labels | Occ. | Offers | Refs | Hard | Random |",
         "|---|---:|---|---:|---:|---:|---:|---:|",
     ]
     for name in ("train", "validation", "test"):
