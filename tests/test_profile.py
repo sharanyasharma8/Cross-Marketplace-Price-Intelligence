@@ -36,7 +36,10 @@ def test_profile_writes_json_and_markdown(tmp_path: Path) -> None:
     )
     assert json_path.exists()
     assert markdown_path.exists()
-    assert "Distinct offers: 2" in markdown_path.read_text(encoding="utf-8")
+    report = markdown_path.read_text(encoding="utf-8")
+    assert "Distinct offers: 2" in report
+    assert "Benchmark configuration" in report
+    assert "Hard-negative distribution" in report
 
 
 def test_profile_reports_text_statistics() -> None:

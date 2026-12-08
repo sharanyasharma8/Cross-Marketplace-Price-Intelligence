@@ -61,6 +61,17 @@ Loaders accept JSON Lines, gzip JSON Lines, and JSON arrays, preserve source fie
 and do not alter official partitions. `load_benchmark_split(data_dir, config, split)` resolves
 extracted partition files and fails when the match is missing or ambiguous.
 
+## Validate all official partitions
+
+```bash
+uv run --no-sync python scripts/validate_wdc.py --task pairwise \
+  --corner-case-percent 80 --development-size small --evaluation unseen
+```
+
+The validator loads the selected train, validation, and gold-standard test partitions,
+then checks offer and pair separation, repeated attributes, labels, and evaluation
+configuration integrity.
+
 ## Profile a partition
 
 ```bash
