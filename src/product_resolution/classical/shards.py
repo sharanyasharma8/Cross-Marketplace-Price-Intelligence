@@ -301,11 +301,7 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
             "confusion_matrix.json",
             "confusion_matrix.png",
         )
-        missing.extend(
-            str(rule_dir / filename)
-            for filename in required
-            if not (rule_dir / filename).is_file()
-        )
+        missing.extend(str(rule_dir / filename) for filename in required if not (rule_dir / filename).is_file())
 
     for model_name in EXPECTED_MODELS:
         model_runs = result.get("models", {}).get(model_name, {}).get("runs", [])
@@ -328,9 +324,7 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
             expected_rows = run.get("test", {}).get("n_examples")
             prediction_rows = _prediction_file_count(model_dir / "predictions.jsonl")
             if prediction_rows != expected_rows:
-                missing.append(
-                    str(model_dir / "predictions.jsonl") + " (row count mismatch)"
-                )
+                missing.append(str(model_dir / "predictions.jsonl") + " (row count mismatch)")
             required = (
                 "model.joblib",
                 "predictions.jsonl",
@@ -351,9 +345,10 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
                 for filename in required
                 if not (model_dir / filename).is_file()
             )
-            if run.get("feature_importance") and not (
-                model_dir / "feature_importance.json"
-            ).is_file():
+            if (
+                run.get("feature_importance")
+                and not (model_dir / "feature_importance.json").is_file()
+            ):
                 missing.append(str(model_dir / "feature_importance.json"))
     return missing
 
@@ -434,11 +429,7 @@ def verify_cell_directory(
     if manifest.get("schema_version") != 1 or manifest.get("status") != "complete":
         errors.append("cell manifest schema/status is not complete")
     expected_signature = manifest.get("artifact_signature")
-    signature_payload = {
-        key: value
-        for key, value in manifest.items()
-        if key != "artifact_signature"
-    }
+    signature_payload = {key: value for key, value in manifest.items() if key != "artifact_signature"}
     if expected_signature != _canonical_sha256(signature_payload):
         errors.append("cell manifest signature is invalid")
     if result.get("run_signature") != manifest.get("run_signature"):
@@ -464,9 +455,7 @@ def verify_cell_directory(
     actual_files = {
         path.relative_to(cell_dir).as_posix()
         for path in cell_dir.rglob("*")
-        if path.is_file()
-        and path.name != "cell_manifest.json"
-        and not path.name.endswith(".tmp")
+        if path.is_file() and path.name != "cell_manifest.json" and not path.name.endswith(".tmp")
     }
     recorded_files = set(file_records)
     if actual_files != recorded_files:

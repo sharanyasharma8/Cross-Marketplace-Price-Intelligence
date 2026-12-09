@@ -682,9 +682,7 @@ def _render_comparison_report(
                     "test_pairs_per_second",
                 )
             ]
-            lines.append(
-                f"| {variant} | {model_name} | " + " | ".join(timing_cells) + " |"
-            )
+            lines.append(f"| {variant} | {model_name} | " + " | ".join(timing_cells) + " |")
 
     lines.extend(
         [
@@ -999,9 +997,7 @@ def run_variant(
     # candidate-search, early-stopping or threshold-selection function.
     fitted_models: list[tuple[str, Any, int, float]] = []
     tfidf_settings = model_config.get("tfidf", {})
-    c_values = tuple(
-        float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))
-    )
+    c_values = tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0)))
     word_ngram_range = cast(
         tuple[int, int],
         tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),

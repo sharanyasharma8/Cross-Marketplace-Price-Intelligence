@@ -444,12 +444,7 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
         assert run["timing"]["test_inference_seconds"] >= 0
         assert run["test_milliseconds_per_pair"] >= 0
         assert run["test_pairs_per_second"] is None or run["test_pairs_per_second"] >= 0
-        representative_error_path = (
-            variant_dir
-            / model_name
-            / "seed_42"
-            / "representative_errors_for_manual_review.json"
-        )
+        representative_error_path = variant_dir / model_name / "seed_42" / "representative_errors_for_manual_review.json"
         assert representative_error_path.exists()
         assert (variant_dir / model_name / "seed_42" / "timing.json").exists()
     with (variant_dir / "word_tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
@@ -837,10 +832,7 @@ def test_independent_tfidf_modes_keep_train_only_vocabularies() -> None:
         "description_character",
     }
     assert all(name.endswith("_word_tfidf_cosine") for name in word_builder.feature_names)
-    assert all(
-        name.endswith("_character_tfidf_cosine")
-        for name in character_builder.feature_names
-    )
+    assert all(name.endswith("_character_tfidf_cosine") for name in character_builder.feature_names)
     assert "zebroid" not in word_builder.vectorizers["title_word"].vocabulary_
     assert "zebroid" not in character_builder.vectorizers["title_character"].vocabulary_
     assert word_builder.transform(validation).shape == (1, 3)
@@ -856,12 +848,11 @@ def test_representative_errors_are_bounded_and_ordered_for_review() -> None:
         for score in (0.49, 0.01, 0.2)
     ]
     selected = representative_errors(errors, limit_per_type=2)
-    assert [
-        item["score"] for item in selected["highest_confidence_false_positives"]
-    ] == [0.99, 0.75]
-    assert [
-        item["score"] for item in selected["lowest_score_false_negatives"]
-    ] == [0.01, 0.2]
+    assert [item["score"] for item in selected["highest_confidence_false_positives"]] == [
+        0.99,
+        0.75,
+    ]
+    assert [item["score"] for item in selected["lowest_score_false_negatives"]] == [0.01, 0.2]
     assert selected["human_review_required"] is True
     with pytest.raises(ValueError, match="non-negative"):
         representative_errors(errors, limit_per_type=-1)
@@ -869,9 +860,7 @@ def test_representative_errors_are_bounded_and_ordered_for_review() -> None:
 
 def _shard_contract_result() -> dict[str, object]:
     config = select_benchmark_configs(evaluation_modes=("unseen",))[0]
-    variant = (
-        f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
-    )
+    variant = f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
     metrics = {
         "n_examples": 4,
         "positive_support": 2,
@@ -941,8 +930,10 @@ def _shard_contract_result() -> dict[str, object]:
                 {
                     "seed": seed,
                     "feature_mode": (
-                        "word" if model_name == "word_tfidf"
-                        else "character" if model_name == "character_tfidf"
+                        "word"
+                        if model_name == "word_tfidf"
+                        else "character"
+                        if model_name == "character_tfidf"
                         else None
                     ),
                     "validation": metrics,
@@ -978,9 +969,7 @@ def _shard_contract_result() -> dict[str, object]:
         "benchmark": config.__dict__,
         "seeds": list(SEEDS),
         "model_config": {
-            "feature_policy": {
-                "allowed_identity_fields": ["brand", "title", "description"]
-            }
+            "feature_policy": {"allowed_identity_fields": ["brand", "title", "description"]}
         },
         "implementation": {
             "source_file_sha256": {"runner.py": "b" * 64},
