@@ -46,7 +46,9 @@ uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
   -r requirements-transformer.lock
 ```
 
-The pretrained checkpoint defaults to `distilbert-base-uncased`. Set an immutable `revision` in the model configuration for controlled external model resolution. Training records the resolved Hub commit when the source configuration provides it.
+The WDC Products configuration pins distilbert-base-uncased to immutable commit 12040accade4e8a0f71eabdb258fecc2e7e948be. The revision must be a 40-character commit SHA, not a branch or moving tag. New checkpoints persist that requested revision and the resolved revision in checkpoint_metadata.json.
+
+Verified legacy reuse is deliberately narrow. The historical WDC checkpoint's transformer_config.json records revision=null, while its checkpoint_metadata.json records requested_revision=null and the exact resolved commit above. Reuse accepts that legacy mismatch only when all non-revision model settings match exactly and the metadata independently proves the resolved commit. Missing, incomplete, or different revision metadata is rejected. A newly pinned checkpoint must have an exact saved-config match and must record the same pinned value as both requested and resolved revision. Training settings, source hashes, validation-based selection, model-state hashes, backbone configuration and tokenizer file hashes remain exact checks.
 
 ## Train the WDC 80pair-small models
 
@@ -105,6 +107,16 @@ The runner follows this order:
 7. Run dense retrieval on the test pair population, use the cross-encoder reranker, apply the same frozen validation policy, and construct accepted match edges.
 8. Evaluate resolved test entities and aggregate observed prices by entity and currency.
 
+Price-bearing resolution permits only constrained_union_find and complete_linkage. Plain connected_components ignores contradictory cross-cluster identity evidence and is rejected by the integrated pairwise and product-resolution pipelines. Only edges classified as automatic_match enter clustering; review/reject decisions do not. The constrained method checks compatibility across every pair in the two candidate clusters before merging, preventing a transitive path from bypassing an explicit model/capacity/dimension contradiction.
+
+To reuse the verified WDC checkpoints instead of training again, provide the extracted artifact root:
+
+~~~bash
+--checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small
+~~~
+
+The runner verifies the artifact's train and validation hashes, test_loaded=false provenance, validation PR-AUC/best epoch, strict training settings, immutable resolved model revision, tokenizer/backbone component hashes and model-state hashes before it opens the unseen test partition. Test predictions are evaluated with calibration and thresholds fitted on validation only.
+
 The retrieval experiment uses the left side of the official WDC pairwise test records as queries and the right side as the candidate catalogue. Its positive-pair recall and retrieved-pair metrics are reported as a pairwise-test retrieval experiment. This does not replace or claim to be the separate WDC Block benchmark.
 
 ## Checkpoints and integrity
@@ -118,6 +130,8 @@ Each model checkpoint contains:
 - `checkpoint_manifest.json`: checkpoint format version, model class and SHA-256 hashes for all model, tokenizer, configuration, training and provenance sidecars written during training. The manifest is refreshed after those sidecars are complete.
 
 `load_pretrained(path)` reconstructs the backbone from the local config, reloads the tokenizer from the local directory, verifies each manifest hash, then loads the state dictionary strictly. Missing, corrupted or incompatible files raise explicit errors. An optional injected backbone/tokenizer path remains available for tiny offline tests.
+
+The WDC checkpoint-reuse runner also verifies the historical artifact's backbone-config and tokenizer-file SHA-256 values explicitly. Its historical per-model checkpoint predates the manifest file; the runner does not pretend that a manifest existed. It verifies the fixed model-state digest, exact model and training configuration (subject only to the revision exception above), train/validation provenance and validation PR-AUC/best-epoch evidence before loading the local backbone and tokenizer.
 
 ## Reports and provenance
 
@@ -143,7 +157,9 @@ Ordinary CI must not download pretrained model weights. The tests cover tiny loc
 
 ## Limitations
 
-A successful offline test suite establishes implementation and interface correctness, not model quality on WDC. Separately, the controlled WDC 80pair-small-unseen DistilBERT/RoBERTa cross-encoder experiment has completed and its uploaded evidence artifact has passed a report-only provenance audit. The empirical report records the one-seed test metrics, validation-fitted policies, checkpoint hashes, runtime, engineering costs and limits. Do not treat the offline fixtures as a substitute for those benchmark results, and do not generalise the one-seed comparison beyond its stated scope.
+A successful offline test suite establishes implementation and interface correctness, not model quality on WDC. The controlled WDC 80pair-small-unseen DistilBERT/RoBERTa cross-encoder comparison uses one training seed only. Bootstrap intervals over test pairs do not measure training-seed variation; because pairs can share offer endpoints, pairwise bootstrap intervals may overstate precision. The comparison is not independent of repeated evaluations on the same official test population.
+
+The observed operating point must be read plainly: zero automatic matches and zero selective pairwise F1 are not successful resolution results. B-cubed F1 must not obscure pairwise clustering failure; report pairwise precision, recall and F1 alongside B-cubed metrics. The completed evaluation recorded B-cubed F1 of 0.667 while pairwise precision, recall and F1 were all 0.0. No production champion or general backbone superiority is declared. Do not treat offline fixtures or repeated runs on the same test population as independent evidence.
 
 
 ## Controlled DistilBERT / RoBERTa comparison
