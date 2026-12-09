@@ -223,7 +223,7 @@ def _validated_archive_members(
     """Validate names, entry types and portable path collisions before reading members."""
 
     members: list[tuple[zipfile.ZipInfo, str, bool]] = []
-    seen_names: set[str] = set()
+    seen_names: dict[str, str] = {}
     path_kinds: dict[str, bool] = {}
     path_spellings: dict[str, str] = {}
 
@@ -244,9 +244,12 @@ def _validated_archive_members(
             raise ValueError(f"Encrypted archive member is not supported: {info.filename!r}")
 
         portable_name = unicodedata.normalize("NFC", name).casefold()
-        if portable_name in seen_names:
+        previous_member = seen_names.get(portable_name)
+        if previous_member is not None:
+            if previous_member == name:
+                raise ValueError(f"Duplicate member in archive: {info.filename!r}")
             raise ValueError(f"Duplicate or colliding member in archive: {info.filename!r}")
-        seen_names.add(portable_name)
+        seen_names[portable_name] = name
 
         parts = name.split("/")
         for index in range(1, len(parts)):
