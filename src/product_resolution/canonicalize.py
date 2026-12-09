@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import re
 import unicodedata
 from html.parser import HTMLParser
@@ -17,18 +16,22 @@ class _TextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self.hidden = 0
+        self.hidden_tags: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag.lower() in {"script", "style", "noscript"}:
-            self.hidden += 1
+        normalized_tag = tag.lower()
+        if normalized_tag in {"script", "style", "noscript"}:
+            self.hidden_tags.append(normalized_tag)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() in {"script", "style", "noscript"} and self.hidden:
-            self.hidden -= 1
+        normalized_tag = tag.lower()
+        for index in range(len(self.hidden_tags) - 1, -1, -1):
+            if self.hidden_tags[index] == normalized_tag:
+                del self.hidden_tags[index]
+                break
 
     def handle_data(self, data: str) -> None:
-        if not self.hidden:
+        if not self.hidden_tags:
             self.parts.append(data)
 
 
@@ -38,7 +41,8 @@ def clean_text(value: str | None) -> str:
     if value is None:
         return ""
     parser = _TextExtractor()
-    parser.feed(html.unescape(value))
+    parser.feed(value)
+    parser.close()
     text = unicodedata.normalize("NFC", " ".join(parser.parts))
     text = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", text)
     return _SPACE.sub(" ", text).strip()

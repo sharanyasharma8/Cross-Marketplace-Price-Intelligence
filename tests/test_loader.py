@@ -164,3 +164,30 @@ def test_official_wdc_partition_names_are_resolved(tmp_path: Path) -> None:
     assert find_split_file(tmp_path, config, "train").name.endswith("train_small.json.gz")
     assert find_split_file(tmp_path, config, "validation").name.endswith("valid_small.json.gz")
     assert find_split_file(tmp_path, config, "test").name.endswith("rnd100un_gs.json.gz")
+
+
+@pytest.mark.parametrize("field", ("id_left", "cluster_id_left"))
+def test_loader_rejects_blank_offer_identifiers(
+    tmp_path: Path, config: BenchmarkConfig, field: str
+) -> None:
+    from tests.conftest import write_rows
+
+    row = {**PAIR, field: "  "}
+    with pytest.raises(ValueError, match="non-empty string or integer"):
+        load_pairwise(write_rows(tmp_path / "bad.jsonl", [row]), config, "train")
+
+
+def test_loader_rejects_boolean_offer_identifier(tmp_path: Path, config: BenchmarkConfig) -> None:
+    from tests.conftest import write_rows
+
+    row = {**PAIR, "id_left": True}
+    with pytest.raises(ValueError, match="non-empty string or integer"):
+        load_pairwise(write_rows(tmp_path / "bad.jsonl", [row]), config, "train")
+
+
+def test_loader_rejects_blank_pair_id(tmp_path: Path, config: BenchmarkConfig) -> None:
+    from tests.conftest import write_rows
+
+    row = {**PAIR, "pair_id": ""}
+    with pytest.raises(ValueError, match="non-empty string or integer"):
+        load_pairwise(write_rows(tmp_path / "bad.jsonl", [row]), config, "train")

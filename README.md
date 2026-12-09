@@ -57,7 +57,16 @@ uv run --no-sync python scripts/download_wdc.py --dataset 80pair
 uv run --no-sync python scripts/download_wdc.py --dataset 80multi
 ```
 
-The downloader records the source URL, retrieval timestamp, byte size and local SHA-256. It validates ZIP integrity, rejects unsafe extraction paths and preserves the official split assignments. Raw archives and extracted rows remain outside version control.
+The downloader records the source URL, retrieval timestamp, byte size and local SHA-256. It validates ZIP integrity, rejects unsafe, duplicate, or reserved extraction members and preserves the official split assignments. Raw archives and extracted rows remain outside version control.
+
+After downloading one task archive, validate all three partitions and generate the measured quality report:
+
+~~~bash
+uv run --no-sync python scripts/validate_wdc.py --task pairwise --corner-case-percent 80 --development-size small --evaluation seen
+uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation seen --output-dir reports/data-quality/wdc-80pair-small-seen
+~~~
+
+The all-splits report records the archive and partition SHA-256 values, archive/CRC provenance, per-split and aggregate row counts, missingness counts/rates, label distribution, duplicate/conflict diagnostics, and the result of split-integrity checks. The command writes its report even when a post-load integrity check fails, then exits non-zero. It does not fabricate values when source archives are unavailable.
 
 The typed contract lives in `src/product_resolution/schema.py`:
 
