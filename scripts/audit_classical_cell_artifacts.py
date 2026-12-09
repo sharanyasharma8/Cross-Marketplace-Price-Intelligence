@@ -7,6 +7,7 @@ matched to GitHub Actions artifact metadata. WDC archive hashes are checked
 against the pinned provenance; upstream bytes are rehashed only when
 --source-archive-dir supplies the downloaded ZIPs.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,13 +33,24 @@ MODELS = [
 RULES = ["brand", "brand_and_title", "model_number", "title"]
 IDENTITY_FIELDS = ["brand", "title", "description"]
 STRUCTURED_FEATURES = {
-    "brand_exact", "brand_token_similarity", "title_token_similarity",
-    "title_edit_similarity", "description_token_similarity",
-    "description_edit_similarity", "character_similarity",
-    "numeric_spec_agreement", "numeric_spec_exact", "model_number_agreement",
-    "model_number_missing_left", "model_number_missing_right",
-    "brand_missing_left", "brand_missing_right", "title_missing_left",
-    "title_missing_right", "description_missing_left", "description_missing_right",
+    "brand_exact",
+    "brand_token_similarity",
+    "title_token_similarity",
+    "title_edit_similarity",
+    "description_token_similarity",
+    "description_edit_similarity",
+    "character_similarity",
+    "numeric_spec_agreement",
+    "numeric_spec_exact",
+    "model_number_agreement",
+    "model_number_missing_left",
+    "model_number_missing_right",
+    "brand_missing_left",
+    "brand_missing_right",
+    "title_missing_left",
+    "title_missing_right",
+    "description_missing_left",
+    "description_missing_right",
 }
 ARCHIVES = {
     "20pair": "7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25",
@@ -46,9 +58,7 @@ ARCHIVES = {
     "80pair": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
 }
 CELLS = {
-    f"{corner}_{size}_unseen"
-    for corner in (20, 50, 80)
-    for size in ("small", "medium", "large")
+    f"{corner}_{size}_unseen" for corner in (20, 50, 80) for size in ("small", "medium", "large")
 }
 RUN_ID = "48292182515"
 
@@ -75,9 +85,9 @@ def sha256_file(path: pathlib.Path) -> str:
 
 
 def canonical_sha256(value: Any) -> str:
-    payload = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return sha256(payload)
 
 
@@ -104,8 +114,7 @@ def read_json(data: bytes, name: str) -> Any:
         raise AuditError(f"{name}: invalid UTF-8 JSON: {exc}") from exc
 
 
-def finite(value: Any, name: str, low: float | None = None,
-           high: float | None = None) -> float:
+def finite(value: Any, name: str, low: float | None = None, high: float | None = None) -> float:
     require(not isinstance(value, bool), f"{name}: boolean is not numeric")
     try:
         number = float(value)
@@ -129,9 +138,7 @@ def binary(value: Any, name: str) -> int:
 
 def check_zip_names(infos: list[zipfile.ZipInfo], artifact_id: int) -> list[str]:
     names = [item.filename for item in infos]
-    duplicates = sorted(
-        name for name, count in Counter(names).items() if count > 1
-    )
+    duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
     require(
         not duplicates,
         f"artifact {artifact_id}: duplicate ZIP member names {duplicates[:8]}",
@@ -173,9 +180,7 @@ def metrics_from_predictions(
     pair_ids: list[str] = []
     for index, row in enumerate(rows):
         labels.append(binary(row.get("label"), f"{label} row {index} label"))
-        predictions.append(
-            binary(row.get("prediction"), f"{label} row {index} prediction")
-        )
+        predictions.append(binary(row.get("prediction"), f"{label} row {index} prediction"))
         scores.append(finite(row.get("score"), f"{label} row {index} score", 0, 1))
         pair_id = row.get("pair_id")
         require(
@@ -200,10 +205,7 @@ def metrics_from_predictions(
     fnr_den = fn + tp
     precision = tp / precision_den if precision_den else 0.0
     recall = tp / recall_den if recall_den else 0.0
-    f1 = (
-        2 * precision * recall / (precision + recall)
-        if precision + recall else 0.0
-    )
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     calculated = {
         "n_examples": len(labels),
         "positive_support": int(sum(labels)),
@@ -242,9 +244,7 @@ def compare_metrics(actual: dict[str, Any], saved: dict[str, Any], name: str) ->
             require(observed == value, f"{name}: {key} mismatch")
 
 
-def check_threshold(
-    rows: list[dict[str, Any]], threshold: Any, name: str
-) -> float:
+def check_threshold(rows: list[dict[str, Any]], threshold: Any, name: str) -> float:
     value = finite(threshold, f"{name} threshold", 0, 1)
     for index, row in enumerate(rows):
         score = finite(row.get("score"), f"{name} row {index} score", 0, 1)
@@ -314,8 +314,7 @@ def audit_cell(
             f"artifact {artifact_id}: manifest self-digest mismatch",
         )
         require(
-            manifest.get("schema_version") == 1
-            and manifest.get("status") == "complete",
+            manifest.get("schema_version") == 1 and manifest.get("status") == "complete",
             f"artifact {artifact_id}: manifest schema/status is invalid",
         )
         require(result.get("status") == "complete", "variant result is not complete")
@@ -339,17 +338,21 @@ def audit_cell(
             "seed contract must be exactly 42, 123, 2026",
         )
         require(sorted(result.get("models", {})) == sorted(MODELS), "model set mismatch")
-        require(sorted(manifest.get("model_names", [])) == sorted(MODELS),
-                "manifest model set mismatch")
-        require(sorted(result.get("exact_match", {})) == sorted(RULES),
-                "exact-match rule set mismatch")
+        require(
+            sorted(manifest.get("model_names", [])) == sorted(MODELS), "manifest model set mismatch"
+        )
+        require(
+            sorted(result.get("exact_match", {})) == sorted(RULES), "exact-match rule set mismatch"
+        )
         require(sorted(manifest.get("exact_rules", [])) == sorted(RULES),
                 "manifest exact-match rule set mismatch")
 
         implementation = result.get("implementation", {})
         source_hashes = implementation.get("source_file_sha256")
-        require(isinstance(source_hashes, dict) and bool(source_hashes),
-                "implementation source-file hashes missing")
+        require(
+            isinstance(source_hashes, dict) and bool(source_hashes),
+            "implementation source-file hashes missing",
+        )
         require(
             all(re.fullmatch(r"[0-9a-f]{64}", str(value)) for value in source_hashes.values()),
             "implementation source-file SHA-256 malformed",
@@ -357,12 +360,14 @@ def audit_cell(
         require(bool(implementation.get("package_versions")), "package versions missing")
 
         policy = result.get("model_config", {}).get("feature_policy", {})
-        require(policy.get("allowed_identity_fields") == IDENTITY_FIELDS,
-                "feature policy is not exactly brand/title/description")
+        require(
+            policy.get("allowed_identity_fields") == IDENTITY_FIELDS,
+            "feature policy is not exactly brand/title/description",
+        )
         forbidden = set(policy.get("forbidden_predictive_fields", []))
         require(
-            {"offer_id", "pair_id", "label", "price", "price_currency",
-             "split", "source_metadata"} <= forbidden,
+            {"offer_id", "pair_id", "label", "price", "price_currency", "split", "source_metadata"}
+            <= forbidden,
             "feature policy does not forbid non-identity metadata",
         )
 
@@ -383,11 +388,14 @@ def audit_cell(
         if source_archive_dir is not None:
             archive_path = source_archive_dir / f"{archive_name}.zip"
             require(archive_path.is_file(), f"source archive bytes missing: {archive_path}")
-            require(sha256_file(archive_path) == archive_pin,
-                    f"source archive byte hash mismatch: {archive_name}")
+            require(
+                sha256_file(archive_path) == archive_pin,
+                f"source archive byte hash mismatch: {archive_name}",
+            )
             with zipfile.ZipFile(archive_path) as source_zip:
-                require(source_zip.testzip() is None,
-                        f"source archive ZIP CRC failed: {archive_name}")
+                require(
+                    source_zip.testzip() is None, f"source archive ZIP CRC failed: {archive_name}"
+                )
             archive_bytes_checked = True
 
         partitions = provenance.get("partitions", {})
@@ -399,17 +407,24 @@ def audit_cell(
                 re.fullmatch(r"[0-9a-f]{64}", str(part.get("sha256", ""))) is not None,
                 f"{split} partition SHA-256 malformed",
             )
-            require(part.get("sha256") in source.get("source_sha256", []),
-                    f"{split} partition SHA-256 disagrees with source metadata")
-            require(part.get("path") in source.get("source_files", []),
-                    f"{split} partition path disagrees with source metadata")
-            require(part.get("rows") == source.get("rows"),
-                    f"{split} partition row count disagrees with source metadata")
+            require(
+                part.get("sha256") in source.get("source_sha256", []),
+                f"{split} partition SHA-256 disagrees with source metadata",
+            )
+            require(
+                part.get("path") in source.get("source_files", []),
+                f"{split} partition path disagrees with source metadata",
+            )
+            require(
+                part.get("rows") == source.get("rows"),
+                f"{split} partition row count disagrees with source metadata",
+            )
 
         file_records = manifest.get("artifact_files")
         require(isinstance(file_records, dict), "artifact_files is not an object")
-        require(manifest.get("artifact_count") == len(file_records),
-                "manifest artifact_count mismatch")
+        require(
+            manifest.get("artifact_count") == len(file_records), "manifest artifact_count mismatch"
+        )
         require(
             members == set(file_records) | {"cell_manifest.json"},
             "ZIP members differ from manifest inventory; missing or unexpected files",
@@ -421,10 +436,8 @@ def audit_cell(
         for relative, record in file_records.items():
             require(isinstance(record, dict), f"malformed file record: {relative}")
             payload = zf.read(relative)
-            require(len(payload) == record.get("size_bytes"),
-                    f"{relative}: file size mismatch")
-            require(sha256(payload) == record.get("sha256"),
-                    f"{relative}: file SHA-256 mismatch")
+            require(len(payload) == record.get("size_bytes"), f"{relative}: file size mismatch")
+            require(sha256(payload) == record.get("sha256"), f"{relative}: file SHA-256 mismatch")
 
         cell_ids: list[str] | None = None
         cell_labels: list[int] | None = None
@@ -436,11 +449,15 @@ def audit_cell(
             entry = result["exact_match"][rule]
             validation_threshold = finite(
                 entry.get("validation", {}).get("threshold"),
-                f"{variant} exact:{rule} validation threshold", 0, 1,
+                f"{variant} exact:{rule} validation threshold",
+                0,
+                1,
             )
             test_threshold = finite(
                 entry.get("test", {}).get("threshold"),
-                f"{variant} exact:{rule} test threshold", 0, 1,
+                f"{variant} exact:{rule} test threshold",
+                0,
+                1,
             )
             require(
                 math.isclose(validation_threshold, test_threshold, abs_tol=1e-12),
@@ -455,8 +472,10 @@ def audit_cell(
             computed, ids, labels = metrics_from_predictions(rows, f"{variant} exact:{rule}")
             if cell_ids is None:
                 cell_ids, cell_labels = ids, labels
-            require(ids == cell_ids and labels == cell_labels,
-                    f"{variant} exact:{rule}: pair IDs/order/labels differ")
+            require(
+                ids == cell_ids and labels == cell_labels,
+                f"{variant} exact:{rule}: pair IDs/order/labels differ",
+            )
             compare_metrics(computed, entry.get("test", {}), f"{variant} exact:{rule}")
             compare_json(zf, f"{base}/metrics.json", entry.get("test"))
             compare_json(zf, f"{base}/validation_metrics.json", entry.get("validation"))
@@ -465,13 +484,17 @@ def audit_cell(
 
         for model in MODELS:
             runs = result["models"][model].get("runs")
-            require(isinstance(runs, list) and len(runs) == 3,
-                    f"{variant} {model}: expected exactly three seed runs")
+            require(
+                isinstance(runs, list) and len(runs) == 3,
+                f"{variant} {model}: expected exactly three seed runs",
+            )
             by_seed: dict[int, dict[str, Any]] = {}
             for item in runs:
                 seed = item.get("seed")
-                require(seed in SEEDS and seed not in by_seed,
-                        f"{variant} {model}: invalid or duplicate seed {seed}")
+                require(
+                    seed in SEEDS and seed not in by_seed,
+                    f"{variant} {model}: invalid or duplicate seed {seed}",
+                )
                 by_seed[seed] = item
             require(set(by_seed) == set(SEEDS), f"{variant} {model}: missing seed")
             model_metrics: list[dict[str, Any]] = []
@@ -483,39 +506,46 @@ def audit_cell(
                 artifact_ref = run.get("model_artifact")
                 require(
                     isinstance(artifact_ref, str)
-                    and artifact_ref.endswith(
-                        f"/{variant}/{model}/seed_{seed}/model.joblib"
-                    ),
+                    and artifact_ref.endswith(f"/{variant}/{model}/seed_{seed}/model.joblib"),
                     f"{variant} {model} seed {seed}: checkpoint reference identity mismatch",
                 )
                 require(checkpoint in members, f"{variant} {model} seed {seed}: checkpoint missing")
                 config_path = f"{base}/model_config.json"
                 config = read_json(zf.read(config_path), config_path)
-                require(config.get("model_artifact") == artifact_ref,
-                        f"{variant} {model} seed {seed}: model_config checkpoint mismatch")
+                require(
+                    config.get("model_artifact") == artifact_ref,
+                    f"{variant} {model} seed {seed}: model_config checkpoint mismatch",
+                )
                 feature_path = f"{base}/feature_importance.json"
                 features = read_json(zf.read(feature_path), feature_path)
                 if model == "word_tfidf":
                     require(config.get("feature_mode") == "word", "word TF-IDF mode mismatch")
                     expected_features = {f"{field}_word_tfidf_cosine" for field in IDENTITY_FIELDS}
                 elif model == "character_tfidf":
-                    require(config.get("feature_mode") == "character",
-                            "character TF-IDF mode mismatch")
+                    require(
+                        config.get("feature_mode") == "character", "character TF-IDF mode mismatch"
+                    )
                     expected_features = {
                         f"{field}_character_tfidf_cosine" for field in IDENTITY_FIELDS
                     }
                 else:
                     expected_features = STRUCTURED_FEATURES
-                require(set(features) == expected_features,
-                        f"{variant} {model} seed {seed}: predictive feature schema mismatch")
+                require(
+                    set(features) == expected_features,
+                    f"{variant} {model} seed {seed}: predictive feature schema mismatch",
+                )
 
                 val_threshold = finite(
                     run.get("validation", {}).get("threshold"),
-                    f"{variant} {model} seed {seed} validation threshold", 0, 1,
+                    f"{variant} {model} seed {seed} validation threshold",
+                    0,
+                    1,
                 )
                 test_threshold = finite(
                     run.get("test", {}).get("threshold"),
-                    f"{variant} {model} seed {seed} test threshold", 0, 1,
+                    f"{variant} {model} seed {seed} test threshold",
+                    0,
+                    1,
                 )
                 require(
                     math.isclose(val_threshold, test_threshold, rel_tol=0, abs_tol=1e-12),
@@ -527,15 +557,18 @@ def audit_cell(
                 computed, ids, labels = metrics_from_predictions(
                     rows, f"{variant} {model} seed {seed}"
                 )
-                require(ids == cell_ids and labels == cell_labels,
-                        f"{variant} {model} seed {seed}: pair IDs/order/labels differ")
-                compare_metrics(computed, run.get("test", {}),
-                                f"{variant} {model} seed {seed}")
+                require(
+                    ids == cell_ids and labels == cell_labels,
+                    f"{variant} {model} seed {seed}: pair IDs/order/labels differ",
+                )
+                compare_metrics(computed, run.get("test", {}), f"{variant} {model} seed {seed}")
                 compare_json(zf, f"{base}/metrics.json", run.get("test"))
                 compare_json(zf, f"{base}/validation_metrics.json", run.get("validation"))
                 timing = {}
                 for key in (
-                    "fit_seconds", "inference_seconds", "test_milliseconds_per_pair",
+                    "fit_seconds",
+                    "inference_seconds",
+                    "test_milliseconds_per_pair",
                     "test_pairs_per_second",
                 ):
                     timing[key] = finite(run.get(key), f"{variant} {model} seed {seed} {key}", 0)
@@ -546,18 +579,34 @@ def audit_cell(
 
             summary = result["models"][model].get("summary", {})
             for metric in (
-                "precision", "recall", "f1", "pr_auc", "roc_auc",
-                "false_positive_rate", "false_negative_rate", "fit_seconds",
-                "inference_seconds", "test_milliseconds_per_pair", "test_pairs_per_second",
+                "precision",
+                "recall",
+                "f1",
+                "pr_auc",
+                "roc_auc",
+                "false_positive_rate",
+                "false_negative_rate",
+                "fit_seconds",
+                "inference_seconds",
+                "test_milliseconds_per_pair",
+                "test_pairs_per_second",
             ):
                 values = [float(item[metric]) for item in model_metrics]
                 mean = float(np.mean(values))
                 sd = float(np.std(values, ddof=1))
                 require(
-                    math.isclose(summary.get(metric, {}).get("mean", math.nan),
-                                 mean, rel_tol=1e-10, abs_tol=1e-10)
-                    and math.isclose(summary.get(metric, {}).get("std", math.nan),
-                                     sd, rel_tol=1e-10, abs_tol=1e-10),
+                    math.isclose(
+                        summary.get(metric, {}).get("mean", math.nan),
+                        mean,
+                        rel_tol=1e-10,
+                        abs_tol=1e-10,
+                    )
+                    and math.isclose(
+                        summary.get(metric, {}).get("std", math.nan),
+                        sd,
+                        rel_tol=1e-10,
+                        abs_tol=1e-10,
+                    ),
                     f"{variant} {model}: stored seed summary {metric} mismatch",
                 )
             per_cell_metrics[model] = model_metrics
@@ -568,8 +617,7 @@ def audit_cell(
         )
         require(len(cell_ids or []) == 4500, f"{variant}: test population must have 4500 pairs")
         require(sum(cell_labels or []) == 500, f"{variant}: expected 500 positive pairs")
-        require(4500 - sum(cell_labels or []) == 4000,
-                f"{variant}: expected 4000 negative pairs")
+        require(4500 - sum(cell_labels or []) == 4000, f"{variant}: expected 4000 negative pairs")
         progress = read_json(zf.read("variant_progress.json"), "variant_progress.json")
         require(
             progress.get("status") == "complete"
@@ -634,23 +682,27 @@ def analyze_test_dependence(audits: list[dict[str, Any]]) -> dict[str, Any]:
             len(population_digests) == 1,
             f"same test partition hash {test_sha} has inconsistent pair/label populations",
         )
-        partition_groups.append({
-            "test_partition_sha256": test_sha,
-            "variants": sorted(cell["variant"] for cell in cells),
-            "ordered_pair_ids_and_labels_match": True,
-            "paired_test_population": len(cells) > 1,
-        })
+        partition_groups.append(
+            {
+                "test_partition_sha256": test_sha,
+                "variants": sorted(cell["variant"] for cell in cells),
+                "ordered_pair_ids_and_labels_match": True,
+                "paired_test_population": len(cells) > 1,
+            }
+        )
 
     population_groups = []
     for population_sha, cells in sorted(by_population.items()):
-        population_groups.append({
-            "ordered_pair_id_label_sha256": population_sha,
-            "variants": sorted(cell["variant"] for cell in cells),
-            "test_partition_sha256_values": sorted({
-                cell["partitions"]["test"]["sha256"] for cell in cells
-            }),
-            "paired_test_population": len(cells) > 1,
-        })
+        population_groups.append(
+            {
+                "ordered_pair_id_label_sha256": population_sha,
+                "variants": sorted(cell["variant"] for cell in cells),
+                "test_partition_sha256_values": sorted(
+                    {cell["partitions"]["test"]["sha256"] for cell in cells}
+                ),
+                "paired_test_population": len(cells) > 1,
+            }
+        )
     return {
         "groups_by_test_partition_sha256": partition_groups,
         "groups_by_ordered_pair_ids_and_labels": population_groups,
@@ -690,20 +742,24 @@ def main() -> None:
     failures = []
     for entry in entries:
         try:
-            audits.append(audit_cell(
-                entry["path"],
-                int(entry["artifact_id"]),
-                entry["artifact_name"],
-                entry["expected_zip_sha256"],
-                entry["expected_variant"],
-                args.source_archive_dir,
-            ))
+            audits.append(
+                audit_cell(
+                    entry["path"],
+                    int(entry["artifact_id"]),
+                    entry["artifact_name"],
+                    entry["expected_zip_sha256"],
+                    entry["expected_variant"],
+                    args.source_archive_dir,
+                )
+            )
         except Exception as exc:  # preserve per-artifact failure evidence and continue auditing
-            failures.append({
-                "artifact_id": str(entry.get("artifact_id")),
-                "expected_variant": str(entry.get("expected_variant")),
-                "error": f"{type(exc).__name__}: {exc}",
-            })
+            failures.append(
+                {
+                    "artifact_id": str(entry.get("artifact_id")),
+                    "expected_variant": str(entry.get("expected_variant")),
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            )
 
     missing = sorted(CELLS - {cell["variant"] for cell in audits})
     full_pass = len(audits) == 9 and not failures and not missing
@@ -735,13 +791,18 @@ def main() -> None:
         json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
-    print(json.dumps({
-        "status": status,
-        "verified_cell_count": len(audits),
-        "missing_variants": missing,
-        "failures": failures,
-        "cross_cell_test_dependence": report.get("cross_cell_test_dependence"),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "status": status,
+                "verified_cell_count": len(audits),
+                "missing_variants": missing,
+                "failures": failures,
+                "cross_cell_test_dependence": report.get("cross_cell_test_dependence"),
+            },
+            indent=2,
+        )
+    )
     if status not in {"PASS", "PARTIAL"}:
         raise SystemExit(1)
 
