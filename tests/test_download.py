@@ -307,7 +307,13 @@ def test_extract_archive_rejects_portable_name_collisions_and_file_directory_con
 ) -> None:
     archive_path = _write_archive(tmp_path, members)
 
-    with pytest.raises(ValueError, match="Duplicate or colliding|Portable path collision|File/directory path conflict"):
+    with pytest.raises(
+        ValueError,
+        match=(
+            "Duplicate or colliding|Portable path collision|"
+            "File/directory path conflict"
+        ),
+    ):
         extract_archive(archive_path, tmp_path / "extract")
 
 
