@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scripts import run_pairwise_experiment as runner
 import product_resolution.experiments.pairwise as pairwise_experiments
 from product_resolution.experiments.pairwise import (
     verify_reproducibility_index,
@@ -20,7 +21,6 @@ from product_resolution.schema import (
     Offer,
     PairwiseExample,
 )
-from scripts import run_pairwise_experiment as runner
 
 
 class _DeterministicEncoder:
@@ -177,8 +177,9 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
     def load_split(_path: Path, _config: BenchmarkConfig, split: str) -> list[PairwiseExample]:
         if split == "test":
             assert events == ["calibration_fit", "thresholds_frozen"]
-            assert (tmp_path / "evaluation-artifacts" / "evaluation" / "calibrator.json").is_file()
-            assert (tmp_path / "evaluation-artifacts" / "evaluation" / "decision_policy.json").is_file()
+            evaluation_dir = tmp_path / "evaluation-artifacts" / "evaluation"
+            assert (evaluation_dir / "calibrator.json").is_file()
+            assert (evaluation_dir / "decision_policy.json").is_file()
             events.append("test_opened")
         return {"train": train, "validation": validation, "test": test}[split]
 
