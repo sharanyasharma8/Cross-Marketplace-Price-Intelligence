@@ -11,8 +11,8 @@ from scripts import run_pairwise_experiment as runner
 
 import product_resolution.experiments.pairwise as pairwise_experiments
 from product_resolution.experiments.pairwise import (
-    verify_reproducibility_index,
     verify_report_manifest,
+    verify_reproducibility_index,
 )
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.training import TrainingConfig
