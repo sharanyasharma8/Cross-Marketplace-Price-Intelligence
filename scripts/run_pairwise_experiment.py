@@ -354,6 +354,8 @@ def main() -> None:
     )
     manifest_path = Path(result["reproducibility_manifest"])
     reproducibility_manifest = verify_report_manifest(args.output, manifest_path)
+    index_path = args.artifact_dir / "evaluation" / "reproducibility_index.json"
+    integrity_index = json.loads(index_path.read_text(encoding="utf-8"))
     print(
         json.dumps(
             {
@@ -368,6 +370,8 @@ def main() -> None:
                 "reproducibility_manifest": result["reproducibility_manifest"],
                 "report_sha256": reproducibility_manifest["report_sha256"],
                 "manifest_sha256": _file_sha256(manifest_path),
+                "reproducibility_index": str(index_path),
+                "integrity_index_sha256": _file_sha256(index_path),
             },
             indent=2,
         )

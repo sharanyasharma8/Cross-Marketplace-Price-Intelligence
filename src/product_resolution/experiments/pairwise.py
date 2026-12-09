@@ -671,4 +671,20 @@ def run_pairwise_experiment(
         encoding="utf-8",
     )
     verify_report_manifest(output, manifest_path)
+
+    # This detached index binds the finalized report to its detached manifest
+    # without introducing a report/manifest hash cycle.
+    index_path = artifact_path / "reproducibility_index.json"
+    integrity_index = {
+        "index_format_version": 1,
+        "hash_algorithm": "sha256",
+        "report_path": str(output),
+        "report_sha256": report_sha256,
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": _sha256_file(manifest_path),
+    }
+    index_path.write_text(
+        json.dumps(integrity_index, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     return cast(dict[str, Any], serializable)
