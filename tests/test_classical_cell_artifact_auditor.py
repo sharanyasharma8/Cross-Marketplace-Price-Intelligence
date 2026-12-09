@@ -14,8 +14,8 @@ from scripts.audit_classical_cell_artifacts import (
     metrics_from_predictions,
     read_json,
     unique_object,
-    verify_expected_partition_provenance,
     validate_expected_partition_reference,
+    verify_expected_partition_provenance,
 )
 
 
@@ -193,7 +193,7 @@ def test_rejects_archive_provenance_different_from_independent_reference() -> No
 
 
 def test_rejects_unexpected_source_investigation_reference() -> None:
-    from scripts.audit_classical_cell_artifacts import CELLS, ARCHIVES
+    from scripts.audit_classical_cell_artifacts import ARCHIVES, CELLS
 
     reference = {
         "schema_version": 1,
