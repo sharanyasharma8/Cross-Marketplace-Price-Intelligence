@@ -344,8 +344,10 @@ def audit_cell(
         require(
             sorted(result.get("exact_match", {})) == sorted(RULES), "exact-match rule set mismatch"
         )
-        require(sorted(manifest.get("exact_rules", [])) == sorted(RULES),
-                "manifest exact-match rule set mismatch")
+        require(
+            sorted(manifest.get("exact_rules", [])) == sorted(RULES),
+            "manifest exact-match rule set mismatch",
+        )
 
         implementation = result.get("implementation", {})
         source_hashes = implementation.get("source_file_sha256")
