@@ -220,7 +220,12 @@ def main() -> None:
     raise_for_errors(training_errors)
     for split_name, rows in (("train", train), ("validation", validation)):
         expected_sha = manifest.get("source_sha256", {}).get(split_name)
-        observed = sorted({row.metadata.source_sha256 for row in rows if row.metadata.source_sha256})
+        source_hashes: set[str] = set()
+        for row in rows:
+            source_hash = row.metadata.source_sha256
+            if source_hash:
+                source_hashes.add(source_hash)
+        observed = sorted(source_hashes)
         if expected_sha is not None and observed != [expected_sha]:
             raise ValueError(f"{split_name} partition SHA-256 does not match the generated manifest.")
 
