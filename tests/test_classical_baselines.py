@@ -1097,7 +1097,7 @@ def test_signed_cell_artifact_detects_tampering(tmp_path: Path) -> None:
     assert result is not None
 
     target = cell_dir / "word_tfidf" / "seed_42" / "predictions.jsonl"
-    target.write_text("tampered", encoding="utf-8")
+    target.write_text("x" * target.stat().st_size, encoding="utf-8")
     valid, reasons, result = verify_cell_directory(cell_dir, variant)
     assert not valid
     assert result is None
@@ -1113,7 +1113,9 @@ def test_shard_aggregator_records_incomplete_cells_without_publishing_report(
     )
     shard_root = tmp_path / "cells"
     output_root = tmp_path / "aggregate"
-    _write_shard_fixture(shard_root / "20_small_unseen")
+    cell_dir = shard_root / "20_small_unseen"
+    _write_shard_fixture(cell_dir)
+    write_cell_manifest(cell_dir)
 
     manifest = aggregate_shards(shard_root, output_root, model_config)
     assert manifest["status"] == "incomplete"
