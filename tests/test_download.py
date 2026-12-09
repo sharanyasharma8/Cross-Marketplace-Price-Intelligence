@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import stat
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -245,3 +246,127 @@ def test_manifest_rejects_duplicate_json_keys(tmp_path: Path) -> None:
     path.write_text('{"archives": {}, "archives": {}}', encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate manifest key"):
         download._manifest(path)
+
+
+def _write_archive(tmp_path: Path, members: list[tuple[str, bytes, int | None]]) -> Path:
+    archive_path = tmp_path / "safe.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        for name, payload, unix_mode in members:
+            info = zipfile.ZipInfo(name)
+            if unix_mode is not None:
+                info.create_system = 3
+                info.external_attr = unix_mode << 16
+            archive.writestr(info, payload)
+    return archive_path
+
+
+@pytest.mark.parametrize(
+    "member_name",
+    [
+        "C:/outside.txt",
+        "folder/file.txt:alternate-stream",
+        "folder\\\\outside.txt",
+        "./normalised-away.txt",
+        "folder/../outside.txt",
+        "CON.txt",
+        "trailing-dot.",
+    ],
+)
+def test_extract_archive_rejects_non_portable_or_unsafe_paths(
+    tmp_path: Path, member_name: str
+) -> None:
+    archive_path = tmp_path / "unsafe.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(member_name, b"unsafe")
+
+    with pytest.raises(ValueError, match="Unsafe path|Non-portable path|Reserved device"):
+        extract_archive(archive_path, tmp_path / "extract")
+
+
+def test_extract_archive_rejects_symlink_entries(tmp_path: Path) -> None:
+    archive_path = _write_archive(
+        tmp_path,
+        [("link", b"outside-target", stat.S_IFLNK | 0o777)],
+    )
+
+    with pytest.raises(ValueError, match="Unsupported special file"):
+        extract_archive(archive_path, tmp_path / "extract")
+
+
+@pytest.mark.parametrize(
+    "members",
+    [
+        [("A.txt", b"first", None), ("a.txt", b"second", None)],
+        [("parent", b"file", None), ("parent/child.txt", b"child", None)],
+        [("parent/child.txt", b"child", None), ("parent", b"file", None)],
+    ],
+)
+def test_extract_archive_rejects_portable_name_collisions_and_file_directory_conflicts(
+    tmp_path: Path, members: list[tuple[str, bytes, int | None]]
+) -> None:
+    archive_path = _write_archive(tmp_path, members)
+
+    with pytest.raises(ValueError, match="Duplicate or colliding|File/directory path conflict"):
+        extract_archive(archive_path, tmp_path / "extract")
+
+
+def test_extract_archive_does_not_trust_tampered_marker_paths(tmp_path: Path) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"original")
+
+    extracted = extract_archive(archive_path, tmp_path / "extract")
+    outside = tmp_path / "outside.jsonl"
+    outside.write_bytes(b"outside")
+    marker_path = extracted[0].parent / ".extracted.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["files"] = ["../outside.jsonl"]
+    marker["file_sha256"] = {"../outside.jsonl": sha256_file(outside)}
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+
+    restored = extract_archive(archive_path, tmp_path / "extract")
+
+    assert restored == extracted
+    assert restored[0].read_bytes() == b"original"
+    assert outside.read_bytes() == b"outside"
+    assert restored[0].resolve().is_relative_to((tmp_path / "extract" / "20pair").resolve())
+
+
+def test_extract_archive_rebuilds_cache_when_manifest_hashes_are_incomplete(
+    tmp_path: Path,
+) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"original")
+
+    extracted = extract_archive(archive_path, tmp_path / "extract")
+    extracted[0].write_bytes(b"modified")
+    marker_path = extracted[0].parent / ".extracted.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["file_sha256"] = {}
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+
+    restored = extract_archive(archive_path, tmp_path / "extract")
+
+    assert restored[0].read_bytes() == b"original"
+
+
+def test_extract_archive_rebuilds_cache_when_marker_omits_archive_members(
+    tmp_path: Path,
+) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"train")
+        archive.writestr("validation.jsonl", b"validation")
+
+    extracted = extract_archive(archive_path, tmp_path / "extract")
+    marker_path = extracted[0].parent / ".extracted.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["files"] = ["train.jsonl"]
+    marker["file_sha256"] = {"train.jsonl": marker["file_sha256"]["train.jsonl"]}
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+
+    restored = extract_archive(archive_path, tmp_path / "extract")
+
+    assert [path.name for path in restored] == ["train.jsonl", "validation.jsonl"]
+    assert [path.read_bytes() for path in restored] == [b"train", b"validation"]
