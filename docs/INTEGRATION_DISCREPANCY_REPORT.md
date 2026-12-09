@@ -12,15 +12,17 @@ The official investigation inspected 27/27 pairwise configurations. Nine unseen 
 
 **Disposition:** retain the complete 27-cell integrity design, approve only the nine unseen cells for model scoring, and continue blocking the other 18. Do not filter, rewrite, regenerate or reassign the original source rows.
 
-## P1 — PR #8 current CI green; unseen empirical evaluation in progress
+## P1 — PR #8 current CI green; unseen empirical evaluation remains in progress
 
-PR #8 is open at `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. It is 119 commits ahead and 101 behind the current integration baseline `19e693ec4a57ac880575f2126d9ff4a5b9641857`, with merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+PR #8 is open at `1ab9da356914ec751ed4cf3c34894859a5d1f46e`. Its latest commit adds only a deterministic BM25 tie/duplicate-ID regression test. Compared with the immediately preceding integration head `b7b224b56d8d411e665b9c23442b8f3fe318793f`, the PR branch is 120 commits ahead and 102 behind; merge base is `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-[Exact-head CI run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) passed on Python 3.11 and 3.12: Ruff lint, Ruff formatting, mypy, lightweight tests and the optional FAISS-vs-NumPy exactness job all passed. The two fixture failures reported for the superseded head `19c9fca61aec03877b39fddebe862c7eec063ab5` are no longer current.
+[Exact-head CI run 48290050761](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290050761) has completed Ruff lint/format, mypy and lightweight tests successfully on Python 3.11 and 3.12; FAISS-vs-NumPy parity also passed. At the audit snapshot, GitHub had not yet marked the overall run completed, so the run conclusion is left pending.
 
-The current official unseen WDC Products pairwise workflow [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is still in progress on the latest head. Archive acquisition, manifest resolution and train/validation-only checkpoint download have completed; checkpoint verification and unseen-only calibration/evaluation are not yet complete. No new empirical metrics may be claimed until the workflow completes and its artifact provenance is checked.
+The WDC Products unseen pairwise workflow [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is still running on the immediately preceding implementation head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. It completed official archive download, manifest resolution and train/validation-only checkpoint download; checkpoint verification and unseen-only calibration/evaluation remain in progress. The newer `1ab9da3...` commit changes only a retrieval test. No metric is verified until the empirical run completes and its artifacts/source hashes are inspected.
 
-**Action:** rebase this branch onto the current integration head while preserving its newer Account 2 domain implementation. Review the running unseen-only evaluation once finished; do not weaken the production split guard.
+The fixture failures previously reported on `19c9fca...` were superseded by the green `ea4f373...` CI; they are not current blockers.
+
+**Action:** rebase this branch onto the current integration head while preserving its newer Account 2 domain implementation. Rerun exact-head CI after rebase and review the already-running unseen-only evaluation using its recorded code head and provenance. Do not weaken the production split guard.
 
 ## P1 — PR #10 formatting and incomplete empirical matrix
 

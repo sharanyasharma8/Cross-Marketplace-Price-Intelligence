@@ -65,15 +65,18 @@ The initial Ruff formatting failure on `tests/test_leakage.py` is not a live blo
 
 ## PR #8 — retrieval, resolution and price intelligence
 
-[PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) remains **open** on `account2/retrieval-resolution-hardening-v2`.
+[PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) remains **open** and ready for rebase review on `account2/retrieval-resolution-hardening-v2`.
 
-- Current head: `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`.
-- Compared with the current integration head `19e693ec4a57ac880575f2126d9ff4a5b9641857`, the branch is diverged: 119 commits ahead, 101 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It still requires rebase/reconciliation before integration.
-- Latest exact-head CI [run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) **passed** on Python 3.11 and 3.12. Both quality jobs passed Ruff lint/format, mypy and all lightweight tests; the optional FAISS-vs-NumPy exactness job also passed.
-- The current WDC Products pairwise evaluation [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is **in progress** on this exact head. The official 80pair archive was downloaded, split manifest generated, and train/validation-only Transformer checkpoints downloaded; checkpoint verification and unseen-only calibration/evaluation are still running. No new metric is verified yet.
-- The prior fixture failures on head `19c9fca61aec03877b39fddebe862c7eec063ab5` are superseded by this newer green exact-head CI. Do not retain them as current blockers.
+- Current head: `1ab9da356914ec751ed4cf3c34894859a5d1f46e`.
+- The latest commit adds a deterministic BM25 tie-breaking and conflicting duplicate-ID regression in `tests/test_retrieval.py`; it does not alter the model/evaluation implementation.
+- Compared with the immediately preceding integration head `b7b224b56d8d411e665b9c23442b8f3fe318793f`, the branch is diverged: 120 commits ahead, 102 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It still requires rebase/reconciliation before integration.
+- Latest exact-head CI [run 48290050761](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290050761) has passed Ruff lint/format, mypy and lightweight tests on both Python 3.11 and 3.12; the FAISS-vs-NumPy exactness job also passed. At the time of this snapshot GitHub was still completing the overall run/cleanup, so this record does not promote its run conclusion beyond the reported job results.
+- Exact-head CI on the immediately preceding implementation head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac` [run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) completed successfully on Python 3.11 and 3.12.
+- The official WDC Products pairwise evaluation [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is **in progress on the predecessor head `ea4f373...`**, not on the current PR head. The archive was downloaded, the split manifest generated and the train/validation-only Transformer checkpoints downloaded. Checkpoint verification and unseen-only calibration/evaluation are still running; no metric is yet verified. The later `1ab9da3...` change is confined to a retrieval regression test, but any empirical claim must still cite the exact run head and its artifact provenance.
 
-**Rebase requirement:** preserve Account 2's newer retrieval, blocking, resolution, clustering and price-intelligence implementations. Rebase onto the current integration branch, then rerun exact-head CI and validate the outcome/provenance of the current unseen-only empirical workflow. Do not weaken the production unseen guard or replace the derived-query-disjoint interpretation of WDC Block results.
+The earlier fixture failures from the superseded `19c9fca61aec03877b39fddebe862c7eec063ab5` head are no longer current.
+
+**Rebase requirement:** preserve Account 2's newer retrieval, blocking, resolution, clustering and price-intelligence implementations. Rebase onto the current integration branch, then rerun exact-head CI. Review the in-progress unseen-only evaluation and its source/checkpoint hashes before making any empirical claim. Do not weaken the production unseen guard or replace the derived-query-disjoint interpretation of WDC Block results.
 
 ## PR #9 — Transformer training and comparison
 

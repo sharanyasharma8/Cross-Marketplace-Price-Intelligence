@@ -20,11 +20,12 @@ The merged public model-facing schema is exactly `OfferFeatures(brand, title, de
 
 ### 3. PR #8 — retrieval, resolution and price intelligence — next
 
-Current branch `account2/retrieval-resolution-hardening-v2`, head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. Relative to integration head `19e693ec4a57ac880575f2126d9ff4a5b9641857`, it is 119 commits ahead and 101 behind, diverged from merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+Current branch `account2/retrieval-resolution-hardening-v2`, head `1ab9da356914ec751ed4cf3c34894859a5d1f46e`. Its latest commit adds only a BM25 deterministic tie/duplicate-ID regression test in `tests/test_retrieval.py`. Relative to the immediately preceding integration head `b7b224b56d8d411e665b9c23442b8f3fe318793f`, the PR is 120 commits ahead and 102 behind, diverged from merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
 - Rebase onto the current integration branch while preserving Account 2's newer retrieval, rule blocking, resolution, clustering and price-intelligence modules.
-- Latest exact-head CI [48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) passed on Python 3.11/3.12, with Ruff lint/format, mypy, all lightweight tests and FAISS exactness green. The two fixture failures from the superseded `19c9fca...` head are resolved on the latest head.
-- Current WDC Products unseen pairwise evaluation [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is still running. Archive acquisition and train/validation-only checkpoint download passed; checkpoint verification and unseen-only calibration/evaluation remain in progress. Do not report new metrics until the workflow and artifact review finish.
+- Latest exact-head CI [48290050761](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290050761) has passed lint, formatting, type checks and all lightweight tests on Python 3.11 and 3.12; FAISS parity passed. At snapshot time GitHub was still finalizing the overall workflow conclusion.
+- The official WDC Products unseen pairwise evaluation [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is running on the previous implementation head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. Archive download, manifest resolution and train/validation-only checkpoint download succeeded; checkpoint verification and unseen-only calibration/evaluation remain in progress. Do not report metrics until its evidence artifacts and exact source provenance are complete.
+- The predecessor CI [48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) passed fully. The older fixture failures from `19c9fca...` are superseded.
 - Keep WDC Block figures labelled derived query-disjoint. Do not change the production unseen guard or scientific scoring eligibility.
 
 ### 4. PR #9 — Transformer implementation and comparison — after PR #8
