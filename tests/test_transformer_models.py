@@ -17,7 +17,9 @@ from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import (
     TransformerModelConfig,
+    WDC_PRODUCTS_DISTILBERT_REVISION,
     offer_identity_text,
+    validate_reusable_checkpoint_configuration,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import (
@@ -138,6 +140,120 @@ def _pair(split: str, index: int, label: int) -> PairwiseExample:
         metadata=metadata,
         source_fields={"label": "must-not-be-model-input"},
     )
+
+
+def _checkpoint_reuse_case() -> tuple[dict[str, object], dict[str, object], dict[str, object]]:
+    requested_model = {
+        **_model_config().to_dict(),
+        "revision": WDC_PRODUCTS_DISTILBERT_REVISION,
+    }
+    saved_training = TrainingConfig(
+        epochs=2,
+        batch_size=2,
+        learning_rate=1e-3,
+        patience=2,
+        seed=42,
+    ).__dict__.copy()
+    metadata = {
+        "model_checkpoint": requested_model["model_checkpoint"],
+        "requested_revision": None,
+        "resolved_revision": WDC_PRODUCTS_DISTILBERT_REVISION,
+    }
+    return requested_model, saved_training, metadata
+
+
+def test_reusable_checkpoint_accepts_legacy_null_revision_with_verified_resolution() -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    legacy = {**requested, "revision": None}
+    compatibility = validate_reusable_checkpoint_configuration(
+        saved_model_config=legacy,
+        requested_model_config=requested,
+        checkpoint_metadata=metadata,
+        saved_training_config=training,
+        expected_training_config=training,
+    )
+    assert compatibility == "legacy_null_revision_verified_by_resolved_commit"
+
+
+def test_reusable_checkpoint_rejects_mismatched_resolved_revision() -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    legacy = {**requested, "revision": None}
+    metadata["resolved_revision"] = "0" * 40
+    with pytest.raises(ValueError, match="resolved_revision"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=legacy,
+            requested_model_config=requested,
+            checkpoint_metadata=metadata,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
+
+
+@pytest.mark.parametrize(
+    "missing_field",
+    ("requested_revision", "resolved_revision"),
+)
+def test_reusable_checkpoint_rejects_incomplete_revision_metadata(missing_field: str) -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    legacy = {**requested, "revision": None}
+    metadata.pop(missing_field)
+    with pytest.raises(ValueError, match="metadata is incomplete"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=legacy,
+            requested_model_config=requested,
+            checkpoint_metadata=metadata,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
+
+
+def test_reusable_checkpoint_accepts_new_pinned_configuration_exactly() -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    metadata["requested_revision"] = WDC_PRODUCTS_DISTILBERT_REVISION
+    compatibility = validate_reusable_checkpoint_configuration(
+        saved_model_config=requested,
+        requested_model_config=requested,
+        checkpoint_metadata=metadata,
+        saved_training_config=training,
+        expected_training_config=training,
+    )
+    assert compatibility == "exact_pinned_configuration"
+
+
+@pytest.mark.parametrize("mismatch", ("architecture", "training"))
+def test_reusable_checkpoint_rejects_architecture_or_training_mismatch(mismatch: str) -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    saved_model = dict(requested)
+    saved_training = dict(training)
+    if mismatch == "architecture":
+        saved_model["max_length"] = int(saved_model["max_length"]) + 1
+    else:
+        saved_training["epochs"] = int(saved_training["epochs"]) + 1
+    metadata["requested_revision"] = WDC_PRODUCTS_DISTILBERT_REVISION
+    with pytest.raises(ValueError, match="configuration"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=saved_model,
+            requested_model_config=requested,
+            checkpoint_metadata=metadata,
+            saved_training_config=saved_training,
+            expected_training_config=training,
+        )
+
+
+def test_pairwise_resolution_rejects_unconstrained_connected_components(tmp_path: Path) -> None:
+    train = [_pair("train", index, index % 2) for index in range(2)]
+    validation = [_pair("validation", index, index % 2) for index in range(2)]
+    test = [_pair("test", index, index % 2) for index in range(2)]
+    with pytest.raises(ValueError, match="connected_components ignores"):
+        run_pairwise_experiment(
+            train,
+            validation,
+            test,
+            object(),
+            artifact_dir=tmp_path / "artifacts",
+            output_path=tmp_path / "report.json",
+            clustering_method="connected_components",
+        )
 
 
 def test_transformer_training_rejects_seen_pairwise_partitions() -> None:
