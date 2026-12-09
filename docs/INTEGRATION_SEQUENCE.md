@@ -4,7 +4,7 @@
 **Integration branch:** integration/end-to-end-v1  
 **Audited base HEAD:** 31ae0044990c7ea72ecb0f9b108b4a38357e65dc  
 **Final integration PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open/draft, targeting main  
-**Audit timestamp:** 2026-12-09 20:39:32 IST (UTC+05:30)
+**Audit timestamp:** 2026-12-09 20:41:54 IST (UTC+05:30)
 
 This document records what was integrated, which checks were run against which revisions, which work remains separate, and the order of release acceptance. CI, source-integrity checks and empirical benchmark results are different evidence classes and are tracked separately.
 
@@ -79,7 +79,7 @@ The separate dense/hybrid WDC Block study on PR #13 is not part of this integrat
 
 Canonical workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), attached to PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the integration tip. The workflow remains in progress.
 
-Live job status at **2026-12-09 20:39:32 IST**:
+Live job status at **2026-12-09 20:41:54 IST**:
 
 | Cell | State | Uploaded artifact |
 |---|---|---:|
