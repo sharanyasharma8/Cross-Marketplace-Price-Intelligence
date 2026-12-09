@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "source_investigation": {
+    "workflow_run_id": 48144220917,
+    "workflow_run_conclusion": "failure",
+    "workflow_run_failure_context": "The full 27-cell quality matrix intentionally reports the 18 seen/half-seen integrity-blocked configurations as failures; the nine unseen configuration reports below each have integrity_checks.passed=true and zero partition-hash errors.",
+    "workflow_run_head_sha": "3538db4142fac2c71fcfabb170b5330c766ee375",
+    "artifact_id": 16207807777,
+    "artifact_name": "wdc-pairwise-investigation-40",
+    "artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+    "artifact_size_bytes": 21342847,
+    "zip_crc": "passed",
+    "configuration_count": 27,
+    "unseen_passed_count": 9,
+    "blocked_seen_half_seen_count": 18,
+    "incomplete_configuration_count": 0
+  },
+  "archive_pins": {
+    "20pair": {
+      "size_bytes": 20500888,
+      "sha256": "7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25"
+    },
+    "50pair": {
+      "size_bytes": 22112083,
+      "sha256": "57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d"
+    },
+    "80pair": {
+      "size_bytes": 21985075,
+      "sha256": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a"
+    }
+  },
+  "cells": {
+    "20_small_unseen": {
+      "archive_name": "20pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_small.json.gz",
+          "sha256": "a35844ffea515ec50e9447523f8cb41d336eaeb651a9386c31cc96c8de8821b7"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_small.json.gz",
+          "sha256": "0dc43fadc5754e18c3fbaaf34977e0b91d8cc825e664039e0f527c617df0fdfe"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      }
+    },
+    "20_medium_unseen": {
+      "archive_name": "20pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_medium.json.gz",
+          "sha256": "0eeb6d98bf0917c867bc8cc91a03fe2346e4c611cf36557604a24516d35f6313"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_medium.json.gz",
+          "sha256": "aa42500c744431439bb01f4756b5ef5067275f2c75e06c888a18ac73fef11eda"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      }
+    },
+    "20_large_unseen": {
+      "archive_name": "20pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_large.json.gz",
+          "sha256": "e97cc0d6e97db9e4541c416828b99fa548feb3578d2887dd95e79fbfb429afba"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_large.json.gz",
+          "sha256": "216f72296e1619632bad145b5924b0272a73ff358fded3c6cd7b7e54d1e2501c"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      }
+    },
+    "50_small_unseen": {
+      "archive_name": "50pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_small.json.gz",
+          "sha256": "fd4afcc9c4fada82819e62f783d49e3661113408eae276e6587e309ae755afef"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_small.json.gz",
+          "sha256": "64764bc43ff4686c9ff6683b141d8af1e01faa7a5a9d072378dbf3d84c64302c"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.json.gz",
+          "sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e"
+        }
+      }
+    },
+    "50_medium_unseen": {
+      "archive_name": "50pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_medium.json.gz",
+          "sha256": "800ce022acd2d776d87de9000de01a77282e602eab24adf33cb547e45c322568"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_medium.json.gz",
+          "sha256": "e84cf9ea1332391bedc407c972ea366dffc3c1f2de52a41e245d8ce19cfbb236"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.json.gz",
+          "sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e"
+        }
+      }
+    },
+    "50_large_unseen": {
+      "archive_name": "50pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_large.json.gz",
+          "sha256": "7e23401a3c20e73df50833d0564227cb77d9ba523c109d93897f1584b2743bb9"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_large.json.gz",
+          "sha256": "e97c4a0fd96eb24eb89906297c21a20df32bb3561a2c35f8f406c361cf20e3b9"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.json.gz",
+          "sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e"
+        }
+      }
+    },
+    "80_small_unseen": {
+      "archive_name": "80pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+          "sha256": "1915a92de76ddbf63c6f5dd5d13e0ee4d7db303a8eacda1a8ff0a38f4e5fcfca"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+          "sha256": "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz",
+          "sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"
+        }
+      }
+    },
+    "80_medium_unseen": {
+      "archive_name": "80pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_medium.json.gz",
+          "sha256": "b02249e1843957ebe7f25022a086a6614974eeb310f8428a1c79f957e98c8c22"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_medium.json.gz",
+          "sha256": "53fdbb169580bd4f02044fddeaffdac9dfe307ef5f9e37f84c814f00f373a1da"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz",
+          "sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"
+        }
+      }
+    },
+    "80_large_unseen": {
+      "archive_name": "80pair",
+      "integrity_checks_passed": true,
+      "unseen_membership_passed": true,
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_large.json.gz",
+          "sha256": "53148f25fb0a4796801f30554a09ac258e7ae72a022ad668647bbc99375554c5"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_large.json.gz",
+          "sha256": "3f49df54a8d46c6b7dc59cd003e9f2021fab396af04a5e81c27b6e122b1eba6d"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz",
+          "sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"
+        }
+      }
+    }
+  }
+}
