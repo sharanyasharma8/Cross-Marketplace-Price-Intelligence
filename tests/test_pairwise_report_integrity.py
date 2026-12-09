@@ -208,17 +208,20 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
 
     assert hashlib.sha256(saved_report_bytes).hexdigest() == detached_manifest["report_sha256"]
     assert integrity_index["report_sha256"] == detached_manifest["report_sha256"]
-    assert integrity_index["manifest_sha256"] == hashlib.sha256(
-        detached_manifest_path.read_bytes()
-    ).hexdigest()
+    assert (
+        integrity_index["manifest_sha256"]
+        == hashlib.sha256(detached_manifest_path.read_bytes()).hexdigest()
+    )
     assert integrity_index["report_path"] == str(output_path)
     assert integrity_index["manifest_path"] == str(detached_manifest_path)
-    assert detached_manifest["calibrator_sha256"] == hashlib.sha256(
-        calibration_path.read_bytes()
-    ).hexdigest()
-    assert detached_manifest["decision_policy_sha256"] == hashlib.sha256(
-        policy_path.read_bytes()
-    ).hexdigest()
+    assert (
+        detached_manifest["calibrator_sha256"]
+        == hashlib.sha256(calibration_path.read_bytes()).hexdigest()
+    )
+    assert (
+        detached_manifest["decision_policy_sha256"]
+        == hashlib.sha256(policy_path.read_bytes()).hexdigest()
+    )
     assert report["training_provenance"] == report["training_summary"]
     assert report["checkpoint_reuse_evidence"] == checkpoint_evidence
     assert detached_manifest["training_provenance"] == report["training_provenance"]
