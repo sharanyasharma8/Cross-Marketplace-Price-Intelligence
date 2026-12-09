@@ -124,9 +124,7 @@ def _verify_reusable_checkpoint(
                 f"{model_name} Hugging Face model revision is not the verified revision."
             )
         if summary_model.get("checkpoint_revision") != resolved_revision:
-            raise ValueError(
-                f"{model_name} run summary records a different model revision."
-            )
+            raise ValueError(f"{model_name} run summary records a different model revision.")
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
         if history.get("selection_metric") != "validation_pr_auc" or history.get(
             "best_epoch"
