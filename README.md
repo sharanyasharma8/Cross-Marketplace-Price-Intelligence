@@ -143,7 +143,7 @@ The resumable nine-cell workflow is in progress. No complete classical empirical
 
 ## Current integration and evidence status
 
-PRs #7 (data foundation), #12 (shared contracts), #8 (retrieval/resolution) and #9 (Transformer integration) are merged into integration/end-to-end-v1. PR #10 (classical integration) remains open and draft; its exact-head CI is green, but its nine-cell empirical workflow is not complete and the branch still needs reconciliation with the latest integration head. PR #2 remains open and draft against main.
+PRs #7 (data foundation), #12 (shared contracts), #8 (retrieval/resolution) and #9 (Transformer integration) are merged into integration/end-to-end-v1. PR #6 is closed as superseded; its unique Transformer training workflow is retained for manual dispatch only. PR #10 (classical integration) remains open and draft; its exact-head CI is green, but its nine-cell empirical workflow is not complete and the branch still needs reconciliation with the latest integration head. PR #2 remains open and draft against main.
 
 The integration CI validates offline interfaces, formatting, types and regression tests. These checks do not establish official benchmark performance. The WDC Products 27-cell investigation is a data-integrity assessment, not a 27-cell performance benchmark. The WDC Block metrics use a derived query-disjoint population. Transformer report recovery is a report-generation repair, not a new model experiment.
 

@@ -57,7 +57,7 @@ Keep PR #2 draft until the classical integration and final evidence checks are c
 - PR #1: closed unmerged. All changed paths are present in the current integration tree through newer retrieval/resolution and price-intelligence code.
 - PR #3: closed unmerged. All changed paths are present in the current tree through the newer classical implementation. Empirical classical completion is separate and remains open.
 - PR #5: closed unmerged. All changed paths are present in the current tree through the WDC Block implementation and report.
-- PR #6: all model/config/script/test paths are present through PR #9. Its only unique path was .github/workflows/train-transformer.yml; this update migrates that workflow to integration as manual-dispatch-only. After the refreshed exact-head CI passes, close PR #6 as superseded. This workflow does not run automatically on integration pushes.
+- PR #6: all model/config/script/test paths are present through PR #9. Its only unique path, .github/workflows/train-transformer.yml, was migrated to integration as manual-dispatch-only in commit e759addeeb7a698c3764d2fe6932dd191b11f235. Exact-head CI [48296981536](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48296981536) passed; PR #6 is now closed unmerged as superseded. This workflow does not run automatically on integration pushes.
 
 ## Evidence rules
 
