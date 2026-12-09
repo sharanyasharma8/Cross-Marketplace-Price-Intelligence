@@ -21,17 +21,17 @@ Python frozen dataclasses with explicit type aliases.
 - `MulticlassExample(offer, label, unseen, metadata, source_fields)` represents one
   multiclass example. `label` is kept as a string because the source cluster identifier
   can be numeric; `unseen` remains evaluation metadata.
-- `OfferFeatures(brand, title, description, price, price_currency)` is the only typed
-  predictive representation. Use `offer_to_features(offer, profile="identity")` by
-  default. The `official` profile explicitly adds price and currency.
+- `OfferFeatures(brand, title, description)` is the only typed predictive
+  representation. `identity` is the only supported feature profile. There is no
+  price-bearing `official` feature profile.
 
 ## Leakage boundary
 
 `offer_id`, `product_entity_id` / source `cluster_id`, `pair_id`, labels, `is_hard_negative`,
 `unseen`, split information, source filenames, hashes, and arbitrary `source_fields` are
 metadata. They are not accepted by `OfferFeatures` and are never emitted by
-`offer_to_features`. The identity profile does not contain price or currency. A downstream
-pipeline should consume `OfferFeatures`, not raw source dictionaries.
+`offer_to_features`. The only supported identity profile contains no price or currency. A downstream
+pipeline must consume `OfferFeatures`, not raw source dictionaries.
 
 ## Loading interfaces
 
@@ -41,7 +41,7 @@ from product_resolution.schema import BenchmarkConfig
 from product_resolution.loader import load_pairwise, load_multiclass
 
 config = BenchmarkConfig(
-    task="pairwise", corner_case_percent=80, development_size="small", evaluation="seen"
+    task="pairwise", corner_case_percent=80, development_size="small", evaluation="unseen"
 )
 train = load_pairwise(Path("train.json.gz"), config, split="train")
 ```
@@ -83,7 +83,7 @@ See module docstrings for the acquisition and validation interfaces.
 Once the official archive is downloaded and all three partitions are extracted, run:
 
 ~~~bash
-uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation seen --output-dir reports/data-quality/wdc-80pair-small-seen
+uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation unseen --output-dir reports/data-quality/wdc-80pair-small-unseen
 ~~~
 
 The command loads train, validation and test, validates the split boundary, verifies
@@ -233,5 +233,15 @@ The WDC archive members use training and validation filenames with `small`,
 `medium`, or `large` suffixes. Gold-standard test members use the `*_gs`
 suffix. Test unseen share is encoded as `rnd000un` (seen), `rnd050un`
 (half-seen), or `rnd100un` (unseen). The resolver also accepts simple fixture
-names such as `train_small.jsonl`, `val_small.jsonl`, and `test_seen.jsonl`,
+names such as `train_small.jsonl`, `val_small.jsonl`, and `test_unseen.jsonl`,
 and raises an error rather than guessing when no unique match exists.
+
+## Empirical scoring allowlist
+
+The completed source investigation covered all 27 official pairwise configurations (20%, 50% and 80% corner-case levels; small, medium and large development sets; seen, half-seen and unseen modes). Nine unseen configurations passed offer-ID, pair-ID and unordered-pair disjointness checks. All nine seen and all nine half-seen configurations failed because the original source archive members contain source-level cross-partition offer/pair reuse. There were no incomplete cells and the investigation found no loader or pair-ID projection defect.
+
+Only the nine unseen configurations are approved for empirical model scoring. The full 27-cell grid remains a source-integrity profiling and documentation design; it must not be presented as 27 valid model evaluations. Keep the original failed seen/half-seen evidence. Do not filter, drop, regenerate, rewrite or reassign source rows to force an integrity pass.
+
+The per-configuration profiler and matrix investigator can still inspect seen and half-seen archive members to make source defects visible. Their output is data-quality evidence, not model evaluation or permission to score those cells. Use the safe unseen configuration in model, calibration and benchmark examples.
+
+The original 80pair/small/seen observation is retained in the source report for traceability: it recorded four offer IDs shared by validation and the gold-standard file. The later full investigation established that the issue is not limited to that one cell.

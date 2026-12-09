@@ -6,7 +6,7 @@ import re
 import unicodedata
 from html.parser import HTMLParser
 
-from product_resolution.schema import Offer, OfferFeatures
+from product_resolution.schema import FeatureProfile, Offer, OfferFeatures
 
 _SPACE = re.compile(r"\s+")
 _SPACE_BEFORE_PUNCTUATION = re.compile(r"\s+([,;:!?])")
@@ -37,7 +37,6 @@ class _TextExtractor(HTMLParser):
 
 def clean_text(value: str | None) -> str:
     """Remove markup, decode entities, normalize Unicode, and collapse whitespace."""
-
     if value is None:
         return ""
     parser = _TextExtractor()
@@ -50,7 +49,6 @@ def clean_text(value: str | None) -> str:
 
 def canonicalize_offer(offer: Offer) -> Offer:
     """Return a cleaned offer while preserving identifiers and source metadata."""
-
     return Offer(
         offer_id=offer.offer_id,
         brand=clean_text(offer.brand) or None,
@@ -63,24 +61,30 @@ def canonicalize_offer(offer: Offer) -> Offer:
     )
 
 
-def serialize_features(features: OfferFeatures, profile: str = "identity") -> str:
-    """Serialize allow-listed fields; identity excludes price and currency."""
-
-    if profile not in {"identity", "official"}:
-        raise ValueError(f"Unsupported feature profile: {profile}")
-    fields: list[tuple[str, str | None]] = [
+def serialize_features(
+    features: OfferFeatures,
+    profile: FeatureProfile = "identity",
+) -> str:
+    """Serialize only the three identity fields; price/currency are unsupported."""
+    if profile != "identity":
+        raise ValueError("Only the identity feature profile is supported.")
+    fields = (
         ("brand", features.brand),
         ("title", features.title),
         ("description", features.description),
-    ]
-    if profile == "official":
-        fields.extend([("price", features.price), ("priceCurrency", features.price_currency)])
-    return " ".join(
-        f"[COL] {name} [VAL] {clean_text(value)}" for name, value in fields if clean_text(value)
     )
+    serialized_fields: list[str] = []
+    for name, value in fields:
+        cleaned = clean_text(value)
+        if cleaned:
+            serialized_fields.append(f"[COL] {name} [VAL] {cleaned}")
+    return " ".join(serialized_fields)
 
 
-def serialize_pair(left: OfferFeatures, right: OfferFeatures, profile: str = "identity") -> str:
-    """Serialize two feature-safe offers for a pairwise matcher."""
-
+def serialize_pair(
+    left: OfferFeatures,
+    right: OfferFeatures,
+    profile: FeatureProfile = "identity",
+) -> str:
+    """Serialize two identity-only offers for a pairwise matcher."""
     return f"{serialize_features(left, profile)} [SEP] {serialize_features(right, profile)}"

@@ -149,3 +149,7 @@ Remaining risks are limited and explicit: the 18 source configurations remain bl
 ## Review boundary
 
 PR #7 is prepared for review on `integration/account1-data-quality`. This work does not merge PR #7, PR #8, or any branch into `main`. It does not train models, score a test set, or make claims about model performance.
+
+## Shared feature-contract revision after the original focused run
+
+The original focused real-data acceptance run (#1) validated archive provenance, all three unseen partitions, disjointness and the identity projection on the PR #7 revision. At that historical revision, OfferFeatures still had optional price/currency attributes, which were asserted to be None for identity features. PR #12 subsequently tightened the public dataclass itself to exactly brand, title and description. The focused acceptance workflow has therefore been updated to assert exactly those three fields and the absence of price/currency attributes. Its push trigger now includes the integration and shared-contract branches, and manual dispatch is enabled so the stricter schema can be validated with the existing 80pair/small/unseen acceptance without rerunning the 27-cell source investigation.

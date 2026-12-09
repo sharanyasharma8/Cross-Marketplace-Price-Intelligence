@@ -141,7 +141,7 @@ def main() -> None:
     parser.add_argument("--task", required=True, choices=("pairwise", "multiclass"))
     parser.add_argument("--corner-case-percent", required=True, type=int, choices=(20, 50, 80))
     parser.add_argument("--development-size", default="small", choices=("small", "medium", "large"))
-    parser.add_argument("--evaluation", default="seen", choices=("seen", "half-seen", "unseen"))
+    parser.add_argument("--evaluation", default="unseen", choices=("seen", "half-seen", "unseen"))
     parser.add_argument("--split", default="train", choices=("train", "validation", "test"))
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--download-manifest", type=Path)

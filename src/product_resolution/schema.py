@@ -1,4 +1,4 @@
-"""Typed data contract for WDC Products records and predictive features."""
+"""Typed data contract for WDC records and identity-only predictive features."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ TaskType = Literal["pairwise", "multiclass"]
 SplitName = Literal["train", "validation", "test"]
 EvaluationConfig = Literal["seen", "half-seen", "unseen"]
 DevelopmentSize = Literal["small", "medium", "large"]
-FeatureProfile = Literal["identity", "official"]
+FeatureProfile = Literal["identity"]
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class BenchmarkConfig:
     task: TaskType
     corner_case_percent: Literal[20, 50, 80]
     development_size: DevelopmentSize = "small"
-    evaluation: EvaluationConfig = "seen"
+    evaluation: EvaluationConfig = "unseen"
 
     def __post_init__(self) -> None:
         if self.task not in {"pairwise", "multiclass"}:
@@ -38,6 +38,15 @@ class BenchmarkConfig:
         return f"{self.corner_case_percent}{suffix}"
 
 
+def require_approved_empirical_evaluation(config: BenchmarkConfig) -> None:
+    """Reject WDC Products modes with documented source-level split overlap."""
+    if config.task == "pairwise" and config.evaluation != "unseen":
+        raise ValueError(
+            "Only unseen WDC Products configurations are approved for empirical scoring; "
+            "seen and half-seen partitions contain source-level offer/pair overlap."
+        )
+
+
 @dataclass(frozen=True)
 class BenchmarkSplitMetadata:
     """Provenance attached to each loaded split."""
@@ -50,7 +59,7 @@ class BenchmarkSplitMetadata:
 
 @dataclass(frozen=True)
 class Offer:
-    """A single marketplace offer; entity IDs are metadata, never features."""
+    """A marketplace offer; price and identifiers are metadata, never model inputs."""
 
     offer_id: str
     brand: str | None
@@ -88,34 +97,19 @@ class MulticlassExample:
 
 @dataclass(frozen=True)
 class OfferFeatures:
-    """Only these fields may enter a predictive offer representation."""
+    """The only predictive offer representation: brand, title and description."""
 
     brand: str | None
     title: str | None
     description: str | None
-    price: str | None = None
-    price_currency: str | None = None
 
 
 def offer_to_features(offer: Offer, profile: FeatureProfile = "identity") -> OfferFeatures:
-    """Return an explicit allow-list of model features for the selected profile.
-
-    The identity profile excludes price and currency by construction. IDs, labels,
-    cluster IDs, split metadata, and hard-negative metadata are never copied.
-    """
-
-    if profile == "identity":
-        return OfferFeatures(
-            brand=offer.brand,
-            title=offer.title,
-            description=offer.description,
-        )
-    if profile == "official":
-        return OfferFeatures(
-            brand=offer.brand,
-            title=offer.title,
-            description=offer.description,
-            price=offer.price,
-            price_currency=offer.price_currency,
-        )
-    raise ValueError(f"Unsupported feature profile: {profile}")
+    """Return the strict identity allow-list; no other feature profile is supported."""
+    if profile != "identity":
+        raise ValueError("Only the identity feature profile is supported.")
+    return OfferFeatures(
+        brand=offer.brand,
+        title=offer.title,
+        description=offer.description,
+    )

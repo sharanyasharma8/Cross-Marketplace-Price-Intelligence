@@ -62,8 +62,8 @@ The downloader records the source URL, retrieval timestamp, byte size and local 
 After downloading one task archive, validate all three partitions and generate the measured quality report:
 
 ~~~bash
-uv run --no-sync python scripts/validate_wdc.py --task pairwise --corner-case-percent 80 --development-size small --evaluation seen
-uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation seen --output-dir reports/data-quality/wdc-80pair-small-seen
+uv run --no-sync python scripts/validate_wdc.py --task pairwise --corner-case-percent 80 --development-size small --evaluation unseen
+uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation unseen --output-dir reports/data-quality/wdc-80pair-small-unseen
 ~~~
 
 The all-splits report records the archive and partition SHA-256 values, archive/CRC provenance, per-split and aggregate row counts, missingness counts/rates, label distribution, duplicate/conflict diagnostics, and the result of split-integrity checks. The command writes its report even when a post-load integrity check fails, then exits non-zero. It does not fabricate values when source archives are unavailable.
@@ -100,13 +100,19 @@ Dense retrieval uses the separate Transformer bi-encoder interface. It is only a
 
 ## WDC Products Transformer training and pairwise evaluation
 
-Create a JSON manifest containing the paths for one official benchmark configuration:
+The checked-in `config/pairwise_manifest.json` pins the approved `80pair / small / unseen` configuration. First download and extract the official archive:
+
+```bash
+uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+```
+
+The checked-in manifest is:
 
 ```json
 {
-  "train": "data/raw/wdc-products/extracted/80pair/train.json.gz",
-  "validation": "data/raw/wdc-products/extracted/80pair/validation.json.gz",
-  "test": "data/raw/wdc-products/extracted/80pair/test_seen.json.gz"
+  "train": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+  "validation": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+  "test": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz"
 }
 ```
 
@@ -118,7 +124,7 @@ uv run --no-sync python scripts/run_pairwise_experiment.py \
   --model-config configs/models/transformer_wdc_80_small.json \
   --corner-case-percent 80 \
   --development-size small \
-  --evaluation seen \
+  --evaluation unseen \
   --calibration temperature \
   --seed 2026
 ```
@@ -131,7 +137,7 @@ The output report includes benchmark provenance, calibration metrics, decision-p
 
 ## Classical pairwise baselines
 
-The classical implementation includes exact-match rules, word and character TF-IDF, Logistic Regression, Random Forest, XGBoost and interpretable pairwise features. Its runner and configuration support the official WDC Products pairwise benchmark variants. Use validation data for model/threshold selection and the official test partition for final reporting only. The classical models are comparison baselines, not substitutes for the Transformer encoders.
+The classical implementation includes exact-match rules, word and character TF-IDF, Logistic Regression, Random Forest, XGBoost and interpretable pairwise features. The full 27-cell WDC Products design remains available for source-integrity profiling, but the empirical scorer is restricted to the nine unseen configurations approved by the source investigation. Use validation data for model/threshold selection and only the approved unseen test partition for final reporting. The classical models are comparison baselines, not substitutes for the Transformer encoders.
 
 ## Experiment outputs and provenance
 
@@ -146,3 +152,13 @@ Do not report synthetic fixture metrics as official benchmark results. Do not cl
 Automated tests use lightweight synthetic fixtures and offline tiny Transformer modules. They verify interfaces, feature leakage boundaries, training/evaluation separation, calibration, clustering and price aggregation; they do not establish official benchmark performance.
 
 The WDC Block and WDC Products official archives must still be acquired and used to create empirical reports before any real-data performance claim is made. The CI workflow verifies installation, Ruff, strict mypy and the offline test suite on Python 3.11 and 3.12.
+
+## WDC Products evaluation boundary
+
+The completed official-data source investigation profiled all 27 pairwise configurations: nine unseen configurations passed offer/pair disjointness checks, while all nine seen and all nine half-seen configurations failed because the original archive members contain cross-partition offer/pair reuse. The source rows were not filtered, reassigned, regenerated or rewritten. Only the nine unseen configurations (three corner-case levels by three development sizes) are currently approved for empirical model scoring. The complete 27-cell design remains available for source-integrity profiling, not a 27-cell performance claim.
+
+Use the 80pair / small / unseen configuration for empirical workflows. The unseen file path in a manifest must be resolved from the extracted official archive by the loader; do not guess or rename source members. The example manifest uses an explicit placeholder rather than a seen-test filename.
+
+The primary model-facing offer representation contains exactly brand, title and description. Price, currency, offer and pair identifiers, entity IDs, labels, source fields and split metadata remain available only where required for provenance, validation or post-resolution observed-price reporting; they are not predictive inputs.
+
+The latest verified branch heads, experiment outcomes, failed runs and remaining dependencies are tracked in docs/PROJECT_EVIDENCE_STATUS.md. Offline tests establish implementation behaviour, not official benchmark performance.

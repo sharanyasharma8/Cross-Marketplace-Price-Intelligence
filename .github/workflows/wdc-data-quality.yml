@@ -42,7 +42,7 @@ on:
         description: Test evaluation population
         type: choice
         required: true
-        default: seen
+        default: unseen
         options:
           - seen
           - half-seen
@@ -59,8 +59,8 @@ jobs:
       WDC_TASK: ${{ github.event.inputs.task || 'pairwise' }}
       WDC_CORNER_CASE_PERCENT: ${{ github.event.inputs.corner_case_percent || '80' }}
       WDC_DEVELOPMENT_SIZE: ${{ github.event.inputs.development_size || 'small' }}
-      WDC_EVALUATION: ${{ github.event.inputs.evaluation || 'seen' }}
-      REPORT_DIR: reports/data-quality/wdc-${{ github.event.inputs.corner_case_percent || '80' }}-${{ github.event.inputs.task || 'pairwise' }}-${{ github.event.inputs.development_size || 'small' }}-${{ github.event.inputs.evaluation || 'seen' }}
+      WDC_EVALUATION: ${{ github.event.inputs.evaluation || 'unseen' }}
+      REPORT_DIR: reports/data-quality/wdc-${{ github.event.inputs.corner_case_percent || '80' }}-${{ github.event.inputs.task || 'pairwise' }}-${{ github.event.inputs.development_size || 'small' }}-${{ github.event.inputs.evaluation || 'unseen' }}
     steps:
       - uses: actions/checkout@v4
 

@@ -5,13 +5,18 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.sparse import issparse
 
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.normalization import numeric_specs
-from product_resolution.classical.runner import benchmark_configs, run_variant
+from product_resolution.classical.runner import (
+    benchmark_configs,
+    run_variant,
+    select_benchmark_configs,
+)
 from product_resolution.classical.structured import (
     FEATURE_NAMES,
     build_structured_features,
@@ -190,7 +195,7 @@ def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
     assert predictions["model_number"].tolist() == [1, 1]
 
 
-def test_structured_features_cover_missingness_currency_and_specifications() -> None:
+def test_structured_features_are_identity_only_and_ignore_price_currency() -> None:
     pair = _pair(
         "train",
         1,
@@ -202,27 +207,21 @@ def test_structured_features_cover_missingness_currency_and_specifications() -> 
     )
     features = pair_features(pair)
     assert tuple(features) == FEATURE_NAMES
+    assert len(FEATURE_NAMES) == 18
     assert features["brand_missing_left"] == 1.0
     assert features["description_missing_left"] == 1.0
-    assert features["price_currency_compatible"] == 0.0
-    assert features["price_absolute_difference"] == 0.0
-    compatible = pair_features(
-        _pair(
-            "train",
-            2,
-            1,
-            left_price="40",
-            right_price="50",
-            left_currency="USD",
-            right_currency="USD",
-        )
+
+    changed_prices = replace(
+        pair,
+        left=replace(pair.left, price="0.01", price_currency="EUR"),
+        right=replace(pair.right, price="999999.99", price_currency="JPY"),
     )
-    assert compatible["price_currency_compatible"] == 1.0
-    assert compatible["price_absolute_difference"] == 10.0
-    assert numeric_specs("1.5 L") == {"1.5l"}
-    matrix = build_structured_features([pair])
-    assert matrix.shape == (1, len(FEATURE_NAMES))
+    assert pair_features(changed_prices) == features
+    matrix = build_structured_features([pair, changed_prices])
+    assert matrix.shape == (2, len(FEATURE_NAMES))
+    assert np.array_equal(matrix[0], matrix[1])
     assert np.isfinite(matrix).all()
+    assert numeric_specs("1.5 L") == {"1.5l"}
 
 
 def test_tfidf_is_sparse_and_fits_vocabulary_from_training_only() -> None:
@@ -368,3 +367,11 @@ def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
     assert {item.development_size for item in configs} == {"small", "medium", "large"}
     assert {item.evaluation for item in configs} == {"seen", "half-seen", "unseen"}
     assert all(item.task == "pairwise" for item in configs)
+
+
+def test_only_integrity_approved_unseen_configs_are_selected_for_scoring() -> None:
+    selected = select_benchmark_configs()
+    assert len(selected) == 9
+    assert all(config.evaluation == "unseen" for config in selected)
+    with pytest.raises(ValueError, match="only unseen"):
+        select_benchmark_configs(("seen",))

@@ -82,3 +82,52 @@ def test_cluster_metrics_include_offer_ids_in_error_examples():
     assert result["offer_count"] == 3
     assert result["error_examples"]["incorrect_merges"][0]["left_offer_id"] in {"a", "b"}
     assert result["error_examples"]["fragmented_entities"][0]["left_offer_id"] in {"a", "c"}
+
+
+def test_clustering_constraints_ignore_separate_metadata_fields() -> None:
+    left = {
+        "id": "left",
+        "brand": "Acme",
+        "title": "Acme X100 Router 128 GB",
+        "description": "Wi-Fi 7",
+    }
+    right = {
+        "id": "right",
+        "brand": "Acme",
+        "title": "Acme X200 Router 256 GB",
+        "description": "Wi-Fi 7",
+    }
+    baseline = compatibility_conflicts(left, right)
+    assert "model_number" in baseline
+
+    enriched_left = {
+        **left,
+        "model_number": "SAME-500",
+        "specifications": "500 TB",
+        "attributes": {"capacity": "500 TB"},
+        "capacity": "500 TB",
+        "dimensions": "1x1 mm",
+        "pack_quantity": "10 pack",
+        "configuration": "left",
+        "generation": "left",
+        "product_type": "router",
+        "variant": "left",
+        "price": "0.01",
+        "price_currency": "JPY",
+    }
+    enriched_right = {
+        **right,
+        "model_number": "SAME-500",
+        "specifications": "500 TB",
+        "attributes": {"capacity": "500 TB"},
+        "capacity": "500 TB",
+        "dimensions": "1x1 mm",
+        "pack_quantity": "10 pack",
+        "configuration": "right",
+        "generation": "right",
+        "product_type": "speaker",
+        "variant": "right",
+        "price": "99999",
+        "price_currency": "USD",
+    }
+    assert compatibility_conflicts(enriched_left, enriched_right) == baseline

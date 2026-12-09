@@ -3,7 +3,12 @@
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
-from product_resolution.classical.runner import benchmark_configs, run_benchmark_matrix, run_variant
+from product_resolution.classical.runner import (
+    benchmark_configs,
+    run_benchmark_matrix,
+    run_variant,
+    select_benchmark_configs,
+)
 from product_resolution.classical.structured import FEATURE_NAMES, build_structured_features
 from product_resolution.classical.tfidf import TfidfFeatureBuilder, fit_tfidf_model
 
@@ -19,5 +24,6 @@ __all__ = [
     "fit_xgboost",
     "run_benchmark_matrix",
     "run_variant",
+    "select_benchmark_configs",
     "select_threshold",
 ]

@@ -3,7 +3,7 @@
     "task": "pairwise",
     "corner_case_percent": 80,
     "development_size": "small",
-    "evaluation": "seen"
+    "evaluation": "unseen"
   },
   "model": {
     "model_checkpoint": "distilbert-base-uncased",
