@@ -444,7 +444,8 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
         assert run["timing"]["test_inference_seconds"] >= 0
         assert run["test_milliseconds_per_pair"] >= 0
         assert run["test_pairs_per_second"] is None or run["test_pairs_per_second"] >= 0
-        representative_error_path = variant_dir / model_name / "seed_42" / "representative_errors_for_manual_review.json"
+        seed_dir = variant_dir / model_name / "seed_42"
+        representative_error_path = seed_dir / "representative_errors_for_manual_review.json"
         assert representative_error_path.exists()
         assert (variant_dir / model_name / "seed_42" / "timing.json").exists()
     with (variant_dir / "word_tfidf" / "seed_42" / "predictions.jsonl").open() as stream:

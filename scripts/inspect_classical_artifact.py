@@ -149,7 +149,9 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         manifest_listed = variant in matrix_manifest.get("completed_variants", [])
     all_reasons = reasons + evidence_reasons
     result_json_complete = not reasons
-    partition_hashes = {name: partitions.get(name, {}).get("sha256") for name in ("train", "validation", "test")}
+    partition_hashes = {}
+    for split_name in ("train", "validation", "test"):
+        partition_hashes[split_name] = partitions.get(split_name, {}).get("sha256")
     return {
         "variant": variant,
         "status": (
