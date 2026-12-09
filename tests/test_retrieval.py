@@ -342,3 +342,50 @@ def test_rule_blocker_is_invariant_to_non_identity_metadata() -> None:
     assert [(row["offer_id"], row["score"]) for row in baseline] == [
         (row["offer_id"], row["score"]) for row in altered
     ]
+
+
+def test_reciprocal_rank_fusion_is_deterministic_and_deduplicates_each_list() -> None:
+    from product_resolution.retrieval.fusion import reciprocal_rank_fusion
+
+    first = {"id": "a", "brand": "Acme", "title": "Router X100", "description": "Wi-Fi"}
+    second = {"id": "b", "brand": "Acme", "title": "Router X200", "description": "Wi-Fi"}
+    third = {"id": "c", "brand": "Acme", "title": "Router X300", "description": "Wi-Fi"}
+    lexical = [
+        {"offer_id": "a", "offer": first},
+        {"offer_id": "a", "offer": first},
+        {"offer_id": "b", "offer": second},
+    ]
+    dense = [
+        {"offer_id": "b", "offer": second},
+        {"offer_id": "c", "offer": third},
+        {"offer_id": "a", "offer": first},
+    ]
+    fused = reciprocal_rank_fusion((lexical, dense), constant=10, limit=3)
+    repeated = reciprocal_rank_fusion((lexical, dense), constant=10, limit=3)
+    assert [row["offer_id"] for row in fused] == ["a", "b", "c"]
+    assert [(row["offer_id"], row["score"]) for row in fused] == [
+        (row["offer_id"], row["score"]) for row in repeated
+    ]
+
+
+def test_reciprocal_rank_fusion_rejects_conflicting_snapshots_and_invalid_limits() -> None:
+    import pytest
+
+    from product_resolution.retrieval.fusion import reciprocal_rank_fusion
+
+    first = {"id": "duplicate", "brand": "Acme", "title": "Router X100", "description": "Wi-Fi"}
+    conflicting = {
+        "id": "duplicate",
+        "brand": "Acme",
+        "title": "Router X200",
+        "description": "Wi-Fi",
+    }
+    with pytest.raises(ValueError, match="conflicting identity snapshots"):
+        reciprocal_rank_fusion(
+            ([{"offer": first}], [{"offer": conflicting}]),
+            constant=10,
+        )
+    with pytest.raises(ValueError, match="positive integer"):
+        reciprocal_rank_fusion((), constant=0)
+    with pytest.raises(ValueError, match="positive integer"):
+        reciprocal_rank_fusion((), limit=0)
