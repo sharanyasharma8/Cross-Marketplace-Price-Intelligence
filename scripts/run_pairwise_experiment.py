@@ -11,7 +11,7 @@ from typing import Any
 
 from product_resolution.experiments.pairwise import (
     run_pairwise_experiment,
-    verify_report_manifest,
+    verify_reproducibility_index,
 )
 from product_resolution.loader import load_pairwise
 from product_resolution.models.bi_encoder import TransformerBiEncoder
@@ -412,15 +412,10 @@ def main() -> None:
         run_provenance=run_provenance,
     )
     manifest_path = Path(result["reproducibility_manifest"])
-    reproducibility_manifest = verify_report_manifest(args.output, manifest_path)
-    manifest_sha256 = _file_sha256(manifest_path)
     index_path = args.artifact_dir / "evaluation" / "reproducibility_index.json"
-    integrity_index = json.loads(index_path.read_text(encoding="utf-8"))
-    if (
-        integrity_index.get("report_sha256") != reproducibility_manifest["report_sha256"]
-        or integrity_index.get("manifest_sha256") != manifest_sha256
-    ):
-        raise ValueError("Detached reproducibility index does not match report and manifest bytes.")
+    integrity_index = verify_reproducibility_index(index_path, args.output, manifest_path)
+    reproducibility_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_sha256 = _file_sha256(manifest_path)
     print(
         json.dumps(
             {
