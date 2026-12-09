@@ -436,6 +436,7 @@ def _run_one_model(
         "threshold": threshold,
         "parameters": parameters,
         "class_weight": getattr(model, "class_weight", None),
+        "feature_mode": getattr(model, "feature_mode", None),
         "timing": timing,
         "model_artifact": str(model_path),
     }
@@ -1232,7 +1233,8 @@ def run_benchmark_matrix(
     else:
         aggregates = (
             "exact_match.json",
-            "tfidf_results.json",
+            "word_tfidf_results.json",
+            "character_tfidf_results.json",
             "magellan_results.json",
             "xgboost_results.json",
         )
@@ -1293,7 +1295,8 @@ def run_benchmark_matrix(
     results: dict[str, dict[str, Any]] = {}
     outputs: dict[str, dict[str, Any]] = {
         "exact_match": {},
-        "tfidf_results": {},
+        "word_tfidf_results": {},
+        "character_tfidf_results": {},
         "magellan_results": {},
         "xgboost_results": {},
     }
@@ -1314,7 +1317,8 @@ def run_benchmark_matrix(
         results[variant] = result
         outputs["exact_match"][variant] = result["exact_match"]
         for key, target in (
-            ("tfidf", "tfidf_results"),
+            ("word_tfidf", "word_tfidf_results"),
+            ("character_tfidf", "character_tfidf_results"),
             ("magellan_random_forest", "magellan_results"),
             ("xgboost", "xgboost_results"),
         ):
@@ -1348,7 +1352,8 @@ def run_benchmark_matrix(
             "metric_definitions": METRIC_DEFINITIONS,
             "summary_files": [
                 "exact_match.json",
-                "tfidf_results.json",
+                "word_tfidf_results.json",
+                "character_tfidf_results.json",
                 "magellan_results.json",
                 "xgboost_results.json",
                 str(final_report),
