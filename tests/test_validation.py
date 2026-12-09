@@ -348,7 +348,9 @@ def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
 
 def test_split_overlap_detects_exact_pair_id_reuse() -> None:
     train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None)
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
+    )
     test_row = PairwiseExample(
         train_row.pair_id, train_row.left, train_row.right, train_row.label,
         train_row.is_hard_negative, test_meta, {}
