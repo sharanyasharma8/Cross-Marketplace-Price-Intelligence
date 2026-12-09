@@ -4,8 +4,6 @@ import json
 import pathlib
 import zipfile
 
-import pytest
-
 from scripts.audit_classical_cell_artifacts import (
     AuditError,
     binary,
@@ -16,6 +14,8 @@ from scripts.audit_classical_cell_artifacts import (
     read_json,
     unique_object,
 )
+
+import pytest
 
 
 def test_rejects_duplicate_zip_member_names(tmp_path: pathlib.Path) -> None:
