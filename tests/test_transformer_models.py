@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -12,6 +13,8 @@ import numpy as np
 import pytest
 import torch
 from torch import nn
+
+from scripts import run_pairwise_experiment as pairwise_runner
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.models.bi_encoder import TransformerBiEncoder
@@ -239,6 +242,47 @@ def test_reusable_checkpoint_rejects_architecture_or_training_mismatch(mismatch:
             saved_training_config=saved_training,
             expected_training_config=training,
         )
+
+
+@pytest.mark.parametrize(
+    "tampered_file",
+    (
+        "checkpoint_metadata.json",
+        "transformer_config.json",
+        "training_config.json",
+        "training_history.json",
+        "dataset_provenance.json",
+        "model_state.pt",
+        "backbone_config/config.json",
+        "tokenizer/tokenizer.json",
+    ),
+)
+def test_legacy_checkpoint_reuse_hashes_provenance_and_model_components_before_use(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tampered_file: str,
+) -> None:
+    model_dir = tmp_path / "pairwise_scorer"
+    expected_files = dict(pairwise_runner.LEGACY_WDC_CHECKPOINT_FILE_SHA256["pairwise_scorer"])
+    actual_expected: dict[str, str] = {}
+    for relative_path in expected_files:
+        path = model_dir / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        content = f"verified-checkpoint-file:{relative_path}".encode("utf-8")
+        path.write_bytes(content)
+        actual_expected[relative_path] = hashlib.sha256(content).hexdigest()
+
+    monkeypatch.setitem(
+        pairwise_runner.LEGACY_WDC_CHECKPOINT_FILE_SHA256,
+        "pairwise_scorer",
+        actual_expected,
+    )
+    verified = pairwise_runner._verify_legacy_checkpoint_files(model_dir, "pairwise_scorer")
+    assert verified == actual_expected
+
+    (model_dir / tampered_file).write_bytes(b"modified-after-provenance-verification")
+    with pytest.raises(ValueError, match="checkpoint file hash mismatch"):
+        pairwise_runner._verify_legacy_checkpoint_files(model_dir, "pairwise_scorer")
 
 
 def test_pairwise_resolution_rejects_unconstrained_connected_components(tmp_path: Path) -> None:
