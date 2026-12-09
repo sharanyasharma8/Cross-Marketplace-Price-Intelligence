@@ -143,7 +143,10 @@ def validate_split_overlap(
             if isinstance(row, PairwiseExample)
         }
         if train_keys & other_keys:
-            errors.append(f"{train_name}/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}")
+            errors.append(
+                f"{train_name}/{other_name} pair overlap: "
+                f"{list(train_keys & other_keys)[:5]}"
+            )
     return errors
 
 
