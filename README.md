@@ -55,7 +55,7 @@ Implementation and test completion do not imply strong empirical performance. Se
 
 ## Current evidence at a glance
 
-**Audit timestamp:** 2026-12-09 20:37:18 IST (UTC+05:30)  
+**Audit timestamp:** 2026-12-09 20:39:32 IST (UTC+05:30)  
 **Audited integration tip:** `integration/end-to-end-v1` at `31ae0044990c7ea72ecb0f9b108b4a38357e65dc`. PR #2 remains open and draft.
 
 - The integration tip passed exact-head CI: push run [48299682336](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299682336) and pull-request run [48299694206](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299694206). Both cover Python 3.11/3.12 quality checks; FAISS exact parity passed.
