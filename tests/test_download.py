@@ -299,6 +299,7 @@ def test_extract_archive_rejects_symlink_entries(tmp_path: Path) -> None:
         [("A.txt", b"first", None), ("a.txt", b"second", None)],
         [("parent", b"file", None), ("parent/child.txt", b"child", None)],
         [("parent/child.txt", b"child", None), ("parent", b"file", None)],
+        [("Parent/first.txt", b"first", None), ("parent/second.txt", b"second", None)],
     ],
 )
 def test_extract_archive_rejects_portable_name_collisions_and_file_directory_conflicts(
