@@ -13,8 +13,8 @@ from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import (
-    TransformerModelConfig,
     WDC_PRODUCTS_DISTILBERT_REVISION,
+    TransformerModelConfig,
     validate_reusable_checkpoint_configuration,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
@@ -124,17 +124,28 @@ def _verify_reusable_checkpoint(
             expected_training_config=training_config.__dict__,
         )
         expected_component_hashes = {
-            "backbone_config/config.json": "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6",
-            "tokenizer/special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
-            "tokenizer/tokenizer.json": "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e",
-            "tokenizer/tokenizer_config.json": "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af",
-            "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+            "backbone_config/config.json": (
+                "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
+            ),
+            "tokenizer/special_tokens_map.json": (
+                "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+            ),
+            "tokenizer/tokenizer.json": (
+                "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
+            ),
+            "tokenizer/tokenizer_config.json": (
+                "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
+            ),
+            "tokenizer/vocab.txt": (
+                "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+            ),
         }
         for relative_path, expected_component_hash in expected_component_hashes.items():
             component_path = model_dir / relative_path
             if not component_path.is_file():
                 raise FileNotFoundError(
-                    f"{model_name} reusable checkpoint is missing required component: {component_path}"
+                    f"{model_name} reusable checkpoint is missing required component: "
+                    f"{component_path}"
                 )
             if _file_sha256(component_path) != expected_component_hash:
                 raise ValueError(
