@@ -64,9 +64,7 @@ def test_empirical_pairwise_evaluation_rejects_source_overlapping_modes() -> Non
         require_approved_empirical_evaluation,
     )
 
-    require_approved_empirical_evaluation(
-        BenchmarkConfig("pairwise", 80, "small", "unseen")
-    )
+    require_approved_empirical_evaluation(BenchmarkConfig("pairwise", 80, "small", "unseen"))
     blocked_configs = (
         BenchmarkConfig("pairwise", 80, "small", "seen"),
         BenchmarkConfig("pairwise", 80, "small", "half-seen"),
