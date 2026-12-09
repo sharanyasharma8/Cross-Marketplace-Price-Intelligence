@@ -433,9 +433,7 @@ def test_pipeline_rejects_conflicting_price_snapshot_for_duplicate_offer_id(
         ("seller", "Store A", "Store B"),
     ),
 )
-def test_pipeline_rejects_conflicting_snapshot_reusing_query_id(
-    field, first_value, second_value
-):
+def test_pipeline_rejects_conflicting_snapshot_reusing_query_id(field, first_value, second_value):
     query = {
         "id": "query",
         "brand": "Acme",
@@ -471,9 +469,7 @@ def test_pipeline_rejects_conflicting_snapshot_reusing_query_id(
         ("seller", "Store A", "Store B"),
     ),
 )
-def test_pipeline_rejects_conflicting_typed_offer_snapshots(
-    field, first_value, second_value
-):
+def test_pipeline_rejects_conflicting_typed_offer_snapshots(field, first_value, second_value):
     values = {
         "price": "100",
         "price_currency": "USD",
