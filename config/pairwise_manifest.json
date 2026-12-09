@@ -1,0 +1,5 @@
+{
+  "train": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+  "validation": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+  "test": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz"
+}
