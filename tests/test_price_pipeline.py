@@ -408,9 +408,7 @@ def test_pipeline_rejects_conflicting_price_snapshot_for_duplicate_offer_id(
                 "priceCurrency": "USD",
                 "seller": "Store A",
             }
-            snapshot[field] = (
-                first_value if query["id"] == "query-a" else second_value
-            )
+            snapshot[field] = first_value if query["id"] == "query-a" else second_value
             return [{"offer_id": "shared-candidate", "score": 1.0, "offer": snapshot}][:k]
 
     class AcceptScorer:
