@@ -652,7 +652,11 @@ def _render_comparison_report(
             "",
             "## Runtime and throughput",
             "",
-            "Fit time includes model/vectorizer fitting, validation candidate selection and threshold selection. Inference timing covers model score generation on the full held-out test split; it excludes metric/report writing.",
+            (
+                "Fit time includes model/vectorizer fitting, validation candidate selection "
+                "and threshold selection. Inference timing covers model score generation "
+                "on the full held-out test split; it excludes metric/report writing."
+            ),
             "",
             "| Variant | Method | Fit seconds (mean ± sample SD) | Test inference seconds | Test ms/pair | Test pairs/second |",
             "|---|---|---:|---:|---:|---:|",
@@ -669,12 +673,19 @@ def _render_comparison_report(
             )
         for model_name, model_result in result["models"].items():
             summary = model_result["summary"]
+            timing_cells = [
+                _format_metric(
+                    summary[key]["mean"], summary[key]["std"]
+                )
+                for key in (
+                    "fit_seconds",
+                    "inference_seconds",
+                    "test_milliseconds_per_pair",
+                    "test_pairs_per_second",
+                )
+            ]
             lines.append(
-                f"| {variant} | {model_name} | "
-                f"{_format_metric(summary['fit_seconds']['mean'], summary['fit_seconds']['std'])} | "
-                f"{_format_metric(summary['inference_seconds']['mean'], summary['inference_seconds']['std'])} | "
-                f"{_format_metric(summary['test_milliseconds_per_pair']['mean'], summary['test_milliseconds_per_pair']['std'])} | "
-                f"{_format_metric(summary['test_pairs_per_second']['mean'], summary['test_pairs_per_second']['std'])} |"
+                f"| {variant} | {model_name} | " + " | ".join(timing_cells) + " |"
             )
 
     lines.extend(
