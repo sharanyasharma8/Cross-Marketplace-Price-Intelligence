@@ -19,8 +19,8 @@ from product_resolution.classical.runner import (
     run_variant,
     select_benchmark_configs,
 )
-from product_resolution.schema import BenchmarkConfig, PairwiseExample, SplitName
-from product_resolution.validation import raise_for_errors, validate_splits
+from product_resolution.schema import BenchmarkConfig
+from product_resolution.validation import (\n    raise_for_errors,\n    validate_splits,\n)
 
 EXPECTED_MODELS = {
     "word_tfidf",
@@ -450,9 +450,10 @@ def aggregate_shards(
             "model_config": model_config,
         }
     )
+    is_complete = len(completed) == 9 and not missing and not invalid
     manifest: dict[str, Any] = {
         "schema_version": 1,
-        "status": "complete" if len(completed) == 9 and not missing and not invalid else "incomplete",
+        "status": "complete" if is_complete else "incomplete",
         "run_signature": matrix_signature,
         "run_scope": "evaluation_mode_subset",
         "evaluation_modes": ["unseen"],
