@@ -148,7 +148,7 @@ jobs:
               "evaluation": "unseen",
               "test_partition": split_manifest["test"],
               "split_source_sha256": split_manifest["source_sha256"],
-              "test_policy": "test opened once after checkpoint verification; calibration and decision thresholds selected on validation only",
+              "test_policy": "unseen test source hash verified, test opened and scored once after checkpoint verification; calibration and decision thresholds selected on validation only",
               "checkpoint_reuse_evidence": report.get("checkpoint_reuse_evidence"),
           }
           report_path.write_text(
