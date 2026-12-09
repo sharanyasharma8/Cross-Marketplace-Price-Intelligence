@@ -350,6 +350,7 @@ def run_pairwise_experiment(
     training_summary: dict[str, Any] | None = None,
     training_provenance: dict[str, Any] | None = None,
     checkpoint_reuse_evidence: dict[str, Any] | None = None,
+    run_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fit calibration/policy on validation, then evaluate pairwise and resolution paths."""
     if not train or not validation or not test:
@@ -579,6 +580,7 @@ def run_pairwise_experiment(
         "training_summary": training_summary,
         "training_provenance": training_provenance,
         "checkpoint_reuse_evidence": checkpoint_reuse_evidence,
+        "run_provenance": run_provenance,
         "checkpoint_hashes": checkpoint_hashes,
         "calibration": {
             "method": calibration_method,
@@ -654,6 +656,7 @@ def run_pairwise_experiment(
         },
         "training_provenance": serializable["training_provenance"],
         "checkpoint_reuse_evidence": serializable["checkpoint_reuse_evidence"],
+        "run_provenance": serializable["run_provenance"],
         "checkpoint_hashes": serializable["checkpoint_hashes"],
         "calibrator_sha256": _sha256_file(calibration_path),
         "decision_policy_sha256": _sha256_file(policy_path),

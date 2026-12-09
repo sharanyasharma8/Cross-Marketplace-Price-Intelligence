@@ -218,12 +218,26 @@ def main() -> None:
         help="Verified train/validation-only Transformer checkpoint root to reuse.",
     )
     parser.add_argument(
+        "--run-provenance",
+        type=Path,
+        help="Preassembled workflow provenance JSON included before report finalization.",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=Path("reports/metrics/pairwise_resolution.json"),
     )
     args = parser.parse_args()
     setup_logging()
+
+    run_provenance: dict[str, Any] | None = None
+    if args.run_provenance is not None:
+        loaded_run_provenance = json.loads(
+            args.run_provenance.read_text(encoding="utf-8")
+        )
+        if not isinstance(loaded_run_provenance, dict):
+            parser.error("--run-provenance must contain a JSON object.")
+        run_provenance = loaded_run_provenance
 
     manifest: dict[str, Any] = json.loads(args.manifest.read_text(encoding="utf-8"))
     if manifest.get("evaluation") != "unseen":
@@ -303,6 +317,13 @@ def main() -> None:
         scorer = TransformerPairwiseScorer.load_pretrained(args.artifact_dir / "pairwise_scorer")
         checkpoint_base = args.artifact_dir
 
+    # Attach checkpoint evidence to preassembled run metadata before report finalization.
+    if run_provenance is not None:
+        run_provenance = {
+            **run_provenance,
+            "checkpoint_reuse_evidence": checkpoint_reuse,
+        }
+
     # The test partition is opened only after model fitting and checkpoint selection finish.
     test = _load_split(Path(manifest["test"]), benchmark, "test")
     expected_test_sha = manifest.get("source_sha256", {}).get("test")
@@ -331,6 +352,7 @@ def main() -> None:
         training_summary=training_summary,
         training_provenance=training_summary,
         checkpoint_reuse_evidence=checkpoint_reuse,
+        run_provenance=run_provenance,
     )
     manifest_path = Path(result["reproducibility_manifest"])
     reproducibility_manifest = verify_report_manifest(args.output, manifest_path)

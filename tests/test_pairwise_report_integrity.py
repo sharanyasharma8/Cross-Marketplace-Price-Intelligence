@@ -121,6 +121,18 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
         ),
         encoding="utf-8",
     )
+    run_provenance_path = tmp_path / "run-provenance.json"
+    run_provenance_path.write_text(
+        json.dumps(
+            {
+                "git_commit_sha": "synthetic-commit",
+                "github_actions_run_id": "12345",
+                "evaluation": "unseen",
+                "checkpoint_reuse_evidence": "must-be-injected",
+            }
+        ),
+        encoding="utf-8",
+    )
 
     checkpoint_root = tmp_path / "reused-checkpoints"
     for model_name in ("bi_encoder", "pairwise_scorer"):
@@ -174,6 +186,8 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
             str(model_config_path),
             "--checkpoint-root",
             str(checkpoint_root),
+            "--run-provenance",
+            str(run_provenance_path),
             "--artifact-dir",
             str(artifact_dir),
             "--output",
@@ -193,6 +207,9 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
     assert report["checkpoint_reuse_evidence"] == checkpoint_evidence
     assert detached_manifest["training_provenance"] == report["training_provenance"]
     assert detached_manifest["checkpoint_reuse_evidence"] == checkpoint_evidence
+    assert report["run_provenance"]["git_commit_sha"] == "synthetic-commit"
+    assert report["run_provenance"]["checkpoint_reuse_evidence"] == checkpoint_evidence
+    assert detached_manifest["run_provenance"] == report["run_provenance"]
     assert detached_manifest["source_sha256"] == {
         "train": ["approved-train-source-sha256"],
         "validation": ["approved-validation-source-sha256"],

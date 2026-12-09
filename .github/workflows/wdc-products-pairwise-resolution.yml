@@ -94,20 +94,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --name transformer-wdc-80-small-48116085488 \
             --dir artifacts/pretrained
-      - name: Verify checkpoint provenance and run unseen-only calibration and evaluation
-        run: |
-          uv run --no-sync python scripts/run_pairwise_experiment.py \
-            --manifest data/wdc_products_80_small_pairwise_manifest.json \
-            --model-config configs/models/transformer_wdc_80_small.json \
-            --corner-case-percent 80 \
-            --development-size small \
-            --evaluation unseen \
-            --calibration temperature \
-            --seed 42 \
-            --artifact-dir artifacts/transformer/wdc_80_small \
-            --checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small \
-            --output reports/metrics/wdc_products_pairwise_resolution.json
-      - name: Record run, archive, configuration and source provenance
+      - name: Assemble run, archive, configuration and source provenance before report finalization
         run: |
           python - <<'PY'
           import hashlib
@@ -122,8 +109,6 @@ jobs:
                       digest.update(chunk)
               return digest.hexdigest()
 
-          report_path = Path("reports/metrics/wdc_products_pairwise_resolution.json")
-          report = json.loads(report_path.read_text(encoding="utf-8"))
           source_paths = [
               "scripts/run_pairwise_experiment.py",
               "src/product_resolution/experiments/pairwise.py",
@@ -137,6 +122,7 @@ jobs:
               "src/product_resolution/resolution/constraints.py",
               "src/product_resolution/resolution/graph_builder.py",
               "src/product_resolution/price_intelligence/aggregation.py",
+              ".github/workflows/wdc-products-pairwise-resolution.yml",
               "configs/models/transformer_wdc_80_small.json",
               "data/wdc_products_80_small_pairwise_manifest.json",
           ]
@@ -145,7 +131,7 @@ jobs:
           )
           split_manifest_path = Path("data/wdc_products_80_small_pairwise_manifest.json")
           split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
-          report["run_provenance"] = {
+          run_provenance = {
               "git_commit_sha": os.environ.get("GITHUB_SHA"),
               "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
               "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
@@ -158,13 +144,28 @@ jobs:
               "test_partition": split_manifest["test"],
               "split_source_sha256": split_manifest["source_sha256"],
               "test_policy": "unseen test source hash verified, test opened and scored once after checkpoint verification; calibration and decision thresholds selected on validation only",
-              "checkpoint_reuse_evidence": report.get("checkpoint_reuse_evidence"),
           }
-          report_path.write_text(
-              json.dumps(report, indent=2, allow_nan=False) + "\n",
+          output_path = Path("data/wdc_products_80_small_run_provenance.json")
+          output_path.write_text(
+              json.dumps(run_provenance, indent=2, allow_nan=False) + "\n",
               encoding="utf-8",
           )
+          print(json.dumps(run_provenance, indent=2))
           PY
+      - name: Verify checkpoint provenance and run unseen-only calibration and evaluation
+        run: |
+          uv run --no-sync python scripts/run_pairwise_experiment.py \
+            --manifest data/wdc_products_80_small_pairwise_manifest.json \
+            --model-config configs/models/transformer_wdc_80_small.json \
+            --corner-case-percent 80 \
+            --development-size small \
+            --evaluation unseen \
+            --calibration temperature \
+            --seed 42 \
+            --artifact-dir artifacts/transformer/wdc_80_small \
+            --checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small \
+            --run-provenance data/wdc_products_80_small_run_provenance.json \
+            --output reports/metrics/wdc_products_pairwise_resolution.json
       - name: Upload WDC Products pairwise and clustering evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -174,6 +175,7 @@ jobs:
             reports/metrics/wdc_products_pairwise_resolution.json
             data/raw/wdc-products/download_manifest.json
             data/wdc_products_80_small_pairwise_manifest.json
+            data/wdc_products_80_small_run_provenance.json
             artifacts/transformer/wdc_80_small
           if-no-files-found: warn
           retention-days: 30
