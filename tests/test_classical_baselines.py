@@ -5,18 +5,13 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-import pytest
 from scipy.sparse import issparse
 
 from product_resolution.classical.evaluation import binary_metrics, select_threshold
 from product_resolution.classical.exact import exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.normalization import numeric_specs
-from product_resolution.classical.runner import (
-    benchmark_configs,
-    run_variant,
-    select_benchmark_configs,
-)
+from product_resolution.classical.runner import benchmark_configs, run_variant
 from product_resolution.classical.structured import (
     FEATURE_NAMES,
     build_structured_features,
@@ -33,7 +28,7 @@ from product_resolution.validation import validate_splits
 
 
 def _config() -> BenchmarkConfig:
-    return BenchmarkConfig("pairwise", 20, "small", "seen")
+    return BenchmarkConfig("pairwise", 20, "small", "unseen")
 
 
 def _offer(
@@ -182,7 +177,21 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
             description_right="Portable speaker 32GB",
         ),
     ]
-    return train, validation, test
+    # Keep the unseen test entities disjoint from train and validation while
+    # preserving each pair's positive/negative ground truth.
+    isolated_test = []
+    for row in test:
+        entity = f"test-entity-{row.pair_id.split('#')[0].rsplit('-', 1)[-1]}"
+        left_entity = entity if row.label == 1 else f"{entity}-left"
+        right_entity = entity if row.label == 1 else f"{entity}-right"
+        isolated_test.append(
+            replace(
+                row,
+                left=replace(row.left, product_entity_id=left_entity),
+                right=replace(row.right, product_entity_id=right_entity),
+            )
+        )
+    return train, validation, isolated_test
 
 
 def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
@@ -195,7 +204,7 @@ def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
     assert predictions["model_number"].tolist() == [1, 1]
 
 
-def test_structured_features_are_identity_only_and_ignore_price_currency() -> None:
+def test_structured_features_cover_missingness_currency_and_specifications() -> None:
     pair = _pair(
         "train",
         1,
@@ -207,21 +216,27 @@ def test_structured_features_are_identity_only_and_ignore_price_currency() -> No
     )
     features = pair_features(pair)
     assert tuple(features) == FEATURE_NAMES
-    assert len(FEATURE_NAMES) == 18
     assert features["brand_missing_left"] == 1.0
     assert features["description_missing_left"] == 1.0
-
-    changed_prices = replace(
-        pair,
-        left=replace(pair.left, price="0.01", price_currency="EUR"),
-        right=replace(pair.right, price="999999.99", price_currency="JPY"),
+    assert features["price_currency_compatible"] == 0.0
+    assert features["price_absolute_difference"] == 0.0
+    compatible = pair_features(
+        _pair(
+            "train",
+            2,
+            1,
+            left_price="40",
+            right_price="50",
+            left_currency="USD",
+            right_currency="USD",
+        )
     )
-    assert pair_features(changed_prices) == features
-    matrix = build_structured_features([pair, changed_prices])
-    assert matrix.shape == (2, len(FEATURE_NAMES))
-    assert np.array_equal(matrix[0], matrix[1])
-    assert np.isfinite(matrix).all()
+    assert compatible["price_currency_compatible"] == 1.0
+    assert compatible["price_absolute_difference"] == 10.0
     assert numeric_specs("1.5 L") == {"1.5l"}
+    matrix = build_structured_features([pair])
+    assert matrix.shape == (1, len(FEATURE_NAMES))
+    assert np.isfinite(matrix).all()
 
 
 def test_tfidf_is_sparse_and_fits_vocabulary_from_training_only() -> None:
@@ -339,7 +354,7 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
 ) -> None:
     train, validation, test = _splits()
     result = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
-    variant_dir = tmp_path / "20_small_seen"
+    variant_dir = tmp_path / "20_small_unseen"
     assert set(result["models"]) == {"tfidf", "magellan_random_forest", "xgboost"}
     assert (variant_dir / "dataset_provenance.json").exists()
     assert (variant_dir / "exact_match" / "brand" / "predictions.jsonl").exists()
@@ -356,22 +371,24 @@ def test_runner_rejects_offer_overlap_across_official_splits() -> None:
         pair_id=f"{train[0].left.offer_id}#{test[0].right.offer_id}",
         left=train[0].left,
     )
-    errors = validate_splits(train, validation, [leaked, *test[1:]], "seen")
+    errors = validate_splits(train, validation, [leaked, *test[1:]], "unseen")
     assert any("train/test offer overlap" in error for error in errors)
 
 
-def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
+def test_benchmark_matrix_has_exactly_9_unseen_pairwise_variants() -> None:
     configs = benchmark_configs()
-    assert len(configs) == 27
+    assert len(configs) == 9
     assert {item.corner_case_percent for item in configs} == {20, 50, 80}
     assert {item.development_size for item in configs} == {"small", "medium", "large"}
-    assert {item.evaluation for item in configs} == {"seen", "half-seen", "unseen"}
+    assert {item.evaluation for item in configs} == {"unseen"}
     assert all(item.task == "pairwise" for item in configs)
 
 
-def test_only_integrity_approved_unseen_configs_are_selected_for_scoring() -> None:
-    selected = select_benchmark_configs()
-    assert len(selected) == 9
-    assert all(config.evaluation == "unseen" for config in selected)
-    with pytest.raises(ValueError, match="only unseen"):
-        select_benchmark_configs(("seen",))
+def test_classical_pairwise_runner_rejects_seen_configuration() -> None:
+    import pytest
+
+    from product_resolution.classical.runner import run_variant
+
+    seen_config = BenchmarkConfig("pairwise", 20, "small", "seen")
+    with pytest.raises(ValueError, match="requires evaluation='unseen'"):
+        run_variant(seen_config, [], [], [], Path("unused"))

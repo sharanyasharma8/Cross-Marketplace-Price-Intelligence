@@ -26,6 +26,7 @@ from product_resolution.resolution.clustering import (
 )
 from product_resolution.retrieval.common import get_value, identity_features, offer_id
 from product_resolution.schema import OfferFeatures, PairwiseExample
+from product_resolution.validation import raise_for_errors, validate_splits
 
 FeaturePair = tuple[OfferFeatures, OfferFeatures]
 
@@ -104,6 +105,26 @@ def run_pairwise_experiment(
     """
     if not train or not validation or not test:
         raise ValueError("Train, validation and test partitions must all be non-empty.")
+    all_rows = [*train, *validation, *test]
+    if any(row.metadata.config.task != "pairwise" for row in all_rows):
+        raise ValueError("Pairwise resolution accepts only pairwise WDC records.")
+    if any(row.metadata.config.evaluation != "unseen" for row in all_rows):
+        raise ValueError(
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted."
+        )
+    config = train[0].metadata.config
+    if any(row.metadata.config != config for row in all_rows):
+        raise ValueError(
+            "Train, validation and test must use one identical benchmark configuration."
+        )
+    if any(
+        row.metadata.split != split
+        for split, rows in (("train", train), ("validation", validation), ("test", test))
+        for row in rows
+    ):
+        raise ValueError("Pairwise records carry incorrect split metadata.")
+    raise_for_errors(validate_splits(train, validation, test, "unseen"))
     if calibration_method not in {"temperature", "isotonic"}:
         raise ValueError("calibration_method must be 'temperature' or 'isotonic'.")
     if clustering_method not in {
@@ -210,6 +231,16 @@ def run_pairwise_experiment(
         [predicted_entities[offer_id(offer)] for offer in test_offers],
         offer_ids=[offer_id(offer) for offer in test_offers],
     )
+    offer_lookup = {offer_id(offer): offer for offer in test_offers}
+    for error_type in ("incorrect_merges", "fragmented_entities"):
+        for example in clustering["error_examples"][error_type]:
+            for side in ("left", "right"):
+                item_id = example[f"{side}_offer_id"]
+                offer = offer_lookup[item_id]
+                example[f"{side}_offer"] = {
+                    field: get_value(offer, field)
+                    for field in ("brand", "title", "description", "product_type")
+                }
     prices = aggregate_prices(test_offers, entity_ids=predicted_entities)
 
     result = {
@@ -247,7 +278,7 @@ def run_pairwise_experiment(
         },
         "clustering": clustering,
         "resolved_entity_ids": predicted_entities,
-        "historical_price_comparisons": prices,
+        "observed_offer_price_summaries": prices,
         "provenance": {
             "train_source_files": sorted({row.metadata.source_file for row in train}),
             "validation_source_files": sorted({row.metadata.source_file for row in validation}),

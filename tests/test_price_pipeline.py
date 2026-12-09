@@ -43,7 +43,7 @@ def test_price_aggregation_separates_currencies():
     usd = next(row for row in result if row["currency"] == "USD")
     assert usd["minimum_price"] == 10
     assert usd["maximum_price"] == 12
-    assert usd["seller_count"] == 2
+    assert "seller_count" not in usd
 
 
 def test_integrated_pipeline_routes_and_aggregates():
@@ -131,3 +131,247 @@ def test_integrated_pipeline_supports_dense_query_encoder():
     assert result["decisions"]["a"][0]["decision"] == "automatic_match"
     assert result["clustering_metrics"]["offer_count"] == 3
     assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
+
+
+def test_price_parser_rejects_locale_ambiguous_and_malformed_values():
+    assert parse_price("$1,299.50") == 1299.5
+    assert parse_price("10.50 USD") == 10.5
+    assert parse_price("1.234,56") is None
+    assert parse_price(float("inf")) is None
+    assert parse_price(True) is None
+
+
+def test_unknown_currency_and_invalid_prices_are_not_compared():
+    rows = [
+        {"id": "usd-priced", "price": "100", "priceCurrency": "USD"},
+        {"id": "usd-missing", "price": "N/A", "priceCurrency": "USD"},
+        {"id": "currency-missing", "price": "200"},
+    ]
+    result = aggregate_prices(rows, entity_ids={row["id"]: "entity" for row in rows})
+    usd = next(row for row in result if row["currency"] == "USD")
+    unknown = next(row for row in result if row["currency"] is None)
+    assert usd["minimum_price"] == 100.0
+    assert usd["maximum_price"] == 100.0
+    assert usd["missing_or_invalid_price_count"] == 1
+    assert unknown["minimum_price"] is None
+    assert unknown["median_price"] is None
+    assert unknown["comparison_status"] == "not_comparable_missing_or_unknown_currency"
+    assert unknown["inferred"] is False
+    assert unknown["fx_conversion_applied"] is False
+
+
+def test_end_to_end_pipeline_does_not_propagate_transitive_false_match_into_prices():
+    rows = [
+        {
+            "id": "a",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24 256GB",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "b",
+            "cluster_id": "p1",
+            "brand": "Samsung",
+            "title": "Galaxy S24",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "c",
+            "cluster_id": "p2",
+            "brand": "Samsung",
+            "title": "Galaxy S24 512GB",
+            "price": "120",
+            "priceCurrency": "USD",
+        },
+    ]
+
+    class AllCandidates:
+        def search(self, query, k=10):
+            return [
+                {"offer_id": row["id"], "score": 1.0, "offer": row}
+                for row in rows
+                if row["id"] != query["id"]
+            ][:k]
+
+    class ChainScorer:
+        def score_pairs(self, pairs):
+            values = []
+            for left, right in pairs:
+                left_title = left.title or ""
+                right_title = right.title or ""
+                conflict = ("256GB" in left_title and "512GB" in right_title) or (
+                    "512GB" in left_title and "256GB" in right_title
+                )
+                values.append(-5.0 if conflict else 5.0)
+            return values
+
+    result = run_resolution_pipeline(
+        rows,
+        AllCandidates(),
+        ChainScorer(),
+        match_threshold=0.98,
+        reject_threshold=0.1,
+        k=10,
+        scores_are_logits=True,
+        clustering_method="constrained_union_find",
+    )
+    assert result["entity_ids"]["a"] == result["entity_ids"]["b"]
+    assert result["entity_ids"]["c"] != result["entity_ids"]["a"]
+    comparisons = result["price_comparisons"]
+    assert len(comparisons) == 2
+    assert {row["currency"] for row in comparisons} == {"USD"}
+    merged = next(row for row in comparisons if row["entity_id"] == result["entity_ids"]["a"])
+    assert merged["minimum_price"] == 100.0
+    assert merged["maximum_price"] == 110.0
+    assert merged["price_basis"] == "observed_marketplace_offers_only"
+    assert merged["inferred"] is False
+
+
+def test_pipeline_rejects_conflicting_candidate_snapshots_for_same_offer_id():
+    import pytest
+
+    queries = [
+        {"id": "query-a", "brand": "Acme", "title": "Phone"},
+        {"id": "query-b", "brand": "Acme", "title": "Laptop"},
+    ]
+
+    class ConflictingRetriever:
+        def search(self, query, k=10):
+            title = "Acme Phone" if query["id"] == "query-a" else "Acme Laptop"
+            return [
+                {
+                    "offer_id": "shared-candidate",
+                    "score": 1.0,
+                    "offer": {
+                        "id": "shared-candidate",
+                        "brand": "Acme",
+                        "title": title,
+                        "price": "100",
+                        "priceCurrency": "USD",
+                    },
+                }
+            ]
+
+    class Scorer:
+        def score_pairs(self, pairs):
+            return [5.0 for _ in pairs]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            queries,
+            ConflictingRetriever(),
+            Scorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
+def test_observed_price_summaries_do_not_infer_seller_counts_or_price_history():
+    rows = [
+        {
+            "id": "a",
+            "price": "100",
+            "priceCurrency": "USD",
+            "seller": "Store 1",
+            "timestamp": "2024-01-01",
+        },
+        {
+            "id": "b",
+            "price": "120",
+            "priceCurrency": "USD",
+            "seller": "Store 2",
+            "timestamp": "2025-01-01",
+        },
+    ]
+    summaries = aggregate_prices(rows, entity_ids={"a": "entity", "b": "entity"})
+    assert len(summaries) == 1
+    summary = summaries[0]
+    assert summary["price_basis"] == "observed_marketplace_offers_only"
+    assert summary["minimum_price"] == 100.0
+    assert summary["maximum_price"] == 120.0
+    assert summary["median_price"] == 110.0
+    assert summary["inferred"] is False
+    assert summary["fx_conversion_applied"] is False
+    assert "seller_count" not in summary
+    assert "price_change" not in summary
+    assert "historical_price_comparison" not in summary
+
+
+def test_pipeline_adds_only_automatic_matches_to_final_graph():
+    rows = [
+        {
+            "id": "query",
+            "cluster_id": "entity-query",
+            "brand": "Acme",
+            "title": "Acme Phone",
+            "price": "100",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "accepted",
+            "cluster_id": "entity-query",
+            "brand": "Acme",
+            "title": "Acme Phone",
+            "price": "110",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "review",
+            "cluster_id": "entity-review",
+            "brand": "Acme",
+            "title": "Acme Tablet",
+            "price": "200",
+            "priceCurrency": "USD",
+        },
+        {
+            "id": "rejected",
+            "cluster_id": "entity-rejected",
+            "brand": "Other",
+            "title": "Other Camera",
+            "price": "300",
+            "priceCurrency": "USD",
+        },
+    ]
+
+    class ThreeWayRetriever:
+        def search(self, query, k=10):
+            return [{"offer_id": row["id"], "score": 1.0, "offer": row} for row in rows[1:]][:k]
+
+    class ThreeWayScorer:
+        def score_pairs(self, pairs):
+            scores = []
+            for _, right in pairs:
+                if right.title == "Acme Phone":
+                    scores.append(5.0)
+                elif right.title == "Acme Tablet":
+                    scores.append(0.0)
+                else:
+                    scores.append(-5.0)
+            return scores
+
+    result = run_resolution_pipeline(
+        [rows[0]],
+        ThreeWayRetriever(),
+        ThreeWayScorer(),
+        match_threshold=0.9,
+        reject_threshold=0.1,
+        k=10,
+        scores_are_logits=True,
+        clustering_method="constrained_union_find",
+    )
+    outcomes = {row["offer_id"]: row["decision"] for row in result["decisions"]["query"]}
+    assert outcomes == {
+        "accepted": "automatic_match",
+        "review": "manual_review",
+        "rejected": "reject",
+    }
+    assert result["match_edges"] == [
+        {"left_id": "accepted", "right_id": "query", "score": result["match_edges"][0]["score"]}
+    ]
+    assert result["entity_ids"]["query"] == result["entity_ids"]["accepted"]
+    assert result["entity_ids"]["review"] != result["entity_ids"]["query"]
+    assert result["entity_ids"]["rejected"] != result["entity_ids"]["query"]

@@ -1,0 +1,179 @@
+name: WDC Products pairwise resolution evaluation
+
+on:
+  push:
+    branches:
+      - account2/retrieval-resolution-hardening-v2
+    paths:
+      - scripts/run_pairwise_experiment.py
+      - configs/models/transformer_wdc_80_small.json
+      - requirements-transformer.lock
+      - requirements-runtime.lock
+      - src/product_resolution/validation.py
+      - src/product_resolution/loader.py
+      - src/product_resolution/models/base.py
+      - src/product_resolution/models/bi_encoder.py
+      - src/product_resolution/models/common.py
+      - src/product_resolution/models/pairwise_scorer.py
+      - src/product_resolution/experiments/pairwise.py
+      - src/product_resolution/calibration/**
+      - src/product_resolution/resolution/**
+      - src/product_resolution/retrieval/**
+      - src/product_resolution/price_intelligence/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pairwise-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked project and development dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+      - name: Install pinned classical runtime
+        run: uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Install pinned PyTorch CPU runtime
+        run: |
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+      - name: Install pinned Transformer dependencies
+        run: uv pip install --python .venv/bin/python --index-url https://pypi.org/simple -r requirements-transformer.lock
+      - name: Download official WDC Products 80pair archive
+        run: uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+      - name: Resolve official split files and write experiment manifest
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json
+          from pathlib import Path
+          from product_resolution.loader import find_split_file
+          from product_resolution.schema import BenchmarkConfig
+
+          config = BenchmarkConfig(
+              task="pairwise",
+              corner_case_percent=80,
+              development_size="small",
+              evaluation="unseen",
+          )
+          data_dir = Path("data/raw/wdc-products/extracted")
+          from product_resolution.loader import file_sha256
+
+          manifest = {
+              "evaluation": "unseen",
+              **{
+                  split: str(find_split_file(data_dir, config, split))
+                  for split in ("train", "validation", "test")
+              },
+          }
+          if "rnd100un" not in Path(manifest["test"]).name.lower():
+              raise SystemExit("Refusing to write a pairwise manifest that is not the unseen rnd100un partition.")
+          manifest["source_sha256"] = {
+              split: file_sha256(Path(manifest[split]))
+              for split in ("train", "validation", "test")
+          }
+          output = Path("data/wdc_products_80_small_pairwise_manifest.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(manifest, indent=2))
+          PY
+      - name: Download verified train/validation-only Transformer checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48116085488 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name transformer-wdc-80-small-48116085488 \
+            --dir artifacts/pretrained
+      - name: Verify checkpoint provenance and run unseen-only calibration and evaluation
+        run: |
+          uv run --no-sync python scripts/run_pairwise_experiment.py \
+            --manifest data/wdc_products_80_small_pairwise_manifest.json \
+            --model-config configs/models/transformer_wdc_80_small.json \
+            --corner-case-percent 80 \
+            --development-size small \
+            --evaluation unseen \
+            --calibration temperature \
+            --seed 42 \
+            --artifact-dir artifacts/transformer/wdc_80_small \
+            --checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small \
+            --output reports/metrics/wdc_products_pairwise_resolution.json
+      - name: Record run, archive, configuration and source provenance
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          def sha256(path):
+              digest = hashlib.sha256()
+              with Path(path).open("rb") as source:
+                  for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          report_path = Path("reports/metrics/wdc_products_pairwise_resolution.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          source_paths = [
+              "scripts/run_pairwise_experiment.py",
+              "src/product_resolution/experiments/pairwise.py",
+              "src/product_resolution/validation.py",
+              "src/product_resolution/loader.py",
+              "src/product_resolution/models/bi_encoder.py",
+              "src/product_resolution/models/pairwise_scorer.py",
+              "src/product_resolution/models/training.py",
+              "src/product_resolution/resolution/cluster_metrics.py",
+              "src/product_resolution/resolution/clustering.py",
+              "src/product_resolution/resolution/constraints.py",
+              "src/product_resolution/resolution/graph_builder.py",
+              "src/product_resolution/price_intelligence/aggregation.py",
+              "configs/models/transformer_wdc_80_small.json",
+              "data/wdc_products_80_small_pairwise_manifest.json",
+          ]
+          archive_manifest = json.loads(
+              Path("data/raw/wdc-products/download_manifest.json").read_text(encoding="utf-8")
+          )
+          split_manifest_path = Path("data/wdc_products_80_small_pairwise_manifest.json")
+          split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
+          report["run_provenance"] = {
+              "git_commit_sha": os.environ.get("GITHUB_SHA"),
+              "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "wdc_products_archive": archive_manifest["archives"]["80pair"],
+              "model_config_sha256": sha256("configs/models/transformer_wdc_80_small.json"),
+              "pairwise_manifest_sha256": sha256(split_manifest_path),
+              "source_file_sha256": {path: sha256(path) for path in source_paths},
+              "model_training_and_checkpoint_selection": "reused verified train/validation-only Transformer checkpoints; checkpoint selection was validation PR-AUC",
+              "evaluation": "unseen",
+              "test_partition": split_manifest["test"],
+              "split_source_sha256": split_manifest["source_sha256"],
+              "test_policy": "unseen test source hash verified, test opened and scored once after checkpoint verification; calibration and decision thresholds selected on validation only",
+              "checkpoint_reuse_evidence": report.get("checkpoint_reuse_evidence"),
+          }
+          report_path.write_text(
+              json.dumps(report, indent=2, allow_nan=False) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Upload WDC Products pairwise and clustering evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-products-pairwise-resolution-evidence
+          path: |
+            reports/metrics/wdc_products_pairwise_resolution.json
+            data/raw/wdc-products/download_manifest.json
+            data/wdc_products_80_small_pairwise_manifest.json
+            artifacts/transformer/wdc_80_small
+          if-no-files-found: warn
+          retention-days: 30
