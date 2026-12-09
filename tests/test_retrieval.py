@@ -261,7 +261,32 @@ def test_dense_index_exact_faiss_matches_numpy_at_deep_k_when_available():
     numpy_results = numpy_index.search(query, k=200, query_id="offer-10")
     assert faiss_index.backend == "faiss_exact"
     assert [row["offer_id"] for row in faiss_results] == [row["offer_id"] for row in numpy_results]
-    assert [row["score"] for row in faiss_results] == [row["score"] for row in numpy_results]
+    for faiss_row, numpy_row in zip(faiss_results, numpy_results, strict=True):
+        assert faiss_row["score"] == pytest.approx(numpy_row["score"], abs=1e-6)
+    repeated_faiss_results = faiss_index.search(query, k=200, query_id="offer-10")
+    assert [row["offer_id"] for row in repeated_faiss_results] == [
+        row["offer_id"] for row in faiss_results
+    ]
+
+
+def test_dense_exact_backends_break_ties_and_filter_blocked_ids_when_faiss_available():
+    import numpy as np
+    import pytest
+
+    pytest.importorskip("faiss")
+    rows = [{"id": value} for value in ("z-offer", "b-offer", "m-offer", "a-offer")]
+    embeddings = np.ones((len(rows), 2), dtype=np.float32)
+    faiss_index = DenseIndex(use_faiss=True, approximate=False).fit(rows, embeddings)
+    numpy_index = DenseIndex(use_faiss=False).fit(rows, embeddings)
+
+    for index in (faiss_index, numpy_index):
+        tied = index.search([1.0, 1.0], k=2)
+        assert [row["offer_id"] for row in tied] == ["a-offer", "b-offer"]
+
+        filtered = index.search(
+            [1.0, 1.0], k=3, query_id="a-offer", exclude_ids={"b-offer"}
+        )
+        assert [row["offer_id"] for row in filtered] == ["m-offer", "z-offer"]
 
 
 def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negatives():

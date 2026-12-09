@@ -100,9 +100,7 @@ uv run --no-sync python scripts/run_wdc_block_small.py \
 
 The runner evaluates word/character TF-IDF, BM25, BM25 with character trigrams and rule blocking. K is selected on validation only. Test retrieval is performed after K is frozen. The report contains Recall@K, pair completeness, mean query recall, MRR, labelled-candidate precision and coverage, reduction ratio, runtime, memory and provenance.
 
-A separate dense/hybrid research track reuses only the verified Transformer bi-encoder and reports its K=50 baseline and validation-controlled K=200 extension in `docs/WDC_BLOCK_DENSE_HYBRID_PROTOCOL.md`. Those results use a deterministic derived query-disjoint population, not the untouched official test split. The 99.5% validation pair-completeness target is not claimed as met unless the run artifact records it.
-
-Do not interpret precision over explicitly labelled candidates as catalogue-wide precision. Unlabelled candidates are unknown, not negatives. The dense/hybrid K=200 work is a supplementary candidate-generation study using a verified bi-encoder; it is reported separately from the original lexical K=50 baseline because it extends the protocol on the same derived population rather than creating a new independent holdout.
+Do not interpret precision over explicitly labelled candidates as catalogue-wide precision. Unlabelled candidates are unknown, not negatives. Dense retrieval is not part of the empirical WDC Block leaderboard because this run did not use a controlled trained encoder.
 
 ## WDC Products Transformer training and evaluation
 

@@ -126,18 +126,19 @@ class DenseIndex:
         if not allowed:
             return []
 
-        if self.index is not None and self.backend == "faiss_exact":
-            _, indices = self.index.search(query, len(self.ids))
-            returned = {
-                int(row_index) for row_index in indices[0] if 0 <= int(row_index) < len(self.ids)
-            }
-            if returned != set(range(len(self.ids))):
-                raise RuntimeError("Faiss exact search did not return the full catalogue.")
-
-        if self.backend in {"numpy_exact", "faiss_exact"}:
-            # Share one score calculation so float32 backend rounding cannot change
-            # deterministic top-K ordering at deeper cutoffs.
-            scores = self.vectors.astype(np.float64) @ query[0].astype(np.float64)
+        if self.backend == "faiss_exact":
+            if self.index is None:
+                raise RuntimeError("The exact Faiss backend is unavailable.")
+            # Retrieve the full catalogue once so ties at the K boundary can be
+            # resolved deterministically by offer ID rather than Faiss row order.
+            scores, indices = self.index.search(query, len(self.ids))
+            ranked = [
+                (int(row_index), float(score))
+                for row_index, score in zip(indices[0], scores[0], strict=True)
+                if 0 <= int(row_index) < len(self.ids) and self.ids[int(row_index)] not in blocked
+            ]
+        elif self.backend == "numpy_exact":
+            scores = self.vectors @ query[0]
             ranked = [(position, float(scores[position])) for position in allowed]
         else:
             if self.index is None:
