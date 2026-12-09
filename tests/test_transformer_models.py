@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import torch
+from scripts import run_pairwise_experiment as pairwise_runner
 from torch import nn
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
@@ -36,7 +37,6 @@ from product_resolution.schema import (
     Offer,
     PairwiseExample,
 )
-from scripts import run_pairwise_experiment as pairwise_runner
 
 
 class TinyTokenizer:
@@ -267,7 +267,7 @@ def test_legacy_checkpoint_reuse_hashes_provenance_and_model_components_before_u
     for relative_path in expected_files:
         path = model_dir / relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
-        content = f"verified-checkpoint-file:{relative_path}".encode("utf-8")
+        content = f"verified-checkpoint-file:{relative_path}".encode()
         path.write_bytes(content)
         actual_expected[relative_path] = hashlib.sha256(content).hexdigest()
 
