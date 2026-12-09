@@ -354,9 +354,7 @@ def validate_expected_partition_reference(expected_source: dict[str, Any]) -> No
         set(cells) == CELLS, "expected partition reference must cover exactly nine unseen cells"
     )
     pins = expected_source.get("archive_pins", {})
-    require(
-        set(pins) == set(ARCHIVES), "expected partition reference archive family set mismatch"
-    )
+    require(set(pins) == set(ARCHIVES), "expected partition reference archive family set mismatch")
     for archive_name, digest in ARCHIVES.items():
         require(
             pins[archive_name].get("sha256") == digest,
