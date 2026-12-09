@@ -14,6 +14,8 @@ from scripts.audit_classical_cell_artifacts import (
     metrics_from_predictions,
     read_json,
     unique_object,
+    verify_expected_partition_provenance,
+    validate_expected_partition_reference,
 )
 
 
@@ -87,3 +89,131 @@ def test_accepts_finite_threshold_and_binary_predictions() -> None:
 def test_unique_object_explicitly_rejects_duplicate_keys() -> None:
     with pytest.raises(AuditError, match="duplicate JSON object key"):
         unique_object([("a", 1), ("a", 2)])
+
+def test_matches_independent_expected_partition_hashes() -> None:
+    archive_sha = "a" * 64
+    partition_sha = {
+        "train": "1" * 64,
+        "validation": "2" * 64,
+        "test": "3" * 64,
+    }
+    expected_cell = {
+        "archive_name": "20pair",
+        "integrity_checks_passed": True,
+        "unseen_membership_passed": True,
+        "test_n": 4500,
+        "test_positive_support": 500,
+        "test_negative_support": 4000,
+        "partitions": {
+            split: {"path": f"canonical/{split}.json.gz", "sha256": digest}
+            for split, digest in partition_sha.items()
+        },
+    }
+    expected_source = {
+        "cells": {"20_small_unseen": expected_cell},
+        "archive_pins": {"20pair": {"sha256": archive_sha, "size_bytes": 1234}},
+    }
+    actual_archive = {"name": "20pair", "sha256": archive_sha, "size_bytes": 1234}
+    actual_partitions = {
+        split: {"path": f"canonical/{split}.json.gz", "sha256": digest}
+        for split, digest in partition_sha.items()
+    }
+    result = verify_expected_partition_provenance(
+        "20_small_unseen", actual_archive, actual_partitions, expected_source
+    )
+    assert result == expected_cell
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("sha256", "f" * 64, "SHA-256 differs"),
+        ("path", "unexpected.json.gz", "path differs"),
+    ],
+)
+def test_rejects_partition_provenance_different_from_independent_reference(
+    field: str, value: str, message: str
+) -> None:
+    archive_sha = "a" * 64
+    expected_cell = {
+        "archive_name": "20pair",
+        "integrity_checks_passed": True,
+        "unseen_membership_passed": True,
+        "test_n": 4500,
+        "test_positive_support": 500,
+        "test_negative_support": 4000,
+        "partitions": {
+            split: {"path": f"canonical/{split}.json.gz", "sha256": f"{i}" * 64}
+            for i, split in enumerate(("train", "validation", "test"), start=1)
+        },
+    }
+    expected_source = {
+        "cells": {"20_small_unseen": expected_cell},
+        "archive_pins": {"20pair": {"sha256": archive_sha, "size_bytes": 1234}},
+    }
+    actual_archive = {"name": "20pair", "sha256": archive_sha, "size_bytes": 1234}
+    actual_partitions = {
+        split: dict(item) for split, item in expected_cell["partitions"].items()
+    }
+    actual_partitions["train"][field] = value
+    with pytest.raises(AuditError, match=message):
+        verify_expected_partition_provenance(
+            "20_small_unseen", actual_archive, actual_partitions, expected_source
+        )
+
+
+def test_rejects_archive_provenance_different_from_independent_reference() -> None:
+    expected_source = {
+        "cells": {
+            "20_small_unseen": {
+                "archive_name": "20pair",
+                "integrity_checks_passed": True,
+                "unseen_membership_passed": True,
+                "test_n": 4500,
+                "test_positive_support": 500,
+                "test_negative_support": 4000,
+                "partitions": {
+                    split: {"path": f"canonical/{split}.json.gz", "sha256": f"{i}" * 64}
+                    for i, split in enumerate(("train", "validation", "test"), start=1)
+                },
+            }
+        },
+        "archive_pins": {"20pair": {"sha256": "a" * 64, "size_bytes": 1234}},
+    }
+    with pytest.raises(AuditError, match="archive SHA-256 differs"):
+        verify_expected_partition_provenance(
+            "20_small_unseen",
+            {"name": "20pair", "sha256": "b" * 64, "size_bytes": 1234},
+            {
+                split: {"path": f"canonical/{split}.json.gz", "sha256": f"{i}" * 64}
+                for i, split in enumerate(("train", "validation", "test"), start=1)
+            },
+            expected_source,
+        )
+
+
+def test_rejects_unexpected_source_investigation_reference() -> None:
+    from scripts.audit_classical_cell_artifacts import CELLS, ARCHIVES
+
+    reference = {
+        "schema_version": 1,
+        "source_investigation": {
+            "workflow_run_id": 999999,
+            "workflow_run_head_sha": "3538db4142fac2c71fcfabb170b5330c766ee375",
+            "artifact_id": 16207807777,
+            "artifact_name": "wdc-pairwise-investigation-40",
+            "artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+            "artifact_size_bytes": 21342847,
+            "zip_crc": "passed",
+            "configuration_count": 27,
+            "unseen_passed_count": 9,
+            "blocked_seen_half_seen_count": 18,
+            "incomplete_configuration_count": 0,
+        },
+        "cells": {cell: {} for cell in CELLS},
+        "archive_pins": {
+            name: {"sha256": digest, "size_bytes": 1} for name, digest in ARCHIVES.items()
+        },
+    }
+    with pytest.raises(AuditError, match="unexpected source investigation run"):
+        validate_expected_partition_reference(reference)
