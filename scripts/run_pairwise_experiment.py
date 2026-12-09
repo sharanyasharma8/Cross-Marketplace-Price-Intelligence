@@ -274,6 +274,8 @@ def _verify_reusable_checkpoint(
         "reused": True,
         "source_workflow_run_id": 48116085488,
         "source_artifact_id": 16198399535,
+        "source_training_commit": "6c36b41d5f6e62c409ef3a6bd89b3b194c92a0ef",
+        "training_run_summary_sha256": _file_sha256(summary_path),
         "historical_training_evaluation_label": config.get("evaluation"),
         "approved_evaluation_for_this_run": "unseen",
         "train_sha256": expected_train,
