@@ -1,7 +1,7 @@
 # Integration sequence and dependency report
 
 **Shared branch:** integration/end-to-end-v1.  
-**Baseline reviewed:** 626c936d837cea4ef05d191d9cbce31b4f8baeea, the PR #9 merge commit.  
+**Current integration head:** 4da0181d5e324d0a252b85b1fe63b783fa8da8a1. PR #10 merged at 430e625117f688b886eee5c1fe4b308f8b178f3e, followed by a synthetic unseen-fixture correction. Current exact-head CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11/3.12.  
 **Final integration PR:** #2, open/draft, targeting main. The current main head is 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main.
 
 ## Completed foundations and domain integrations
@@ -35,14 +35,14 @@ The original comparison [48152872502](https://github.com/sharanyasharma8/Cross-M
 Merged into `integration/end-to-end-v1` at `430e625117f688b886eee5c1fe4b308f8b178f3e`. Source head `48f98111814156afd970c16333fa89bbcba517a1`; merge commit has prior integration head `290af9e04a5eae69ab058ab345d9003de9e6a17d` as first parent and PR #10 head as second parent.
 
 - Exact-head PR #10 CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11/3.12, including Ruff, strict mypy and lightweight regression tests.
-- Current exact-head integration CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) is in progress. Ruff lint/format, mypy and FAISS parity passed; lightweight tests were still running at last inspection.
+- Initial integration CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) failed on a synthetic test fixture incorrectly labelled seen. The fixture was corrected to unseen with disjoint test entities; no production validation rule was changed. Current exact-head CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11/3.12.
 - The merged files provide the validated 27-cell design, unseen-only nine-cell scoring selector, approved archive/partition provenance validation, resumable execution, signed cell manifests, hash-verified artifact aggregation, per-cell workflow, artifact review tooling, metrics/report generation and expanded tests.
 - Only the nine unseen configurations can be scored. The 18 seen/half-seen cells remain blocked.
 - Existing empirical run [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), code head `48f9811...`, passed static/regression checks. Three unseen cells were in progress and six queued; no full aggregate or empirical scorecard is yet verified. It is not a new run created by this integration merge.
 
 ### 6. PR #2: final consolidated verification
 
-PR #2 remains open/draft, with integration/end-to-end-v1 targeting main. Before release:
+PR #2 remains open/draft, with integration/end-to-end-v1 targeting main. The current integration tip passes exact-head CI. Before release:
 1. Complete exact-head CI for merge commit 430e625117f688b886eee5c1fe4b308f8b178f3e and resolve any regression without weakening safeguards.
 2. Complete and verify the existing nine-cell unseen classical empirical workflow; require all artifact hashes and the complete aggregate manifest.
 3. Inspect the in-progress WDC Products evaluation [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) on predecessor head 626c936....

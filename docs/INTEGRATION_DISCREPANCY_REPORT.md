@@ -16,7 +16,7 @@ The official integrity investigation inspected all 27 pairwise configurations. N
 
 PR #10 was merged into `integration/end-to-end-v1` at `430e625117f688b886eee5c1fe4b308f8b178f3e`. Its source head was `48f98111814156afd970c16333fa89bbcba517a1`; PR exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11/3.12 with Ruff, strict mypy and lightweight tests green.
 
-The current integration merge CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) is still running at this snapshot. Ruff lint/format, strict mypy and FAISS parity passed; lightweight test jobs remain in progress.
+The initial merge CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) failed because one synthetic fixture was labelled seen. The fixture was corrected to unseen with disjoint test entities, leaving production validation strict. Exact-head integration CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) then passed on Python 3.11/3.12, including Ruff, mypy, tests and FAISS parity.
 
 The existing unseen empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) belongs to the pre-merge PR #10 code head. It passed static/regression jobs and launched the nine unseen cell jobs. Three were active and six queued at last inspection; no verified complete aggregate or empirical scorecard exists.
 
