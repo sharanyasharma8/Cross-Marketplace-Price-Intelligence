@@ -72,7 +72,7 @@ def _prediction_file_count(path: Path) -> int | None:
         return None
 
 
-def _metric_errors(metrics: Any, context: str) -> list[str]:
+def metric_errors(metrics: Any, context: str) -> list[str]:
     errors: list[str] = []
     if not isinstance(metrics, dict):
         return [f"{context}: metrics are not an object"]
@@ -222,8 +222,8 @@ def validate_variant_result(
     if set(exact) != set(RULE_NAMES):
         errors.append(f"exact-match rules differ from the required set {list(RULE_NAMES)}")
     for rule, entry in exact.items():
-        errors.extend(_metric_errors(entry.get("test"), f"exact:{rule} test"))
-        errors.extend(_metric_errors(entry.get("validation"), f"exact:{rule} validation"))
+        errors.extend(metric_errors(entry.get("test"), f"exact:{rule} test"))
+        errors.extend(metric_errors(entry.get("validation"), f"exact:{rule} validation"))
         if not isinstance(entry.get("error_examples"), list):
             errors.append(f"exact:{rule} is missing actual error examples")
         if not isinstance(entry.get("representative_errors_for_manual_review"), dict):
@@ -244,8 +244,8 @@ def validate_variant_result(
         for run in runs:
             seed = run.get("seed", "unknown")
             context = f"{model_name} seed {seed}"
-            errors.extend(_metric_errors(run.get("test"), f"{context} test"))
-            errors.extend(_metric_errors(run.get("validation"), f"{context} validation"))
+            errors.extend(metric_errors(run.get("test"), f"{context} test"))
+            errors.extend(metric_errors(run.get("validation"), f"{context} validation"))
             if not isinstance(run.get("error_examples"), list):
                 errors.append(f"{context}: actual held-out error examples are missing")
             if not isinstance(run.get("representative_errors_for_manual_review"), dict):
