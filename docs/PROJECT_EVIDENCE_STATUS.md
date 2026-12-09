@@ -1,6 +1,6 @@
 # Project evidence status and release acceptance
 
-**Audit timestamp:** 2026-12-09 20:37:18 IST (UTC+05:30)  
+**Audit timestamp:** 2026-12-09 20:39:32 IST (UTC+05:30)  
 **Repository:** sharanyasharma8/Cross-Marketplace-Price-Intelligence  
 **Integration branch:** integration/end-to-end-v1  
 **Audited integration HEAD:** 31ae0044990c7ea72ecb0f9b108b4a38357e65dc  
@@ -133,7 +133,7 @@ On the single 80pair/small/unseen test population, both models recorded zero pre
 
 ### Classical nine-cell unseen matrix
 
-The canonical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) runs on PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the audited integration HEAD. It remains in progress. Live job inspection at **2026-12-09 20:37:18 IST** showed:
+The canonical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) runs on PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the audited integration HEAD. It remains in progress. Live job inspection at **2026-12-09 20:39:32 IST** showed:
 
 | Cell | State | Uploaded artifact |
 |---|---|---:|
