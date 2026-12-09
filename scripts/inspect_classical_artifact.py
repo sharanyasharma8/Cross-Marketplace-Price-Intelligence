@@ -14,7 +14,6 @@ from product_resolution.classical.shards import (
     verify_cell_directory,
 )
 
-
 LEGACY_MODELS = {"tfidf", "magellan_random_forest", "xgboost"}
 
 
