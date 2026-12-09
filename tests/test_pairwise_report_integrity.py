@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 from scripts import run_pairwise_experiment as runner
+
 import product_resolution.experiments.pairwise as pairwise_experiments
 from product_resolution.experiments.pairwise import (
     verify_reproducibility_index,
