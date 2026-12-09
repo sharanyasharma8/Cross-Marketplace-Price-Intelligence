@@ -91,7 +91,8 @@ def validate_reusable_checkpoint_configuration(
     if metadata_requested_revision == expected_revision:
         if saved != requested:
             raise ValueError(
-                "Saved Transformer architecture configuration does not exactly match the pinned configuration."
+                "Saved Transformer architecture configuration does not exactly match "
+                "the pinned configuration."
             )
         compatibility = "exact_pinned_configuration"
     elif metadata_requested_revision is None:
@@ -99,16 +100,20 @@ def validate_reusable_checkpoint_configuration(
         legacy_requested["revision"] = None
         if saved != legacy_requested:
             raise ValueError(
-                "Legacy null-revision checkpoint differs from the requested architecture configuration."
+                "Legacy null-revision checkpoint differs from the requested "
+                "architecture configuration."
             )
         compatibility = "legacy_null_revision_verified_by_resolved_commit"
     else:
         raise ValueError(
-            "Checkpoint requested_revision is neither the pinned commit nor the approved legacy null value."
+            "Checkpoint requested_revision is neither the pinned commit nor the "
+            "approved legacy null value."
         )
 
     if dict(saved_training_config) != dict(expected_training_config):
-        raise ValueError("Saved Transformer training configuration does not exactly match this run.")
+        raise ValueError(
+            "Saved Transformer training configuration does not exactly match this run."
+        )
     return compatibility
 
 
