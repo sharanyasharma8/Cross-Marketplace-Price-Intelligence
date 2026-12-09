@@ -53,8 +53,8 @@ The following are separate open PR heads, not commits on the integration branch:
 
 | PR | Current head | Exact-head CI | Review outcome |
 |---|---|---|---|
-| [#13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) | `baf6a71705fa12aae8af77feb2f217095a442606` | [48318069623](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48318069623) — Python 3.11/3.12 and FAISS passed | K=200 report recovered from saved JSON; 99.5% validation target still missed |
-| [#15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) | `d39ce62fabb49144af94e389a2dae0ba55272cb6` | [48309424502](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48309424502) — Python 3.11/3.12 and FAISS passed | Hash inconsistency remains open with Account 4 |
+| [#13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) | `bcbd66cf5f99ca7c36fcfbfdbef12158b85b28b1` | [48326719971](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326719971) — FAISS passed; Python 3.11/3.12 quality in progress at audit | K=200 report recovered from saved JSON; 99.5% validation target still missed |
+| [#15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) | `2884afc660b1f1538e6d9f983cc289a70d529ae9` | [48326511837](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326511837) — Python 3.11/3.12 and FAISS passed | Detached-manifest finalization code/test passes; prior benchmark artifact still needs Account 4 hash reconciliation |
 | [#16](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/16) | `e28ed633818b513ab08e8b4034f92c064abd4849` | [48315445410](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48315445410) — Python 3.11/3.12 and FAISS passed | Independent review found a temporary extraction-marker collision; fix requested |
 
 The current integration HEAD remains `31ae0044990c7ea72ecb0f9b108b4a38357e65dc`. These PR-head checks do not change or certify that branch.
@@ -124,21 +124,21 @@ The inspected operating-point result remains negative and must stay visible: Dis
 
 ## Open PR review and ownership
 
-### PR #13 — K=200 WDC Block report recovered; remains separate
+### PR #13 — K=200 WDC Block research and latest branch checks
 
-[PR #13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) remains open and is not part of integration. Current head: `baf6a71705fa12aae8af77feb2f217095a442606`. Exact-head CI [48318069623](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48318069623) passed Python 3.11, Python 3.12 and FAISS exact parity.
+[PR #13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) remains open and not integrated. Current head `bcbd66cf5f99ca7c36fcfbfdbef12158b85b28b1`; exact-head run [48326719971](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326719971) was in progress for Python 3.11/3.12 quality at this audit, while FAISS parity had passed. The immediately preceding head had a formatting-only failure in [48326432633](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326432633); the current commit includes a formatting correction. Earlier-head pass [48318069623] is not current-head acceptance.
 
-The K=200 experiment output was saved in run [48300822777](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777), artifact [16285015934](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777/artifacts/16285015934), and the Markdown report was recovered from the saved JSON rather than by rerunning retrieval. Experiment commit: `0f17ba157555908b5abb808e3371f1c33ebcb472`. The PR records ZIP SHA-256 `9c8b09823b56c10814fadd0eb97690049eef11be6d5b96c56b25bd54b62e1d58` and saved result JSON SHA-256 `9479fd089d09ffb9a534b37d4873da58d05010fe0a8954f84049b9a0e2a7c8dd`.
+The K=200 report was recovered from the saved experiment JSON; retrieval was not rerun to regenerate Markdown. Validation still misses the 99.5% target: lexical/hybrid 130/131 (99.24%), dense 49/131 (37.40%). Derived-test lexical/hybrid 495/497 (99.60%) is from the same query-disjoint derived population as K=50, not a new official holdout. Lexical MRR 0.1389 exceeds hybrid 0.1240. Account 2's protocol and K=50/K=200 reports remain the authoritative technical sources.
 
-The K=200 validation target remained 99.5% and was not reached: lexical and hybrid each recovered 130/131 positives (99.24%); dense NumPy/Faiss recovered 49/131 (37.40%). Lexical and hybrid each recovered 495/497 positives (99.60%) on derived test, but that is the same 993-query derived population used by K=50, not a new independent official holdout. MRR favored lexical (0.1389) over hybrid (0.1240). The K=50 validation target miss also remains visible. See Account 2's protocol and K=50/K=200 reports linked from the evidence register.
+Documentation ownership overlap has been resolved. PR #13's current 11-file changed-path list contains Account 2 technical/research files only and no `README.md` or `docs/PROJECT_EVIDENCE_STATUS.md`. Its PR description should be refreshed by Account 2 when current-head CI completes.
 
-PR #13 changes `README.md` and `docs/PROJECT_EVIDENCE_STATUS.md` in addition to its technical files. That overlaps project-document ownership. Comment [#7554431556](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) requests that Account 2 drop those two project-level files from its branch and retain its owned protocol/reports. Do not combine the conflicting documentation edits.
+### PR #15 — Transformer revision, detached report hash and clustering controls
 
-### PR #15 — Transformer revision/checkpoint and conservative clustering
+[PR #15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) current head `2884afc660b1f1538e6d9f983cc289a70d529ae9` changes nine paths: pinned model config, Account 4's Transformer technical document, checkpoint reuse validation, report finalization and detached-manifest verification, conservative clustering restrictions and regression tests. It verifies immutable model revision and legacy checkpoint metadata, backbone/tokenizer files, rejects connected-components from price-bearing paths, and catches conflicting duplicate-offer snapshots.
 
-[PR #15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15), head `d39ce62fabb49144af94e389a2dae0ba55272cb6`, changes eight files: pinned Transformer config, Account 4-owned model documentation, reusable-checkpoint verification, pairwise and price-bearing pipeline clustering guards, and focused tests. It validates the immutable model revision, narrowly permits the metadata-proven historical null-revision checkpoint, checks backbone/tokenizer hashes, rejects unconstrained connected-components in price-bearing flows, and detects conflicting duplicate-offer snapshots. Exact-head CI [48309424502](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48309424502) passed on Python 3.11/3.12 and FAISS parity.
+Exact-head CI [48326511837](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326511837) passed Python 3.11/3.12 and FAISS parity. The new integrity tests establish that report bytes are finalized before the detached manifest is written and reject post-finalization mutation. No WDC benchmark rerun, training, recalibration, threshold adjustment or test rescore was triggered by this PR.
 
-No benchmark rerun, retraining, recalibration, threshold adjustment or test rescore was triggered by this PR. The prior report still has the hash mismatch: manifest `report_sha256` `4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a` versus final enriched report JSON SHA-256 `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5`. The manifest currently hashes the pre-enrichment payload; Account 4 is correcting and must verify the detached manifest. This blocks release acceptance.
+The historical predecessor-head benchmark artifact still has a manifest digest `4f7fdff9...` different from final report JSON digest `9836ecfb...`. The new code path repairs future report generation but not the existing artifact. Account 4 must independently reconcile the existing report and detached manifest using report-only recovery, without test rescoring. Until that artifact-level check is recorded, reproducibility acceptance remains open. The observed WDC Products result remains zero automatic matches, zero selective pairwise F1 and zero pairwise clustering F1.
 
 ### PR #16 — independent archive extraction review
 
@@ -167,7 +167,7 @@ The documentation PR [#14](https://github.com/sharanyasharma8/Cross-Marketplace-
 - Account 3: `docs/CLASSICAL_UNSEEN_RESULTS.md`, cell verification and the classical aggregate.
 - Account 4: `docs/TRANSFORMER_MODELS.md`, Transformer reproducibility implementation and tests.
 
-Project-level documentation links to owned technical reports; it does not rewrite them. The duplicate README/project-status changes currently present in PR #13 were raised in comment #7554431556 and must be removed before integration.
+Project-level documentation links to owned technical reports rather than rewriting them. The duplicate project-document edits have been removed from PR #13; its current diff contains only Account 2-owned technical/research files.
 
 ## Final release acceptance checklist
 
@@ -182,6 +182,6 @@ All ten gates are mandatory:
 7. [ ] Currency-safe observed-price aggregation and conservative clustering verified in the price-bearing path. PR #15 safeguards are not yet merged.
 8. [ ] Archive extraction hardening independently reviewed; the PR #16 temporary-marker collision must be fixed and regression-tested.
 9. [ ] Exact-head CI rerun on the final integration tip after accepted code changes. Current tip 31ae passed runs 48299682336 and 48299694206.
-10. [ ] All documentation and PR #2 description consistent with current evidence, including removal of PR #13's duplicate project-document edits.
+10. [ ] All documentation and PR #2 description consistent with current evidence. Project docs and PR #2 were refreshed; Account 2/4 should synchronize their PR descriptions to the latest heads/CI and finish report recovery before final review.
 
 **Recommendation: NOT READY for final release review.** CI is green on the current integration tip and on the three separate PR heads, but those branch checks do not close the empirical and review blockers. Keep the WDC Block 99.5% validation-target miss and the WDC Products zero-automatic-match / zero-selective-pairwise-F1 result visible. Do not merge PR #2 into `main`.
