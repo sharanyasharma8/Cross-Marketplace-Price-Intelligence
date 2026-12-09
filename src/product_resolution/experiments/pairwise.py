@@ -23,11 +23,8 @@ from product_resolution.calibration.scalers import IsotonicCalibrator, Temperatu
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.price_intelligence.aggregation import aggregate_prices
 from product_resolution.resolution.cluster_metrics import clustering_metrics
-from product_resolution.resolution.clustering import (
-    complete_linkage,
-    connected_components,
-    constrained_union_find,
-)
+from product_resolution.resolution.clustering import complete_linkage, constrained_union_find
+
 from product_resolution.resolution.graph_builder import build_match_graph
 from product_resolution.retrieval.common import get_value, identity_features, offer_id
 from product_resolution.retrieval.embedding_index import build_embedding_index
@@ -261,7 +258,6 @@ def _retrieval_resolution(
         threshold=float(decision_policy["match_threshold"]),
     )
     cluster_functions = {
-        "connected_components": connected_components,
         "constrained_union_find": constrained_union_find,
         "complete_linkage": complete_linkage,
     }
@@ -362,12 +358,13 @@ def run_pairwise_experiment(
     raise_for_errors(validate_splits(train, validation, test, "unseen"))
     if calibration_method not in {"temperature", "isotonic"}:
         raise ValueError("calibration_method must be 'temperature' or 'isotonic'.")
-    if clustering_method not in {
-        "connected_components",
-        "constrained_union_find",
-        "complete_linkage",
-    }:
-        raise ValueError("Unknown clustering method.")
+    if clustering_method == "connected_components":
+        raise ValueError(
+            "connected_components ignores cross-cluster identity contradictions and is not "
+            "permitted when pairwise results feed automatic price aggregation."
+        )
+    if clustering_method not in {"constrained_union_find", "complete_linkage"}:
+        raise ValueError("Unknown or non-conservative clustering method for price aggregation.")
     if candidate_k < 1:
         raise ValueError("candidate_k must be positive.")
 
@@ -477,7 +474,6 @@ def run_pairwise_experiment(
                 }
             )
     cluster_functions = {
-        "connected_components": connected_components,
         "constrained_union_find": constrained_union_find,
         "complete_linkage": complete_linkage,
     }
