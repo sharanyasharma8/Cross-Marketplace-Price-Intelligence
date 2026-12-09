@@ -33,7 +33,8 @@ TF-IDF vocabularies and IDF statistics are fitted on **training offers only**. V
 ## Model fitting and selection
 
 - **Exact rules:** normalized brand equality, model-number equality, title equality, and combined brand/title equality. Rules are fixed in advance and have no learned threshold.
-- **TF-IDF + logistic regression:** separate word (default unigrams/bigrams) and character (default 3–5 gram) vectorizers per identity field; pair features are field-wise cosine similarity, token Jaccard and normalized edit similarity. Candidate `C` values are selected on validation.
+- **Word-only TF-IDF + logistic regression:** one word analyzer (default unigrams/bigrams) per identity field; pair features are field-wise cosine similarities. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
+- **Character-only TF-IDF + logistic regression:** an independent character analyzer (default 3–5 grams) per identity field; it does not share a vocabulary with the word model. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
 - **Random Forest:** deterministic structured pair features and the configured tree candidate set. `class_weight=balanced_subsample` is the default.
 - **XGBoost:** same identity-only structured features; `scale_pos_weight` is calculated as negative/positive counts from the training labels only. CPU training uses one thread to reduce nondeterminism. Early stopping and candidate selection use validation only.
 
@@ -51,13 +52,25 @@ python scripts/download_wdc.py --dataset 50pair
 python scripts/download_wdc.py --dataset 80pair
 ```
 
-Run the matrix with the three configured seeds:
+The approved empirical protocol uses exactly seeds `42, 123, 2026`. CI executes one independent job per unseen cell, with bounded parallelism and a cache keyed by that cell and the implementation/configuration inputs. A local single-cell execution is:
 
 ```bash
-python scripts/run_classical_benchmarks.py --evaluation-modes unseen
+python scripts/run_classical_benchmark_cell.py --variant 20_small_unseen
 ```
 
-The approved run uses exactly seeds `42, 123, 2026`. No alternative seed set is accepted for the approved empirical experiment.
+The valid `--variant` values are the nine unseen combinations of 20/50/80 and small/medium/large. Each cell is stored below `reports/results/classical_unseen_shards/<variant>/`. A cell writes `variant_results.json`, `variant_progress.json`, the complete model/rule outputs and a `cell_manifest.json` containing SHA-256 and size records for every retained file.
+
+To assemble downloaded cell directories after copying each artifact into its own child directory beneath `cell-artifacts/`:
+
+```bash
+python scripts/aggregate_classical_benchmarks.py \
+  --shard-root cell-artifacts \
+  --output-root reports/classical_unseen \
+  --report-path reports/CLASSICAL_UNSEEN_RESULTS.md \
+  --require-complete
+```
+
+The aggregator accounts for all nine expected cells and the 18 excluded cells. It verifies each cell's manifest signature, all retained file hashes, exact run signature, archive and partition lineage, three required seeds, four learned models, exact-rule outputs, test supports/denominators, validation/test metrics, hard/random-negative diagnostics, timing and representative error exports. It writes an incomplete matrix manifest and removes stale aggregate files/report when any cell is missing or invalid. It writes aggregate JSON and the final Markdown report only after all nine cells pass. A cached cell is reused only when the run signature, required outputs and file hashes validate; an incomplete or corrupt cell is rebuilt independently.
 
 The command defaults to the same approved unseen-only scope. The complete 27-cell Cartesian product remains documented as the benchmark design, but only nine cells are currently eligible for scoring.
 
@@ -76,7 +89,8 @@ Use `--data-dir` and `--output-root` to change the default data and output direc
 A completed matrix writes:
 
 - `exact_match.json`
-- `tfidf_results.json`
+- `word_tfidf_results.json`
+- `character_tfidf_results.json`
 - `magellan_results.json`
 - `xgboost_results.json`
 - `matrix_manifest.json`
@@ -84,7 +98,7 @@ A completed matrix writes:
 
 The comparison report provides an exact-rule and learned-model comparison table for every matrix cell, with per-seed mean and sample standard deviation for learned models. No report with estimated or partial test results is generated.
 
-Each of the nine approved unseen variant directories also contains its dataset provenance (partition file names, SHA-256 hashes and row counts), exact-rule outputs, per-model/per-seed validation and test metrics, predictions, confusion matrices, precision-recall curve data and plots, error examples, hard-vs-random negative diagnostics, model parameters, feature importances where supported, and fitted model artifacts. Keep generated artifacts out of source control unless a project owner specifically approves retaining a small summary report.
+Each of the nine approved unseen cell directories also contains its dataset provenance (partition file names, SHA-256 hashes and row counts), exact-rule outputs, per-model/per-seed validation and test metrics, predictions, confusion matrices, precision-recall curve data and plots, all actual false-positive/false-negative pairs, bounded representative review examples, hard-vs-random negative diagnostics, model parameters, fit/inference timing, feature importances where supported, and fitted model artifacts. The independent TF-IDF models are named `word_tfidf` and `character_tfidf`; RF and XGBoost retain the same identity-only feature boundary. Keep generated artifacts out of source control unless a project owner specifically approves retaining a small summary report.
 
 ## Metric definitions and denominators
 
