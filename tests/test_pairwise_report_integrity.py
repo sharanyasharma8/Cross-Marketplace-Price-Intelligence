@@ -249,3 +249,24 @@ def test_detached_manifest_rejects_report_bytes_changed_after_finalization(tmp_p
     report_path.write_bytes(report_bytes + b" ")
     with pytest.raises(ValueError, match="does not match"):
         verify_report_manifest(report_path, manifest_path)
+
+def test_wdc_actions_workflow_passes_provenance_before_finalization_without_rewriting_report() -> None:
+    workflow_path = (
+        Path(__file__).resolve().parents[1]
+        / ".github"
+        / "workflows"
+        / "wdc-products-pairwise-resolution.yml"
+    )
+    workflow = workflow_path.read_text(encoding="utf-8")
+
+    provenance_step = workflow.index(
+        "Assemble run, archive, configuration and source provenance before report finalization"
+    )
+    runner_step = workflow.index(
+        "Verify checkpoint provenance and run unseen-only calibration and evaluation"
+    )
+    assert provenance_step < runner_step
+    assert "--run-provenance data/wdc_products_80_small_run_provenance.json" in workflow
+    assert "report_path.write_text(" not in workflow
+    assert 'report["run_provenance"]' not in workflow
+
