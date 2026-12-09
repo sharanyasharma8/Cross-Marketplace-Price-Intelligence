@@ -283,9 +283,7 @@ def test_dense_exact_backends_break_ties_and_filter_blocked_ids_when_faiss_avail
         tied = index.search([1.0, 1.0], k=2)
         assert [row["offer_id"] for row in tied] == ["a-offer", "b-offer"]
 
-        filtered = index.search(
-            [1.0, 1.0], k=3, query_id="a-offer", exclude_ids={"b-offer"}
-        )
+        filtered = index.search([1.0, 1.0], k=3, query_id="a-offer", exclude_ids={"b-offer"})
         assert [row["offer_id"] for row in filtered] == ["m-offer", "z-offer"]
 
 
