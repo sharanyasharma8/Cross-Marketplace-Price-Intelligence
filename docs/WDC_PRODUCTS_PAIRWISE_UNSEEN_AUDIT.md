@@ -73,4 +73,88 @@ General `BenchmarkConfig` and multiclass benchmark schema remain expressive; thi
 
 ## Controlled unseen evaluation evidence
 
-The corrected workflow writes its run ID, source archive manifest, exact train/validation/test source hashes, checkpoint reuse evidence, validation-selected calibration and decision policy, one-pass test results, clustering metrics and currency-separated observed-price summaries into the evidence artifact. This section is to be completed from that workflow artifact; the invalid seen run is not a substitute.
+The model scoring and clustering stages completed using the unseen test partition. This is the reportable test evaluation:
+
+- Workflow run: [48284757464](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464)
+- Evidence artifact: [wdc-products-pairwise-resolution-evidence, ID 16274685675](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464/artifacts/16274685675)
+- Artifact SHA-256: `a20751b3f36610eb1adc5987f42cd7dddf357bade73c045fca105fc8e7dd221b`
+- Code revision evaluated: `fa6f9eda99c6e42cf781a5e23920b63b102ca8a3`
+- WDC Products 80pair archive: 21,985,075 bytes; SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`
+- Pairwise task: 80% corner cases, small development set, unseen evaluation.
+- Train / validation / test: 2,500 / 2,500 / 4,500 pair rows; test covers 1,000 distinct offers.
+
+### Exact split provenance
+
+| Partition | Source file | SHA-256 |
+|---|---|---|
+| Train | `wdcproducts80cc20rnd000un_train_small.json.gz` | `1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6` |
+| Validation | `wdcproducts80cc20rnd000un_valid_small.json.gz` | `892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8` |
+| Test | `wdcproducts80cc20rnd100un_gs.json.gz` | `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297` |
+
+The output JSON records the exact source hashes and file names. All train/test, validation/test and train/validation overlaps were zero for offer IDs, pair IDs and unordered pairs in the separate classical TF-IDF unseen audit. The Transformer loader's strict unseen split validator also ran before scoring.
+
+### Validation-only calibration and policy selection
+
+The reused pairwise scorer was calibrated with temperature scaling. The decision policy was selected using validation predictions only:
+
+| Validation-selected item | Value |
+|---|---:|
+| Calibration method | Temperature |
+| Validation Brier score | 0.16665 |
+| Validation log loss | 0.49011 |
+| Validation expected calibration error | 0.19737 |
+| Reject threshold | 0.50817098 |
+| Automatic-match threshold | 1.00000000 |
+| Validation pairs | 2,500 |
+| Validation false positives / false negatives | 0 / 70 |
+| Validation manual-review count / rate | 995 / 39.8% |
+| Validation policy cost per pair | 0.1275 |
+| Threshold candidates tested | 101 |
+
+Cost assumptions were false positive = 5.0, false negative = 1.0 and manual review = 0.25. The validation procedure selected an automatic-match threshold of 1.0 to avoid false positives. This is a deliberately conservative, high-review policy; it did not produce a useful automatic-match operating point on the held-out test.
+
+### Held-out unseen test result
+
+| Test measurement | Value |
+|---|---:|
+| Pair rows | 4,500 |
+| Positive / negative pairs | 500 / 4,000 |
+| Temperature-calibrated Brier score | 0.20150 |
+| Temperature-calibrated log loss | 0.57433 |
+| Expected calibration error | 0.30896 |
+| Automatic matches | 0 |
+| Manual-review decisions | 1,861 |
+| Reject decisions | 2,639 |
+| Selective precision / recall / F1 | 0 / 0 / 0 |
+| Decision coverage (as reported by the evaluator) | 58.64% |
+
+No test-set choice was used to change the calibration method, thresholds, cost assumptions or checkpoint. The policy selected on validation simply produced no accepted automatic matches on test. The zero selective metrics therefore mean there were no automatic matches to credit; they must not be presented as evidence of a high-performing matcher.
+
+### Entity clustering
+
+Only accepted automatic-match edges are passed to clustering. With zero automatic-match edges, constrained union-find retained all offers as singletons:
+
+| Clustering measurement | Value |
+|---|---:|
+| Offers | 1,000 |
+| True entities | 500 |
+| Predicted clusters | 1,000 |
+| B-cubed precision / recall / F1 | 1.0000 / 0.5000 / 0.6667 |
+| Pairwise precision / recall / F1 | 0 / 0 / 0 |
+| True-positive / false-positive / false-negative pairs | 0 / 0 / 500 |
+
+The perfect B-cubed precision is a singleton-clustering consequence, not a successful resolution result. Recall is only 0.5 because duplicate offers were not merged. The pairwise clustering scores are zero.
+
+### Observed-price output
+
+The output contains 1,000 entity/currency summary groups and 42 explicit currency codes. This reflects the fact that every offer remained a singleton cluster, with each offer summarized only under its own declared currency. The aggregation reports observed marketplace offer prices, not live quotes; it does not perform FX conversion or infer prices.
+
+### Workflow status and provenance correction
+
+The test metrics JSON was written and uploaded. The Actions job subsequently failed in its post-evaluation provenance-enrichment step with `KeyError: 'test'`: that step read the archive download manifest as though it contained the pairwise split's test path and source hashes. The `test` path and `source_sha256` belong to `data/wdc_products_80_small_pairwise_manifest.json`, not the download manifest.
+
+The workflow was corrected to read the unseen test path and all split hashes from that generated pairwise manifest (commit `90ba5f9c29deec4312ecb3b84bd1654973e48152`). This reporting correction does not rescore the test set. The downloaded artifact from run 48284757464 remains the primary scored evidence; duplicate workflow attempts caused by intervening source/style commits were not used for model selection or result selection.
+
+### Interpretation
+
+The unseen data partition and checkpoint provenance are valid. The evaluation is complete as an experiment, but its operational outcome is weak: the validation-only policy accepted zero test matches and entity resolution did not consolidate duplicates. The result demonstrates that the current trained pairwise scorer plus conservative policy is not ready to serve as an automatic product resolver. Do not tune from the test outputs; any subsequent operating-policy development must use validation or a new independent evaluation population.
