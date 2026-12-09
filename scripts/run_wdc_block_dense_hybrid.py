@@ -56,6 +56,7 @@ else:
         _split_label_counts,
     )
 
+EXPECTED_ARCHIVE_SHA256 = "dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88"
 TRAIN_SHA256 = "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6"
 VALIDATION_SHA256 = "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8"
 BI_ENCODER_WEIGHTS_SHA256 = "d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7"
@@ -71,6 +72,19 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _verify_official_archive(archive_path: Path, source_manifest: dict[str, Any]) -> None:
+    """Fail closed unless the downloaded bytes match the pinned official WDC Block archive."""
+    if archive_path.name != EXPECTED_ARCHIVE or source_manifest.get("source_url") != EXPECTED_SOURCE_URL:
+        raise ValueError("Downloaded WDC Block archive does not match the canonical source.")
+    actual_sha256 = _sha256(archive_path)
+    if (
+        actual_sha256 != EXPECTED_ARCHIVE_SHA256
+        or source_manifest.get("sha256") != EXPECTED_ARCHIVE_SHA256
+        or source_manifest.get("archive_size_bytes") != archive_path.stat().st_size
+    ):
+        raise ValueError("Downloaded WDC Block archive does not match the pinned SHA-256 and size.")
 
 
 def _clean_text(value: Any) -> str | None:
@@ -363,11 +377,7 @@ def run(
             force=False,
         )
         source_verification = "official_download"
-        if (
-            archive_path.name != EXPECTED_ARCHIVE
-            or source_manifest.get("source_url") != EXPECTED_SOURCE_URL
-        ):
-            raise ValueError("Downloaded WDC Block archive does not match the canonical source.")
+        _verify_official_archive(archive_path, source_manifest)
     else:
         archive_path = archive
         source_manifest = {
