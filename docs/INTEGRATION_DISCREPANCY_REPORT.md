@@ -28,15 +28,18 @@ This is one unseen configuration, not a complete nine-cell result. Do not infer 
 
 **Action:** rebase while preserving Account 2's newer domain implementation, rerun exact-head CI, and retain both the poor empirical result and checkpoint provenance qualification.
 
-## P1 — PR #10 strict typing and empirical matrix still unresolved
+## P1 — PR #10 three failing tests and incomplete empirical matrix
 
-PR #10 remains open/draft at `079c532c4c39211a09751bf95a11587a236320ca`. It is 108 commits ahead and 104 behind integration head `f9d9fb50644fee661f06d02193b696ca30328241`; merge base is `e9d243e15a922ba1fae25c403f17dbf093811482`.
+PR #10 is open/draft at `a8fe2e214504b34808cbc6f6ced866a09e9bc947`. It is 109 commits ahead and 105 behind integration head `5e52a0a1cf7ffb19048b402a36aa34c0b156cc45`; merge base is `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-- Current exact-head CI [48291314169](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291314169) and current empirical aggregate [48291314423](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291314423) are in progress at the time of this snapshot.
-- The immediately preceding head `b93c46983829149c4d452e764cb6fcaddf9e8f29` failed strict mypy in seven places across `evaluation.py`, `runner.py` and `shards.py`. The newest commit changes the representative-error return type to `dict[str, Any]`; current exact-head CI must confirm whether the other type issues are fixed. Do not label the latest head green until run 48291314169 completes.
-- The prior empirical aggregate on head `84f5104e9f4cb58973ecc544ba66a745882335e3`, run [48290867390](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290867390), remained incomplete at 0/9 eligible unseen variants; the nine unseen cells were missing and the aggregate gate did not publish a scorecard. Artifact [16277181218](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290867390/artifacts/16277181218), ZIP digest `sha256:5627d626a7a28680cbaffc9a25b1f42e3a19c912bef3a9503571c96ec0c6bd6f`. The current head's run 48291314423 must be reviewed separately when it completes.
+[Exact-head CI run 48291446028](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291446028) now passes Ruff lint, formatting and strict mypy on Python 3.11/3.12. Lightweight test suites fail on both versions with 3 failed and 134 passed:
+- The TF-IDF test expects invalid non-binary labels to be rejected before integer conversion, but the implementation did not raise.
+- The signed-cell tampering test fails before it can test tampering because generated test predictions have row-count mismatches against the required manifest.
+- The shard aggregate test expects one completed fixture cell, but that fixture is rejected by the current artifact validator and the count remains zero.
 
-Preserve the current resumable/provenance-aware runner, sharding, artifact inspection and unseen-only selector. Rebase without replacing domain code, pass exact-head CI and complete all nine eligible unseen cells before publishing any empirical classical scorecard. The 18 seen/half-seen cells remain blocked.
+The strict-mypy errors from predecessor head `b93c469...` are no longer the current failure; current type checks pass. The current exact-head empirical workflow [48291445980](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980) failed in the regression/static stage, so no empirical cells were launched. Its aggregate artifact [16277521431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980/artifacts/16277521431) reports 0/9 eligible unseen variants complete, all nine missing, all 18 seen/half-seen blocked and `test_used_for_model_selection: false`.
+
+**Action:** fix the non-binary label validation and correct test fixture artifacts/expected aggregate behavior. Do not weaken the production manifest or artifact integrity checks. Preserve the resumable runner, rebase, rerun exact-head CI, and keep empirical results incomplete until the nine eligible unseen cells have fully validated outputs.
 
 ## P1 — PR #9 recovered report, integration rebase still needed
 

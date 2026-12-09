@@ -105,12 +105,16 @@ Recovery checked source archive/split hashes, model-state and checkpoint manifes
 
 [PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) remains **open and draft** on `evaluation/classical-baselines-audit`.
 
-- Current head: `1700a5c8d17428a1710c0e72333e7a51f8189331`.
-- Compared with the integration head `02ed0c4d5ac9824d9767e72536a9ec6e9109cde9`, the branch is diverged: 104 commits ahead, 103 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It requires rebase/reconciliation.
-- Exact-head CI [run 48290278704](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278704) passes Ruff lint but fails Ruff formatting in four files: `scripts/inspect_classical_artifact.py`, `src/product_resolution/classical/runner.py`, `src/product_resolution/classical/shards.py` and `tests/test_classical_baselines.py`. Type checks and tests are skipped after the formatting failure. The preceding commit's formatting changes removed two files from the earlier six-file list.
-- Current empirical workflow [run 48290278406](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406) failed its completeness gate. Its aggregate artifact [16275589259](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406/artifacts/16275589259) records 0/9 eligible unseen variants complete, all nine unseen variants missing, all 18 seen/half-seen variants blocked, and `test_used_for_model_selection: false`. No empirical classical scorecard is available.
+- Current head: `a8fe2e214504b34808cbc6f6ced866a09e9bc947`.
+- Compared with integration head `5e52a0a1cf7ffb19048b402a36aa34c0b156cc45`, the branch is diverged: 109 commits ahead, 105 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+- Latest exact-head CI [run 48291446028](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291446028) passes Ruff lint, Ruff formatting and strict mypy on Python 3.11 and 3.12, but fails lightweight tests on both runtimes. The suite reports **3 failed, 134 passed**:
+  1. `test_tfidf_rejects_non_binary_targets_before_integer_conversion` expected a `ValueError`, but none was raised.
+  2. `test_signed_cell_artifact_detects_tampering` cannot seal the test cell because multiple prediction artifacts have row-count mismatches.
+  3. `test_shard_aggregator_records_incomplete_cells_without_publishing_report` expected one completed cell, but the validator rejected it and the aggregate records zero.
+- The previous strict-mypy failures from head `b93c469...` were corrected by later commits; the current blocker is these three failing tests, not Ruff or mypy.
+- Latest unseen empirical workflow [run 48291445980](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980) failed in its regression/static stage and did not launch empirical cells. Its aggregate artifact [16277521431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980/artifacts/16277521431), ZIP digest `sha256:0b6fda41fb13679aa0b8421b5e9dacf3eada8589187c1138a71f82f8385d19b3`, records 0/9 eligible unseen variants complete, all nine missing, all 18 seen/half-seen blocked, status incomplete, and `test_used_for_model_selection: false`.
 
-Retain the current resumable/provenance-aware runner, artifact inspection and unseen-only selector. Format the four remaining files, rebase without replacing the current domain implementation, then rerun exact-head CI. Do not report classical performance until all nine eligible unseen variants have complete provenance-backed artifacts.
+Retain the current resumable/provenance-aware runner, shard logic, artifact verification and unseen-only selector. Fix the binary-label validation and bring test artifacts/aggregate expectations into agreement with the validator without weakening it. Rebase without replacing the newer domain implementation, then rerun exact-head CI. Do not publish a classical scorecard until all nine unseen variants have complete hash-linked artifacts.
 
 ## WDC Block evidence — derived-population caveat
 
