@@ -204,7 +204,7 @@ def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
     assert predictions["model_number"].tolist() == [1, 1]
 
 
-def test_structured_features_cover_missingness_currency_and_specifications() -> None:
+def test_structured_features_cover_missingness_and_specifications() -> None:
     pair = _pair(
         "train",
         1,
@@ -218,21 +218,8 @@ def test_structured_features_cover_missingness_currency_and_specifications() -> 
     assert tuple(features) == FEATURE_NAMES
     assert features["brand_missing_left"] == 1.0
     assert features["description_missing_left"] == 1.0
-    assert features["price_currency_compatible"] == 0.0
-    assert features["price_absolute_difference"] == 0.0
-    compatible = pair_features(
-        _pair(
-            "train",
-            2,
-            1,
-            left_price="40",
-            right_price="50",
-            left_currency="USD",
-            right_currency="USD",
-        )
-    )
-    assert compatible["price_currency_compatible"] == 1.0
-    assert compatible["price_absolute_difference"] == 10.0
+    assert "price_currency_compatible" not in FEATURE_NAMES
+    assert "price_absolute_difference" not in FEATURE_NAMES
     assert numeric_specs("1.5 L") == {"1.5l"}
     matrix = build_structured_features([pair])
     assert matrix.shape == (1, len(FEATURE_NAMES))
