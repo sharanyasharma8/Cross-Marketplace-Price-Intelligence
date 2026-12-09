@@ -5,12 +5,19 @@ on:
     branches:
       - account2/retrieval-resolution-hardening-v2
     paths:
+      - .github/workflows/wdc-products-pairwise-resolution.yml
+      - scripts/run_pairwise_experiment.py
       - configs/models/transformer_wdc_80_small.json
       - requirements-transformer.lock
       - requirements-runtime.lock
       - src/product_resolution/validation.py
       - src/product_resolution/loader.py
       - src/product_resolution/models/**
+      - src/product_resolution/experiments/pairwise.py
+      - src/product_resolution/calibration/**
+      - src/product_resolution/resolution/**
+      - src/product_resolution/retrieval/**
+      - src/product_resolution/price_intelligence/**
   workflow_dispatch:
 
 permissions:
