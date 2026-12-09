@@ -658,7 +658,10 @@ def _render_comparison_report(
                 "on the full held-out test split; it excludes metric/report writing."
             ),
             "",
-            "| Variant | Method | Fit seconds (mean ± sample SD) | Test inference seconds | Test ms/pair | Test pairs/second |",
+            (
+                "| Variant | Method | Fit seconds (mean ± sample SD) | "
+                "Test inference seconds | Test ms/pair | Test pairs/second |"
+            ),
             "|---|---|---:|---:|---:|---:|",
         ]
     )
