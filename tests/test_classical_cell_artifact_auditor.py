@@ -47,6 +47,19 @@ def test_rejects_threshold_prediction_mismatch() -> None:
         check_threshold(rows, 0.5, "test model")
 
 
+def test_validation_selected_threshold_is_reused_for_test() -> None:
+    from scripts.audit_classical_cell_artifacts import validation_selected_threshold
+
+    assert validation_selected_threshold(0.47, 0.47, "cell/model/seed_42") == 0.47
+
+
+def test_validation_selected_threshold_mismatch_fails_closed() -> None:
+    from scripts.audit_classical_cell_artifacts import validation_selected_threshold
+
+    with pytest.raises(AuditError, match="differs from test threshold"):
+        validation_selected_threshold(0.47, 0.48, "cell/model/seed_42")
+
+
 def test_rejects_nonfinite_prediction_score() -> None:
     rows = [{"label": 1, "prediction": 1, "score": float("nan"), "pair_id": "p1"}]
     with pytest.raises(AuditError, match="must be finite"):
