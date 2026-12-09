@@ -92,14 +92,14 @@ Recovery checked source archive/split hashes, model-state and checkpoint manifes
 
 ## PR #10 — classical baseline integration
 
-[PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) remains **open** on `evaluation/classical-baselines-audit`.
+[PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) remains **open and draft** on `evaluation/classical-baselines-audit`.
 
-- Current head: `ed58989dc27984046e46ae8334683826a82d3a0f`.
-- Compared with the integration head `3cd0351fc98627040ee987e0033c9d2d8badd761`, the branch is diverged: 102 commits ahead, 100 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It requires rebase/reconciliation.
-- Latest exact-head CI [run 48286695646](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695646) passed Ruff lint but failed Ruff formatting. Six files need formatting: `scripts/inspect_classical_artifact.py`, `scripts/run_classical_benchmark_cell.py`, `src/product_resolution/classical/evaluation.py`, `src/product_resolution/classical/runner.py`, `src/product_resolution/classical/shards.py` and `tests/test_classical_baselines.py`. Type checks and tests were skipped after formatting failed.
-- Latest unseen empirical aggregation [run 48286695711](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695711) remains **incomplete**. Its artifact [16274313021](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695711/artifacts/16274313021) records 0/9 unseen variants complete, all nine unseen variants missing, all 18 seen/half-seen variants blocked, and `test_used_for_model_selection: false`.
+- Current head: `1700a5c8d17428a1710c0e72333e7a51f8189331`.
+- Compared with the integration head `02ed0c4d5ac9824d9767e72536a9ec6e9109cde9`, the branch is diverged: 104 commits ahead, 103 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It requires rebase/reconciliation.
+- Exact-head CI [run 48290278704](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278704) passes Ruff lint but fails Ruff formatting in four files: `scripts/inspect_classical_artifact.py`, `src/product_resolution/classical/runner.py`, `src/product_resolution/classical/shards.py` and `tests/test_classical_baselines.py`. Type checks and tests are skipped after the formatting failure. The preceding commit's formatting changes removed two files from the earlier six-file list.
+- Current empirical workflow [run 48290278406](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406) failed its completeness gate. Its aggregate artifact [16275589259](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406/artifacts/16275589259) records 0/9 eligible unseen variants complete, all nine unseen variants missing, all 18 seen/half-seen variants blocked, and `test_used_for_model_selection: false`. No empirical classical scorecard is available.
 
-Retain the current resumable/provenance-aware runner, artifact inspection and unseen-only selector. A complete empirical scorecard is not available and no classical metrics are verified.
+Retain the current resumable/provenance-aware runner, artifact inspection and unseen-only selector. Format the four remaining files, rebase without replacing the current domain implementation, then rerun exact-head CI. Do not report classical performance until all nine eligible unseen variants have complete provenance-backed artifacts.
 
 ## WDC Block evidence — derived-population caveat
 

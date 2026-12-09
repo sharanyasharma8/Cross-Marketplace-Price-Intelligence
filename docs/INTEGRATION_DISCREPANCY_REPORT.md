@@ -24,21 +24,21 @@ The fixture failures previously reported on `19c9fca...` were superseded by the 
 
 **Action:** rebase this branch onto the current integration head while preserving its newer Account 2 domain implementation. Rerun exact-head CI after rebase and review the already-running unseen-only evaluation using its recorded code head and provenance. Do not weaken the production split guard.
 
-## P1 — PR #10 formatting and incomplete empirical matrix
+## P1 — PR #10 four remaining formatting failures and incomplete empirical matrix
 
-PR #10 is open at `ed58989dc27984046e46ae8334683826a82d3a0f`, 102 commits ahead and 100 behind the integration baseline; merge base is `e9d243e15a922ba1fae25c403f17dbf093811482`.
+PR #10 is open/draft at `1700a5c8d17428a1710c0e72333e7a51f8189331`. It is 104 commits ahead and 103 behind the integration head `02ed0c4d5ac9824d9767e72536a9ec6e9109cde9`; merge base is `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-[Exact-head CI run 48286695646](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695646) passes Ruff lint but fails Ruff formatting in six files:
+[Exact-head CI run 48290278704](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278704) passes Ruff lint but fails Ruff formatting in four files:
 - `scripts/inspect_classical_artifact.py`
-- `scripts/run_classical_benchmark_cell.py`
-- `src/product_resolution/classical/evaluation.py`
 - `src/product_resolution/classical/runner.py`
 - `src/product_resolution/classical/shards.py`
 - `tests/test_classical_baselines.py`
 
-Type checks and tests were skipped. The independent unseen aggregate [run 48286695711](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695711) failed its completeness gate with 0/9 eligible unseen variants completed; all nine unseen cells are missing, while all 18 seen/half-seen cells are blocked. The manifest explicitly records `test_used_for_model_selection: false`. There is no verified classical empirical scorecard.
+Type checks and tests are skipped after the formatting failure. Two files from the earlier six-file list have been corrected; the four listed here remain.
 
-**Action:** apply formatting only, rebase without replacing the newer resumable/provenance-aware runner, pass exact-head CI, and keep the empirical result marked incomplete until all nine unseen cells have complete, hash-linked artifacts.
+The latest unseen empirical workflow [run 48290278406](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406) failed the completeness gate. Artifact [16275589259](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406/artifacts/16275589259) reports 0/9 eligible unseen variants completed, all nine missing, all 18 seen/half-seen blocked, and `test_used_for_model_selection: false`. The workflow did not produce a valid classical scorecard.
+
+**Action:** format the four remaining files, rebase while preserving the current resumable/provenance-aware runner, rerun exact-head CI, and keep empirical results marked incomplete until the nine eligible unseen cells have complete hash-linked artifacts.
 
 ## P1 — PR #9 recovered report, integration rebase still needed
 

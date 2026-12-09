@@ -39,11 +39,12 @@ Current branch `integration/account-4-transformer-workflow`, head `fbccbbec7ce6a
 
 ### 5. PR #10 — classical baseline integration — after PR #9
 
-Current branch `evaluation/classical-baselines-audit`, head `ed58989dc27984046e46ae8334683826a82d3a0f`; 102 commits ahead and 100 behind integration, merge base `e9d243e...`.
+Current branch `evaluation/classical-baselines-audit`, head `1700a5c8d17428a1710c0e72333e7a51f8189331`; 104 commits ahead and 103 behind integration head `02ed0c4d5ac9824d9767e72536a9ec6e9109cde9`, merge base `e9d243e...`.
 
 - Rebase while retaining the current resumable runner, shard/provenance logic, artifact inspector, and unseen-only selector. Do not overwrite this implementation with PR #3 or older PR #12 snapshots.
-- Latest exact-head CI [48286695646](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695646) passes Ruff lint but fails Ruff formatting in six files: `scripts/inspect_classical_artifact.py`, `scripts/run_classical_benchmark_cell.py`, `src/product_resolution/classical/evaluation.py`, `src/product_resolution/classical/runner.py`, `src/product_resolution/classical/shards.py` and `tests/test_classical_baselines.py`. Type checks/tests were skipped.
-- The latest unseen aggregate [48286695711](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286695711) records 0/9 eligible unseen variants complete, all nine missing, all 18 seen/half-seen blocked. Do not publish a classical scorecard until all nine eligible cells have complete provenance-backed artifacts. Keep this scientific evidence gap separate from CI/formatting.
+- Latest exact-head CI [48290278704](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278704) passes Ruff lint but fails Ruff formatting in four files: `scripts/inspect_classical_artifact.py`, `src/product_resolution/classical/runner.py`, `src/product_resolution/classical/shards.py` and `tests/test_classical_baselines.py`. Type checks/tests are skipped.
+- Latest empirical aggregate [48290278406](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406) reports 0/9 eligible unseen variants complete, all nine missing, all 18 seen/half-seen blocked. Artifact [16275589259](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290278406/artifacts/16275589259) is an incomplete disposition, not a scorecard. Test data was not used for model selection.
+- Apply formatting without changing rules, rerun exact-head CI, and keep empirical completion marked incomplete until all nine eligible variants have complete source- and artifact-provenance.
 
 ### 6. PR #2 — final consolidated verification
 
