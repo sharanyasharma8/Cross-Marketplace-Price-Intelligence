@@ -126,30 +126,21 @@ class DenseIndex:
         if not allowed:
             return []
 
-        if self.backend == "faiss_exact":
-            if self.index is None:
-                raise RuntimeError("The exact Faiss backend is unavailable.")
-            # Retrieve the full catalogue once so ties at the K boundary can be
-            # resolved deterministically by offer ID rather than Faiss row order.
-            scores, indices = self.index.search(query, len(self.ids))
-            ranked = [
-                (int(row_index), float(score))
-                for row_index, score in zip(indices[0], scores[0], strict=True)
-                if 0 <= int(row_index) < len(self.ids) and self.ids[int(row_index)] not in blocked
-            ]
-        elif self.backend == "numpy_exact":
-            scores = self.vectors @ query[0]
-            ranked = [(position, float(scores[position])) for position in allowed]
-        else:
-            if self.index is None:
-                raise RuntimeError("The Faiss IVF backend is unavailable.")
-            count = min(len(self.ids), k + len(blocked) + 5)
+        if self.index is not None:
+            count = (
+                len(self.ids)
+                if self.backend == "faiss_exact"
+                else min(len(self.ids), k + len(blocked) + 5)
+            )
             scores, indices = self.index.search(query, count)
             ranked = [
                 (int(row_index), float(score))
                 for row_index, score in zip(indices[0], scores[0], strict=True)
                 if 0 <= int(row_index) < len(self.ids) and self.ids[int(row_index)] not in blocked
             ]
+        else:
+            scores = self.vectors @ query[0]
+            ranked = [(position, float(scores[position])) for position in allowed]
 
         ranked.sort(key=lambda item: (-item[1], self.ids[item[0]]))
         return [make_result(self.records[index], score) for index, score in ranked[:k]]
