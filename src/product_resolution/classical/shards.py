@@ -348,11 +348,15 @@ def verify_cell_directory(
     except (OSError, json.JSONDecodeError, ValueError) as error:
         return False, [f"cell JSON cannot be read: {error}"], None
     if manifest.get("schema_version") != 1 or manifest.get("status") != "complete":
-        errors.append("cell manifest schema/status is not complete")
+        errors.append(
+            "cell manifest schema/status is not complete"
+        )
     expected_signature = manifest.get("artifact_signature")
     signature_payload = {key: value for key, value in manifest.items() if key != "artifact_signature"}
     if expected_signature != _canonical_sha256(signature_payload):
-        errors.append("cell manifest signature is invalid")
+        errors.append(
+            "cell manifest signature is invalid"
+        )
     if result.get("run_signature") != manifest.get("run_signature"):
         errors.append("cell and variant run signatures differ")
     if manifest.get("variant") != _variant_name_from_result(result):
