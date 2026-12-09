@@ -539,7 +539,12 @@ def run_pairwise_experiment(
 
     test_offers = _unique_test_offers(test_rows)
     edges = []
-    for example, probability, decision in zip(test_rows, test_probabilities, decisions, strict=True):
+    for example, probability, decision in zip(
+        test_rows,
+        test_probabilities,
+        decisions,
+        strict=True,
+    ):
         if decision == "automatic_match":
             edges.append(
                 {
