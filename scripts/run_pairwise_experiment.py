@@ -87,6 +87,7 @@ def _verify_reusable_checkpoint(
     verified_models: dict[str, Any] = {}
     for model_name, expected_hash in expected_weights.items():
         model_dir = checkpoint_root / model_name
+        summary_model = summary.get("models", {}).get(model_name, {})
         model_provenance = json.loads(
             (model_dir / "dataset_provenance.json").read_text(encoding="utf-8")
         )
@@ -125,7 +126,6 @@ def _verify_reusable_checkpoint(
         if summary_model.get("checkpoint_revision") != resolved_revision:
             raise ValueError(f"{model_name} run summary records a different model revision.")
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
-        summary_model = summary.get("models", {}).get(model_name, {})
         if (
             history.get("selection_metric") != "validation_pr_auc"
             or history.get("best_epoch") != summary_model.get("best_epoch")
