@@ -9,6 +9,7 @@ import math
 import platform
 import shutil
 import sys
+import time
 from collections.abc import Callable, Mapping
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -23,6 +24,7 @@ from product_resolution.classical.evaluation import (
     error_examples,
     negative_diagnostics,
     precision_recall_data,
+    representative_errors,
     write_json,
 )
 from product_resolution.classical.exact import RULE_NAMES, exact_match_predictions
@@ -386,9 +388,12 @@ def _run_one_model(
     test: list[PairwiseExample],
     output_dir: Path,
     seed: int,
+    fit_seconds: float,
 ) -> dict[str, Any]:
     labels = np.asarray([item.label for item in test], dtype=np.int8)
+    inference_started = time.perf_counter()
     scores = model.predict_scores(test)
+    inference_seconds = time.perf_counter() - inference_started
     threshold = float(model.threshold)
     metrics = binary_metrics(labels, scores, threshold)
     validation_metrics = model.validation_metrics
@@ -406,31 +411,50 @@ def _run_one_model(
     write_json(model_dir / "confusion_matrix.json", metrics["confusion_matrix"])
     _save_confusion_matrix(model_dir / "confusion_matrix.png", metrics["confusion_matrix"])
     errors = error_examples(test, labels, scores, threshold)
+    representatives = representative_errors(errors, limit_per_type=10)
     diagnostics = negative_diagnostics(test, labels, scores, threshold)
     write_json(model_dir / "error_examples.json", errors)
+    write_json(model_dir / "representative_errors_for_manual_review.json", representatives)
     write_json(model_dir / "negative_diagnostics.json", diagnostics)
     _save_pr_curve(model_dir / "precision_recall_curve.png", curve)
     importance = model.feature_importance() if hasattr(model, "feature_importance") else {}
     if importance:
         write_json(model_dir / "feature_importance.json", importance)
     parameters = getattr(model, "parameters", {"C": getattr(model, "selected_c", None)})
+    timing = {
+        "fit_seconds_including_validation_selection": float(fit_seconds),
+        "test_inference_seconds": float(inference_seconds),
+        "test_milliseconds_per_pair": float(inference_seconds * 1000 / len(test)),
+        "test_pairs_per_second": float(len(test) / inference_seconds)
+        if inference_seconds > 0
+        else None,
+        "test_pair_count": len(test),
+    }
     config = {
         "model": model_name,
         "seed": seed,
         "threshold": threshold,
         "parameters": parameters,
         "class_weight": getattr(model, "class_weight", None),
+        "timing": timing,
         "model_artifact": str(model_path),
     }
     write_json(model_dir / "model_config.json", _json_safe(config))
+    write_json(model_dir / "timing.json", timing)
     return {
         "seed": seed,
         "validation": _json_safe(validation_metrics),
         "test": _json_safe(metrics),
         "parameters": _json_safe(parameters),
+        "timing": timing,
+        "fit_seconds": timing["fit_seconds_including_validation_selection"],
+        "inference_seconds": timing["test_inference_seconds"],
+        "test_milliseconds_per_pair": timing["test_milliseconds_per_pair"],
+        "test_pairs_per_second": timing["test_pairs_per_second"],
         "model_artifact": str(model_path),
         "feature_importance": _json_safe(importance),
         "error_examples": errors,
+        "representative_errors_for_manual_review": representatives,
         "negative_diagnostics": diagnostics,
     }
 
@@ -449,6 +473,22 @@ def _summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
     for metric in metric_names:
         values = [run["test"][metric] for run in runs if run["test"][metric] is not None]
         summary[metric] = {
+            "mean": float(np.mean(values)) if values else None,
+            "std": float(np.std(values, ddof=1)) if len(values) > 1 else (0.0 if values else None),
+            "runs": len(values),
+        }
+    for timing_name, run_key in (
+        ("fit_seconds", "fit_seconds"),
+        ("inference_seconds", "inference_seconds"),
+        ("test_milliseconds_per_pair", "test_milliseconds_per_pair"),
+        ("test_pairs_per_second", "test_pairs_per_second"),
+    ):
+        values = [
+            float(run[run_key])
+            for run in runs
+            if run.get(run_key) is not None
+        ]
+        summary[timing_name] = {
             "mean": float(np.mean(values)) if values else None,
             "std": float(np.std(values, ddof=1)) if len(values) > 1 else (0.0 if values else None),
             "runs": len(values),
@@ -863,8 +903,10 @@ def run_variant(
                 "confusion_matrix.json",
                 "confusion_matrix.png",
                 "error_examples.json",
+                "representative_errors_for_manual_review.json",
                 "negative_diagnostics.json",
                 "model_config.json",
+                "timing.json",
             )
             for model_name, model_result in existing.get("models", {}).items():
                 for model_run in model_result.get("runs", []):
@@ -913,28 +955,42 @@ def run_variant(
 
     # The test split is not passed to any fitting, vocabulary-building,
     # candidate-search, early-stopping or threshold-selection function.
-    fitted_models: list[tuple[str, Any, int]] = []
+    fitted_models: list[tuple[str, Any, int, float]] = []
+    tfidf_settings = model_config.get("tfidf", {})
+    c_values = tuple(
+        float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))
+    )
+    word_ngram_range = cast(
+        tuple[int, int],
+        tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
+    )
+    character_ngram_range = cast(
+        tuple[int, int],
+        tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
+    )
     for seed in seeds:
-        tfidf_settings = model_config.get("tfidf", {})
-        tfidf_model = fit_tfidf_model(
-            train,
-            validation,
-            seed,
-            tuple(float(value) for value in tfidf_settings.get("c_values", (0.1, 1.0, 10.0))),
-            cast(
-                tuple[int, int],
-                tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2))),
-            ),
-            cast(
-                tuple[int, int],
-                tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5))),
-            ),
-            tfidf_settings.get("class_weight", "balanced"),
-        )
-        fitted_models.append(("tfidf", tfidf_model, seed))
+        for feature_mode, model_name in (
+            ("word", "word_tfidf"),
+            ("character", "character_tfidf"),
+        ):
+            fit_started = time.perf_counter()
+            tfidf_model = fit_tfidf_model(
+                train,
+                validation,
+                seed,
+                c_values,
+                word_ngram_range,
+                character_ngram_range,
+                feature_mode=feature_mode,
+                class_weight=tfidf_settings.get("class_weight", "balanced"),
+            )
+            fitted_models.append(
+                (model_name, tfidf_model, seed, time.perf_counter() - fit_started)
+            )
 
         rf_settings = model_config.get("random_forest", {})
         rf_candidates = tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None
+        fit_started = time.perf_counter()
         rf_model = fit_random_forest(
             train,
             validation,
@@ -942,10 +998,13 @@ def run_variant(
             rf_candidates,
             rf_settings.get("class_weight", "balanced_subsample"),
         )
-        fitted_models.append(("magellan_random_forest", rf_model, seed))
+        fitted_models.append(
+            ("magellan_random_forest", rf_model, seed, time.perf_counter() - fit_started)
+        )
 
         xgb_settings = model_config.get("xgboost", {})
         xgb_candidates = tuple(xgb_settings["candidates"]) if "candidates" in xgb_settings else None
+        fit_started = time.perf_counter()
         xgb_model = fit_xgboost(
             train,
             validation,
@@ -953,7 +1012,7 @@ def run_variant(
             int(xgb_settings.get("early_stopping_rounds", 40)),
             xgb_candidates,
         )
-        fitted_models.append(("xgboost", xgb_model, seed))
+        fitted_models.append(("xgboost", xgb_model, seed, time.perf_counter() - fit_started))
 
     _atomic_json(
         progress_path,
@@ -968,21 +1027,37 @@ def run_variant(
     # train/validation before any test metrics or predictions are computed.
     labels_validation = np.asarray([item.label for item in validation], dtype=np.int8)
     labels_test = np.asarray([item.label for item in test], dtype=np.int8)
+    validation_exact_started = time.perf_counter()
     validation_predictions = exact_match_predictions(validation)
+    validation_exact_seconds = time.perf_counter() - validation_exact_started
+    test_exact_started = time.perf_counter()
     test_predictions = exact_match_predictions(test)
+    test_exact_seconds = time.perf_counter() - test_exact_started
     exact_results: dict[str, Any] = {}
     for rule in RULE_NAMES:
         rule_errors = error_examples(test, labels_test, test_predictions[rule].astype(float), 0.5)
+        rule_representatives = representative_errors(rule_errors, limit_per_type=10)
         rule_diagnostics = negative_diagnostics(
             test, labels_test, test_predictions[rule].astype(float), 0.5
         )
+        exact_timing = {
+            "validation_exact_seconds_all_rules": float(validation_exact_seconds),
+            "test_inference_seconds_all_rules": float(test_exact_seconds),
+            "test_milliseconds_per_pair_all_rules": float(test_exact_seconds * 1000 / len(test)),
+            "test_pairs_per_second_all_rules": (
+                float(len(test) / test_exact_seconds) if test_exact_seconds > 0 else None
+            ),
+            "test_pair_count": len(test),
+        }
         exact_results[rule] = {
             "validation": _json_safe(
                 binary_metrics(labels_validation, validation_predictions[rule], 0.5)
             ),
             "test": _json_safe(binary_metrics(labels_test, test_predictions[rule], 0.5)),
             "error_examples": rule_errors,
+            "representative_errors_for_manual_review": rule_representatives,
             "negative_diagnostics": rule_diagnostics,
+            "timing": exact_timing,
         }
         rule_dir = variant_dir / "exact_match" / rule
         rule_dir.mkdir(parents=True, exist_ok=True)
@@ -996,7 +1071,12 @@ def run_variant(
         write_json(rule_dir / "metrics.json", exact_results[rule]["test"])
         write_json(rule_dir / "validation_metrics.json", exact_results[rule]["validation"])
         write_json(rule_dir / "error_examples.json", rule_errors)
+        write_json(
+            rule_dir / "representative_errors_for_manual_review.json",
+            rule_representatives,
+        )
         write_json(rule_dir / "negative_diagnostics.json", rule_diagnostics)
+        write_json(rule_dir / "timing.json", exact_timing)
         rule_curve = precision_recall_data(labels_test, test_predictions[rule].astype(float))
         write_json(rule_dir / "precision_recall_curve.json", rule_curve)
         _save_pr_curve(rule_dir / "precision_recall_curve.png", rule_curve)
@@ -1027,12 +1107,17 @@ def run_variant(
         "exact_match": exact_results,
         "models": {
             name: {"runs": [], "summary": {}}
-            for name in ("tfidf", "magellan_random_forest", "xgboost")
+            for name in (
+                "word_tfidf",
+                "character_tfidf",
+                "magellan_random_forest",
+                "xgboost",
+            )
         },
     }
-    for model_name, model, seed in fitted_models:
+    for model_name, model, seed, fit_seconds in fitted_models:
         result["models"][model_name]["runs"].append(
-            _run_one_model(model_name, model, test, variant_dir, seed)
+            _run_one_model(model_name, model, test, variant_dir, seed, fit_seconds)
         )
     for model_results in result["models"].values():
         model_results["summary"] = _summarize_runs(model_results["runs"])
