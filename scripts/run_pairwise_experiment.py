@@ -47,7 +47,9 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-LEGACY_WDC_TRAINING_SUMMARY_SHA256 = "2d09cca1510cb34a5c273638755cf0e5b5b6867bb6c447f763c246bda5be7007"
+LEGACY_WDC_TRAINING_SUMMARY_SHA256 = (
+    "2d09cca1510cb34a5c273638755cf0e5b5b6867bb6c447f763c246bda5be7007"
+)
 LEGACY_WDC_CHECKPOINT_FILE_SHA256 = {
     "bi_encoder": {
         "backbone_config/config.json": (
