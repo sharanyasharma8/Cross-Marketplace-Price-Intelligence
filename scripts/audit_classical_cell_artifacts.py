@@ -519,7 +519,8 @@ def audit_cell(
                 )
                 require(
                     math.isclose(val_threshold, test_threshold, rel_tol=0, abs_tol=1e-12),
-                    f"{variant} {model} seed {seed}: validation-selected threshold differs from test threshold",
+                    f"{variant} {model} seed {seed}: validation-selected threshold "
+                    "differs from test threshold",
                 )
                 rows = load_predictions(zf, f"{base}/predictions.jsonl")
                 check_threshold(rows, test_threshold, f"{variant} {model} seed {seed}")
@@ -561,7 +562,10 @@ def audit_cell(
                 )
             per_cell_metrics[model] = model_metrics
 
-        require(bundle_count == 16, f"{variant}: expected 16 prediction bundles, got {bundle_count}")
+        require(
+            bundle_count == 16,
+            f"{variant}: expected 16 prediction bundles, got {bundle_count}",
+        )
         require(len(cell_ids or []) == 4500, f"{variant}: test population must have 4500 pairs")
         require(sum(cell_labels or []) == 500, f"{variant}: expected 500 positive pairs")
         require(4500 - sum(cell_labels or []) == 4000,
@@ -595,8 +599,11 @@ def audit_cell(
                 "archive_bytes_independently_downloaded_and_rehashed": archive_bytes_checked,
                 "qualification": (
                     "Archive ZIP bytes independently downloaded, CRC-checked and rehashed."
-                    if archive_bytes_checked else
-                    "Cell archive SHA matches the pinned workflow provenance; upstream bytes were not independently downloaded/rehashed in this environment."
+                    if archive_bytes_checked
+                    else (
+                        "Cell archive SHA matches the pinned workflow provenance; "
+                        "upstream bytes were not independently downloaded/rehashed in this environment."
+                    )
                 ),
             },
             "partitions": partitions,
@@ -671,7 +678,10 @@ def main() -> None:
     parser.add_argument(
         "--allow-partial",
         action="store_true",
-        help="Write a partial disposition for completed cells without treating incompleteness as failure.",
+        help=(
+            "Write a partial disposition for completed cells without treating "
+            "incompleteness as failure."
+        ),
     )
     args = parser.parse_args()
     entries = read_json(args.artifacts_json.read_bytes(), str(args.artifacts_json))
@@ -697,7 +707,12 @@ def main() -> None:
 
     missing = sorted(CELLS - {cell["variant"] for cell in audits})
     full_pass = len(audits) == 9 and not failures and not missing
-    status = "PASS" if full_pass else "PARTIAL" if args.allow_partial and not failures else "INCOMPLETE_OR_FAILED"
+    if full_pass:
+        status = "PASS"
+    elif args.allow_partial and not failures:
+        status = "PARTIAL"
+    else:
+        status = "INCOMPLETE_OR_FAILED"
     report: dict[str, Any] = {
         "schema_version": 1,
         "status": status,
