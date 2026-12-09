@@ -12,8 +12,8 @@ from scripts.run_wdc_block_dense_hybrid import (
     EXPECTED_ARCHIVE,
     EXPECTED_SOURCE_URL,
     _identity_records,
-    _verify_official_archive,
     _selected_k,
+    _verify_official_archive,
     reciprocal_rank_fusion,
 )
 
