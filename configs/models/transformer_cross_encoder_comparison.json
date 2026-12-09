@@ -1,0 +1,105 @@
+{
+  "dataset": {
+    "task": "pairwise",
+    "corner_case_percent": 80,
+    "development_size": "small",
+    "evaluation": "unseen",
+    "archive": {
+      "url": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip",
+      "sha256": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
+      "size_bytes": 21985075
+    },
+    "partitions": {
+      "train": {
+        "path": "wdcproducts80cc20rnd000un_train_small.json.gz",
+        "sha256": "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6",
+        "rows": 2500
+      },
+      "validation": {
+        "path": "wdcproducts80cc20rnd000un_valid_small.json.gz",
+        "sha256": "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8",
+        "rows": 2500
+      },
+      "test": {
+        "path": "wdcproducts80cc20rnd100un_gs.json.gz",
+        "sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+        "rows": 4500
+      }
+    },
+    "expected_test_pair_count": 4500,
+    "approved_matrix": {
+      "workflow_run_id": 48131520703,
+      "artifact_id": 16197569805,
+      "artifact_name": "wdc-pairwise-data-quality-matrix-16",
+      "artifact_sha256": "beffb0f9b82cf47ae06dbb7cb8c5ef57814f38f30e906cb686235f2f62843596",
+      "report_path": "80pair-small-unseen/data_quality_report.json",
+      "report_sha256": "325070b68b2c355600c0e32789d0a654442f0df5c7497a51d2de527f301df607",
+      "integrity_passed": true,
+      "unseen_entity_fraction": 1.0,
+      "cross_split_offer_pair_overlap_count": 0
+    }
+  },
+  "models": {
+    "distilbert": {
+      "model_checkpoint": "distilbert-base-uncased",
+      "revision": "12040accade4e8a0f71eabdb258fecc2e7e948be",
+      "max_length": 128,
+      "batch_size": 16,
+      "tokenizer_class": "DistilBertTokenizer",
+      "model_state_sha256": "a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb",
+      "tokenizer_files_sha256": {
+        "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+        "tokenizer.json": "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e",
+        "tokenizer_config.json": "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af",
+        "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+      },
+      "workflow_run_id": 48116085488,
+      "training_commit": "6c36b41d5f6e62c409ef3a6bd89b3b194c92a0ef",
+      "artifact_id": 16198399535,
+      "artifact_sha256": "eca59dc85378d7676a96fc1d6d0c1c6f95e0c9dfbc461a8830b2687a02da717b",
+      "artifact_size_bytes": 490414423,
+      "original_dataset_evaluation_label": "seen",
+      "test_split_loaded": false
+    },
+    "roberta": {
+      "model_checkpoint": "FacebookAI/roberta-base",
+      "revision": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+      "max_length": 128,
+      "embedding_dim": 256,
+      "batch_size": 16,
+      "temperature": 0.07,
+      "pooling": "mean"
+    }
+  },
+  "shared_model_config": {
+    "max_length": 128,
+    "batch_size": 16,
+    "embedding_dim": 256,
+    "temperature": 0.07,
+    "pooling": "mean",
+    "pair_formatter": "brand/title/description identity fields only",
+    "pair_architecture": "shared TransformerPairwiseScorer with masked-mean sequence pooling and one-logit classifier"
+  },
+  "training": {
+    "epochs": 2,
+    "batch_size": 16,
+    "learning_rate": 0.00002,
+    "weight_decay": 0.01,
+    "patience": 1,
+    "seed": 42,
+    "gradient_clip": 1.0,
+    "class_weight_cap": 10.0
+  },
+  "decision_costs": {
+    "false_positive_cost": 5.0,
+    "false_negative_cost": 1.0,
+    "review_cost": 0.25
+  },
+  "bootstrap": {
+    "repetitions": 1000,
+    "seed": 2026
+  },
+  "error_analysis": {
+    "max_examples": 100
+  }
+}

@@ -21,6 +21,10 @@ class TransformerModelConfig:
     pooling: str = "mean"
 
     def __post_init__(self) -> None:
+        if not self.model_checkpoint.strip():
+            raise ValueError("model_checkpoint must be a non-empty local path or model identifier")
+        if self.revision is not None and not self.revision.strip():
+            raise ValueError("revision must be a non-empty identifier when provided")
         if self.max_length < 8:
             raise ValueError("max_length must be at least 8")
         if self.embedding_dim < 1:
@@ -37,8 +41,11 @@ class TransformerModelConfig:
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> TransformerModelConfig:
-        allowed = cls.__dataclass_fields__.keys()
-        return cls(**{key: value[key] for key in allowed if key in value})
+        allowed = set(cls.__dataclass_fields__)
+        unknown = set(value) - allowed
+        if unknown:
+            raise ValueError(f"Unknown Transformer configuration fields: {sorted(unknown)}")
+        return cls(**value)
 
 
 def offer_identity_text(offer: Offer | OfferFeatures) -> str:
@@ -77,10 +84,16 @@ def load_huggingface_components(
         raise RuntimeError(
             "Transformer models require the pinned dependencies in requirements-transformer.lock"
         ) from exc
-    tokenizer = AutoTokenizer.from_pretrained(
-        checkpoint,
-        revision=revision,
-        use_fast=True,
-    )
-    backbone = AutoModel.from_pretrained(checkpoint, revision=revision)
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(
+            checkpoint,
+            revision=revision,
+            use_fast=True,
+        )
+        backbone = AutoModel.from_pretrained(checkpoint, revision=revision)
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(
+            f"Could not load checkpoint {checkpoint!r} at revision {revision!r}. "
+            "Verify the model identifier, revision and network/cache access."
+        ) from exc
     return backbone, tokenizer

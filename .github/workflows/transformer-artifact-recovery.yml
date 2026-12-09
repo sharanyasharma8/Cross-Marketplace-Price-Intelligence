@@ -1,0 +1,147 @@
+name: Transformer comparison artifact inspection and report recovery
+
+on:
+  push:
+    branches:
+      - integration/account-4-transformer-workflow
+    paths:
+      - ".github/workflows/transformer-artifact-recovery.yml"
+      - "scripts/run_transformer_model_comparison.py"
+      - "scripts/recover_transformer_comparison_report.py"
+      - "src/product_resolution/experiments/comparison_report.py"
+      - "tests/test_comparison_report.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: transformer-artifact-recovery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[report-only-recovery]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install pinned project, Transformer and runtime dependencies
+        run: |
+          uv sync --locked --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
+            -r requirements-transformer.lock
+
+      - name: Apply deterministic formatting to the report-only recovery code
+        run: |
+          uv run --no-sync ruff format \
+            scripts/run_transformer_model_comparison.py \
+            scripts/recover_transformer_comparison_report.py \
+            src/product_resolution/experiments/comparison_report.py \
+            tests/test_comparison_report.py
+
+      - name: Commit formatter output so the PR branch remains CI-clean
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            scripts/run_transformer_model_comparison.py \
+            scripts/recover_transformer_comparison_report.py \
+            src/product_resolution/experiments/comparison_report.py \
+            tests/test_comparison_report.py
+          if git diff --cached --quiet; then
+            echo "Formatting is already committed."
+          else
+            git commit -m "style: format Transformer report recovery tools [report-only-recovery]"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Ruff lint
+        run: uv run --no-sync ruff check .
+
+      - name: Ruff format check
+        run: uv run --no-sync ruff format --check .
+
+      - name: Strict type check
+        run: uv run --no-sync mypy
+
+      - name: Complete test suite
+        run: uv run --no-sync pytest -q
+
+      - name: Download the existing comparison artifact (no model execution)
+        uses: actions/download-artifact@v4
+        with:
+          name: transformer-cross-encoder-comparison-48152872502
+          path: artifacts/recovered-comparison
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 48152872502
+
+      - name: Download and extract the approved WDC 80pair source archive
+        run: uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+
+      - name: Fetch exact experiment source commit for config identity verification
+        run: git fetch --no-tags --depth=1 origin 8d8a50f08329b6eee7532ba25ebd20f076ea34a1
+
+      - name: Verify artifact and recover report without retraining or test scoring
+        run: |
+          uv run --no-sync python scripts/recover_transformer_comparison_report.py \
+            --artifact-root artifacts/recovered-comparison \
+            --config configs/models/transformer_cross_encoder_comparison.json \
+            --archive data/raw/wdc-products/80pair.zip \
+            --data-dir data/raw/wdc-products/extracted/80pair \
+            --report docs/TRANSFORMER_MODEL_COMPARISON.md \
+            --inspection-report docs/TRANSFORMER_ARTIFACT_INSPECTION.md \
+            --reproducibility-doc docs/TRANSFORMER_REPRODUCIBILITY.md \
+            --expected-run-id 48152872502 \
+            --expected-source-commit 8d8a50f08329b6eee7532ba25ebd20f076ea34a1 \
+            --artifact-id 16218372871 \
+            --artifact-size-bytes 774446202
+
+      - name: Upload compact inspection evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: transformer-artifact-inspection-${{ github.run_id }}
+          path: |
+            docs/TRANSFORMER_ARTIFACT_INSPECTION.json
+            docs/TRANSFORMER_ARTIFACT_INSPECTION.md
+            docs/TRANSFORMER_MODEL_COMPARISON.md
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Commit recovered report and independently tested report tooling
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            scripts/run_transformer_model_comparison.py \
+            scripts/recover_transformer_comparison_report.py \
+            src/product_resolution/experiments/comparison_report.py \
+            tests/test_comparison_report.py \
+            docs/TRANSFORMER_MODELS.md \
+            docs/TRANSFORMER_MODEL_COMPARISON.md \
+            docs/TRANSFORMER_ARTIFACT_INSPECTION.md \
+            docs/TRANSFORMER_REPRODUCIBILITY.md
+          git add docs/TRANSFORMER_ARTIFACT_INSPECTION.json
+          if git diff --cached --quiet; then
+            echo "No recovery changes to commit."
+            exit 0
+          fi
+          git commit -m "docs: recover verified Transformer comparison evidence [report-only-recovery]"
+          git push origin "HEAD:$GITHUB_REF_NAME"

@@ -11,6 +11,7 @@ from typing import Any
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
+from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
@@ -169,6 +170,12 @@ def main() -> None:
     parser.add_argument("--calibration", choices=("temperature", "isotonic"), default="temperature")
     parser.add_argument("--seed", type=int)
     parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=50,
+        help="Fixed dense retrieval depth selected before held-out test evaluation.",
+    )
+    parser.add_argument(
         "--artifact-dir",
         type=Path,
         default=Path("artifacts/transformer/wdc_80_small"),
@@ -248,7 +255,9 @@ def main() -> None:
             "checkpoint_reuse_evidence": checkpoint_reuse,
             "test_split_loaded": False,
         }
+        encoder = TransformerBiEncoder.load_pretrained(args.checkpoint_root / "bi_encoder")
         scorer = TransformerPairwiseScorer.load_pretrained(args.checkpoint_root / "pairwise_scorer")
+        checkpoint_base = args.checkpoint_root
     else:
         training_summary = train_transformer_models(
             train,
@@ -258,7 +267,9 @@ def main() -> None:
             training_config=training_config,
         )
         checkpoint_reuse = {"reused": False, "reason": "No reusable checkpoint root supplied."}
+        encoder = TransformerBiEncoder.load_pretrained(args.artifact_dir / "bi_encoder")
         scorer = TransformerPairwiseScorer.load_pretrained(args.artifact_dir / "pairwise_scorer")
+        checkpoint_base = args.artifact_dir
 
     # The test partition is opened only after model fitting and checkpoint selection finish.
     test = _load_split(Path(manifest["test"]), benchmark, "test")
@@ -279,6 +290,13 @@ def main() -> None:
         output_path=args.output,
         seed=training_config.seed,
         calibration_method=args.calibration,
+        bi_encoder=encoder,
+        candidate_k=args.candidate_k,
+        checkpoint_dirs={
+            "bi_encoder": checkpoint_base / "bi_encoder",
+            "pairwise_scorer": checkpoint_base / "pairwise_scorer",
+        },
+        training_summary=training_summary,
     )
     result["training_provenance"] = training_summary
     result["checkpoint_reuse_evidence"] = checkpoint_reuse
@@ -294,6 +312,8 @@ def main() -> None:
                 "decision_policy": result["decision_policy"],
                 "test_pairwise": result["test_pairwise"]["selective_metrics"],
                 "clustering": result["clustering"],
+                "retrieval_resolution": result["retrieval_resolution"],
+                "reproducibility_manifest": result["reproducibility_manifest"],
             },
             indent=2,
         )
