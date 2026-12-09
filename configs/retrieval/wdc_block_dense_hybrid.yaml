@@ -2,7 +2,9 @@ dataset:
   name: wdc_block
   size: small
   development_size: small
-  source: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
+  source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
+  archive_name: wdcproducts80cc20rnd050un_block_s_train_s.zip
+  archive_sha256: dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88
 
 checkpoint:
   source_workflow_run_id: 48116085488
