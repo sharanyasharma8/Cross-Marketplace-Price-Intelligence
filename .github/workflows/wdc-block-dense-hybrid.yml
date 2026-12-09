@@ -1,0 +1,65 @@
+name: WDC Block dense and hybrid retrieval research
+
+on:
+  # Routine quality CI is handled by ci.yml on PR and push events.
+  # The K=200 experiment is intentionally manual-only.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  dense-hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked project and runtime dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Install pinned PyTorch CPU runtime
+        run: |
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+      - name: Install pinned Transformer and Faiss dependencies
+        run: |
+          uv pip install --python .venv/bin/python --index-url https://pypi.org/simple -r requirements-transformer.lock
+          uv pip install --python .venv/bin/python "faiss-cpu==1.11.0"
+      - name: Download previously trained WDC Products checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48116085488 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name transformer-wdc-80-small-48116085488 \
+            --dir artifacts/pretrained
+      - name: Run WDC Block dense, Faiss and hybrid retrieval experiment
+        run: |
+          uv run --no-sync python scripts/run_wdc_block_dense_hybrid.py \
+            --checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small \
+            --validation-target 0.995 \
+            --max-k 200 \
+            --output reports/metrics/wdc_block_dense_hybrid_k200.json \
+            --manifest reports/metrics/wdc_block_dense_hybrid_k200_manifest.json \
+            --report reports/metrics/wdc_block_dense_hybrid_k200.md
+      - name: Upload dense and hybrid benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-block-dense-hybrid-k200-evidence
+          path: |
+            reports/metrics/wdc_block_dense_hybrid_k200.json
+            reports/metrics/wdc_block_dense_hybrid_k200_manifest.json
+            reports/metrics/wdc_block_dense_hybrid_k200.md
+            data/raw/wdc_block/*.zip
+            data/raw/wdc_block/*.manifest.json
+          if-no-files-found: warn
+          retention-days: 30

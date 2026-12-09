@@ -134,3 +134,19 @@ The integration preserves the current retrieval/Transformer work from PRs #8/#9;
 5. Keep PR #2 open/draft until the CI, empirical evidence and release review are complete.
 
 No seen or half-seen WDC Products model result was produced. No source record was deleted or reassigned. No empirical metric was changed by this integration/documentation refresh.
+
+
+## Account 2 — WDC Block dense/hybrid K=200 supplementary recovery
+
+PR [#13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) recovers the completed experiment from workflow run [48300822777](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777), artifact [16285015934](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777/artifacts/16285015934). The job reached report generation after retrieval and saved its machine-readable K=200 JSON. The only experiment-step failure was a report renderer KeyError: the renderer requested selection.max_k although the saved selection contained cutoffs_evaluated=[1,...,200]. The JSON, source archive and source download manifest were retained.
+
+- Artifact ZIP SHA-256: `9c8b09823b56c10814fadd0eb97690049eef11be6d5b96c56b25bd54b62e1d58`.
+- Saved result JSON SHA-256: `9479fd089d09ffb9a534b37d4873da58d05010fe0a8954f84049b9a0e2a7c8dd`.
+- Source WDC Block archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`. Its byte size matches the sidecar manifest, the manifest and result JSON agree on the digest, and all ZIP member CRC checks pass.
+- The original K=50 report and dense/hybrid implementation are retained separately; K=200 is an extension, not a replacement.
+
+Validation selection remains target-unmet: at K=200 lexical and hybrid each recovered 130/131 positives (99.24%), below the 99.5% target; dense recovered 49/131 (37.40%). The selected hybrid RRF is constant 10, lexical weight 2.0 and dense weight 1.0, selected on validation-only pair completeness, MRR and labelled precision. Every method retained the maximum evaluated K=200 because no validation cutoff met the target.
+
+Derived-test reporting is separate and is not an independent new official holdout. On the same derived query-disjoint population as K=50, lexical and hybrid each recovered 495/497 positives (99.60%); dense recovered 244/497 (49.09%). Lexical MRR (0.1389) exceeded hybrid MRR (0.1240), while hybrid labelled-candidate precision was only marginally higher. The result does not establish validation acceptance or a clear hybrid advantage.
+
+The renderer is recoverable from the JSON alone using `scripts/render_wdc_block_dense_hybrid_report.py`; this does not load the encoder, rebuild Faiss/NumPy indexes or rerun retrieval. The expensive K=200 workflow now runs only on explicit manual dispatch. Existing `.github/workflows/ci.yml` continues lint, formatting, type checks, unit tests and optional exact-Faiss checks on PRs and routine pushes, including `research/**` branches.

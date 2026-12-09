@@ -242,6 +242,28 @@ def test_dense_index_exact_faiss_matches_numpy_backend_when_available():
         assert faiss_row["score"] == pytest.approx(numpy_row["score"], abs=1e-6)
 
 
+def test_dense_index_exact_faiss_matches_numpy_at_deep_k_when_available():
+    import numpy as np
+    import pytest
+
+    pytest.importorskip("faiss")
+    rng = np.random.default_rng(23)
+    embeddings = rng.normal(size=(320, 32)).astype(np.float32)
+    embeddings[200:210] = embeddings[:10]
+    embeddings[310:315] = embeddings[10:15]
+    rows = [{"id": f"offer-{position}"} for position in range(len(embeddings))]
+
+    faiss_index = DenseIndex(use_faiss=True, approximate=False).fit(rows, embeddings)
+    numpy_index = DenseIndex(use_faiss=False).fit(rows, embeddings)
+
+    query = embeddings[10]
+    faiss_results = faiss_index.search(query, k=200, query_id="offer-10")
+    numpy_results = numpy_index.search(query, k=200, query_id="offer-10")
+    assert faiss_index.backend == "faiss_exact"
+    assert [row["offer_id"] for row in faiss_results] == [row["offer_id"] for row in numpy_results]
+    assert [row["score"] for row in faiss_results] == [row["score"] for row in numpy_results]
+
+
 def test_labelled_retrieval_metrics_do_not_treat_unlabelled_candidates_as_negatives():
     queries = [
         {"offer_id": "A:q1", "brand": "Acme", "title": "phone"},

@@ -1,0 +1,52 @@
+dataset:
+  name: wdc_block
+  size: small
+  development_size: small
+  source: https://webdatacommons.org/largescaleproductcorpus/wdc-block/
+
+checkpoint:
+  source_workflow_run_id: 48116085488
+  source_artifact_id: 16198399535
+  model_type: TransformerBiEncoder
+  predictive_fields:
+    - brand
+    - title
+    - description
+  excluded_from_model_inputs:
+    - offer_id
+    - product_entity_id
+    - cluster_id
+    - label
+    - pair_id
+    - price
+    - price_currency
+    - category
+    - product_type
+    - model_number
+    - specifications
+    - attributes
+
+retrieval:
+  max_k: 200
+  validation_target_pair_completeness: 0.995
+  query_partition_policy: sha256_sorted_alternation
+  faiss_mode: exact
+  rrf:
+    constants: [10, 30, 60]
+    lexical_dense_weights:
+      - [1.0, 1.0]
+      - [1.0, 2.0]
+      - [2.0, 1.0]
+    selection_order:
+      - validation_pair_completeness_at_max_k_desc
+      - validation_mrr_at_max_k_desc
+      - validation_labelled_precision_at_max_k_desc
+      - ascending_parameter_order
+  test:
+    evaluate_once_after_selection: true
+    preserve_derived_query_disjoint_population: true
+
+outputs:
+  results: reports/metrics/wdc_block_dense_hybrid_k200.json
+  manifest: reports/metrics/wdc_block_dense_hybrid_k200_manifest.json
+  report: reports/metrics/wdc_block_dense_hybrid_k200.md
