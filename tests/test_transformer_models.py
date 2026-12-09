@@ -150,10 +150,7 @@ def test_transformer_training_rejects_seen_pairwise_partitions() -> None:
     seen_config = BenchmarkConfig("pairwise", 80, "small", "seen")
 
     def with_seen_config(rows: list[PairwiseExample]) -> list[PairwiseExample]:
-        return [
-            replace(row, metadata=replace(row.metadata, config=seen_config))
-            for row in rows
-        ]
+        return [replace(row, metadata=replace(row.metadata, config=seen_config)) for row in rows]
 
     with pytest.raises(ValueError, match="requires evaluation='unseen'"):
         _validate_training_data(

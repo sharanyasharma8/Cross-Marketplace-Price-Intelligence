@@ -40,9 +40,7 @@ def main() -> None:
     paths = settings.get("paths", {})
     evaluation = dataset_settings.get("evaluation")
     if evaluation != "unseen":
-        raise ValueError(
-            "This WDC Products training entry point requires evaluation='unseen'."
-        )
+        raise ValueError("This WDC Products training entry point requires evaluation='unseen'.")
     config = BenchmarkConfig(
         task="pairwise",
         corner_case_percent=int(dataset_settings["corner_case_percent"]),
