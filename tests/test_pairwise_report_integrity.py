@@ -3,11 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
-from scripts import run_pairwise_experiment as runner
-
 import product_resolution.experiments.pairwise as pairwise_experiments
 from product_resolution.experiments.pairwise import (
     verify_reproducibility_index,
@@ -21,6 +20,7 @@ from product_resolution.schema import (
     Offer,
     PairwiseExample,
 )
+from scripts import run_pairwise_experiment as runner
 
 
 class _DeterministicEncoder:
@@ -169,7 +169,7 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
         events.append("calibration_fit")
         return original_temperature_fit(calibrator, logits, labels)
 
-    def track_threshold_selection(*args: object, **kwargs: object) -> dict[str, object]:
+    def track_threshold_selection(*args: Any, **kwargs: Any) -> dict[str, Any]:
         selected = original_select_thresholds(*args, **kwargs)
         events.append("thresholds_frozen")
         return selected
@@ -308,7 +308,7 @@ def test_integrity_index_rejects_incorrect_digest_or_path(
     corrupt_field: str,
 ) -> None:
     report_path = tmp_path / "report.json"
-    report_path.write_bytes(b'{"stable": true}\\n')
+    report_path.write_bytes(b"stable report bytes\n")
     manifest_path = tmp_path / "manifest.json"
     manifest = {
         "hash_algorithm": "sha256",
