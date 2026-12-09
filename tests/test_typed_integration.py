@@ -55,7 +55,7 @@ def _pair(
     left = _offer(f"{split}-left-{number}", left_title, left_entity, "100", "USD")
     right = _offer(f"{split}-right-{number}", right_title, right_entity, "120", "USD")
     return PairwiseExample(
-        pair_id=f"{split}-{number}",
+        pair_id=f"{left.offer_id}#{right.offer_id}",
         left=left,
         right=right,
         label=label,
