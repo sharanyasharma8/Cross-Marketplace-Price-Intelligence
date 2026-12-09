@@ -206,11 +206,8 @@ def _validated_archive_member_name(filename: str) -> tuple[str, bool]:
     reserved_devices = {"CON", "PRN", "AUX", "NUL"}
     invalid_windows_characters = set('<>:"|?*')
     for part in parts:
-        if (
-            part.endswith((".", " "))
-            or any(
-                ord(character) < 32 or character in invalid_windows_characters for character in part
-            )
+        if part.endswith((".", " ")) or any(
+            ord(character) < 32 or character in invalid_windows_characters for character in part
         ):
             raise ValueError(f"Non-portable path in archive: {filename!r}")
         device_stem = part.split(".", maxsplit=1)[0].upper()
