@@ -214,6 +214,9 @@ def test_report_is_regenerated_from_saved_json_without_retrieval(tmp_path) -> No
     assert "Validation metrics at K=3" in report
     assert "Derived-test results" in report
     assert "both remain below the 99.5% threshold" in report
+    assert "## Original workflow recovery" in report
+    assert "concluded with a failure during its inline Markdown-rendering step" in report
+    assert "post-hoc" in report
 
 
 def test_official_archive_verification_pins_source_and_bytes(tmp_path, monkeypatch) -> None:
