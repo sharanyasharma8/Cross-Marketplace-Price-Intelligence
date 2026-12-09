@@ -1,4 +1,4 @@
-"""Identity-only pair features for Random Forest and XGBoost."""
+"""Interpretable identity-only pairwise features for Random Forest and XGBoost."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from product_resolution.classical.normalization import (
 )
 from product_resolution.schema import Offer, PairwiseExample, offer_to_features
 
+# Price, currency, source metadata, labels, entity IDs and pair IDs are
+# intentionally excluded from every predictive feature representation.
 FEATURE_NAMES = (
     "brand_exact",
     "brand_token_similarity",
@@ -45,9 +47,9 @@ def _agreement(left: set[str], right: set[str]) -> float:
 
 
 def pair_features(pair: PairwiseExample) -> dict[str, float]:
-    """Return a feature vector built only from brand, title and description."""
-    left = offer_to_features(pair.left)
-    right = offer_to_features(pair.right)
+    """Build deterministic features solely from brand/title/description text."""
+    left = offer_to_features(pair.left, profile="identity")
+    right = offer_to_features(pair.right, profile="identity")
     left_brand, right_brand = normalize_text(left.brand), normalize_text(right.brand)
     left_title, right_title = normalize_text(left.title), normalize_text(right.title)
     left_description = normalize_text(left.description)
@@ -56,6 +58,7 @@ def pair_features(pair: PairwiseExample) -> dict[str, float]:
     right_model = model_numbers(" ".join(filter(None, [right.title, right.description])))
     left_specs = numeric_specs(" ".join(filter(None, [left.title, left.description])))
     right_specs = numeric_specs(" ".join(filter(None, [right.title, right.description])))
+
     return {
         "brand_exact": float(bool(left_brand) and left_brand == right_brand),
         "brand_token_similarity": token_jaccard(left.brand, right.brand),
@@ -84,20 +87,18 @@ def pair_features(pair: PairwiseExample) -> dict[str, float]:
 
 
 def build_structured_features(examples: Iterable[PairwiseExample]) -> np.ndarray:
-    """Build the primary identity-only feature matrix."""
     rows = [pair_features(item) for item in examples]
     return np.asarray([[row[name] for name in FEATURE_NAMES] for row in rows], dtype=np.float64)
 
 
 def original_values(pair: PairwiseExample) -> dict[str, dict[str, str | None]]:
-    """Return identity text for model-error review, omitting prices and source metadata."""
+    """Return identity text for diagnostics; do not echo price/source metadata."""
 
     def values(offer: Offer) -> dict[str, str | None]:
-        features = offer_to_features(offer)
         return {
-            "brand": features.brand,
-            "title": features.title,
-            "description": features.description,
+            "brand": offer.brand,
+            "title": offer.title,
+            "description": offer.description,
         }
 
     return {"left": values(pair.left), "right": values(pair.right)}

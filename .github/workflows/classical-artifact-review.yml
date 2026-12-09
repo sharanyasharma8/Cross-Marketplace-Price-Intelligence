@@ -1,0 +1,108 @@
+name: Inspect classical unseen benchmark artifact
+
+on:
+  workflow_run:
+    workflows:
+      - Classical unseen WDC empirical baseline
+    types:
+      - completed
+    branches:
+      - evaluation/classical-baselines-audit
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed empirical workflow run ID to inspect
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect-completed-artifact:
+    name: Inspect completed empirical run (no polling)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: evaluation/classical-baselines-audit
+
+      - name: Resolve and validate completed run ID
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            workflow_run)
+              run_id="$EVENT_RUN_ID"
+              ;;
+            workflow_dispatch)
+              run_id="$INPUT_RUN_ID"
+              ;;
+            *)
+              echo "Unsupported review event: $EVENT_NAME" >&2
+              exit 2
+              ;;
+          esac
+          test -n "$run_id"
+          run_json="$(gh api "repos/$GH_REPOSITORY/actions/runs/$run_id")"
+          status="$(jq -r '.status // ""' <<<"$run_json")"
+          workflow_name="$(jq -r '.name // ""' <<<"$run_json")"
+          head_branch="$(jq -r '.head_branch // ""' <<<"$run_json")"
+          head_sha="$(jq -r '.head_sha // ""' <<<"$run_json")"
+          if [[ "$status" != "completed" ]]; then
+            echo "Run $run_id is not completed (status=$status)" >&2
+            exit 2
+          fi
+          if [[ "$workflow_name" != "Classical unseen WDC empirical baseline" ]]; then
+            echo "Run $run_id belongs to unexpected workflow: $workflow_name" >&2
+            exit 2
+          fi
+          if [[ "$head_branch" != "evaluation/classical-baselines-audit" ]]; then
+            echo "Run $run_id belongs to unexpected branch: $head_branch" >&2
+            exit 2
+          fi
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Reviewed source run $run_id at $head_sha"
+
+      - name: Download all artifacts from the completed run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh run download "${{ steps.target.outputs.run_id }}" \
+            --repo "$GH_REPOSITORY" \
+            --dir artifact-review
+          find artifact-review -maxdepth 4 -type f -print | sort | head -n 250
+
+      - name: Install audit runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy scikit-learn matplotlib joblib xgboost
+
+      - name: Verify cells, signatures, provenance, metrics and outputs
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/inspect_classical_artifact.py \
+            --artifact-root artifact-review \
+            --run-id "${{ steps.target.outputs.run_id }}" \
+            --output artifact-audit/classical-artifact-audit.json
+
+      - name: Upload audit disposition
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: classical-artifact-audit-${{ steps.target.outputs.run_id }}
+          path: artifact-audit/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,19 +1,21 @@
-"""Sparse TF-IDF pair features and a validation-tuned logistic-regression baseline."""
+"""Sparse word/character TF-IDF pair baselines with train-only vocabularies."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
+from product_resolution.classical.models import _check_training_labels
 from product_resolution.classical.normalization import normalized_edit_similarity, token_jaccard
 from product_resolution.schema import Offer, PairwiseExample, offer_to_features
 
 FIELDS = ("brand", "title", "description")
+TfidfMode = Literal["word", "character", "hybrid"]
 
 
 def _field_text(offer: Offer, field: str) -> str:
@@ -38,33 +40,61 @@ def _training_offers(examples: list[PairwiseExample]) -> list[Offer]:
 
 @dataclass
 class TfidfFeatureBuilder:
-    """Fit word and character vocabularies on training offers only."""
+    """Fit selected TF-IDF vocabularies on training offers only."""
 
     vectorizers: dict[str, TfidfVectorizer | None]
     fitted: bool = False
     word_ngram_range: tuple[int, int] = (1, 2)
     character_ngram_range: tuple[int, int] = (3, 5)
+    feature_mode: TfidfMode = "hybrid"
 
     @classmethod
     def create(
         cls,
         word_ngram_range: tuple[int, int] = (1, 2),
         character_ngram_range: tuple[int, int] = (3, 5),
+        feature_mode: TfidfMode = "hybrid",
     ) -> TfidfFeatureBuilder:
+        if feature_mode not in {"word", "character", "hybrid"}:
+            raise ValueError(f"Unsupported TF-IDF feature mode: {feature_mode}")
         return cls(
             vectorizers={},
             word_ngram_range=word_ngram_range,
             character_ngram_range=character_ngram_range,
+            feature_mode=feature_mode,
         )
 
+    @property
+    def feature_names(self) -> tuple[str, ...]:
+        kinds = ("word", "character") if self.feature_mode == "hybrid" else (self.feature_mode,)
+        names: list[str] = []
+        for field in FIELDS:
+            for kind in kinds:
+                names.append(f"{field}_{kind}_tfidf_cosine")
+            if self.feature_mode == "hybrid":
+                names.extend((f"{field}_token_jaccard", f"{field}_edit_similarity"))
+        return tuple(names)
+
     def fit(self, train_examples: list[PairwiseExample]) -> TfidfFeatureBuilder:
+        if not train_examples:
+            raise ValueError("TF-IDF feature fitting requires non-empty training pairs")
         offers = _training_offers(train_examples)
+        kinds: tuple[str, ...]
+        if self.feature_mode == "hybrid":
+            kinds = ("word", "character")
+        else:
+            kinds = (self.feature_mode,)
         for field in FIELDS:
             values = [_field_text(offer, field) for offer in offers]
-            for kind, settings in (
-                ("word", {"analyzer": "word", "ngram_range": self.word_ngram_range}),
-                ("char", {"analyzer": "char", "ngram_range": self.character_ngram_range}),
-            ):
+            for kind in kinds:
+                settings: dict[str, Any]
+                if kind == "word":
+                    settings = {"analyzer": "word", "ngram_range": self.word_ngram_range}
+                else:
+                    settings = {
+                        "analyzer": "char",
+                        "ngram_range": self.character_ngram_range,
+                    }
                 key = f"{field}_{kind}"
                 vectorizer = TfidfVectorizer(
                     lowercase=True,
@@ -88,13 +118,12 @@ class TfidfFeatureBuilder:
     def transform(self, examples: list[PairwiseExample]) -> csr_matrix:
         if not self.fitted:
             raise RuntimeError("TF-IDF vectorizers must be fitted on training examples first")
-        left_offers = [pair.left for pair in examples]
-        right_offers = [pair.right for pair in examples]
         columns: list[np.ndarray] = []
+        kinds = ("word", "character") if self.feature_mode == "hybrid" else (self.feature_mode,)
         for field in FIELDS:
-            left_values = [_field_text(offer, field) for offer in left_offers]
-            right_values = [_field_text(offer, field) for offer in right_offers]
-            for kind in ("word", "char"):
+            left_values = [_field_text(pair.left, field) for pair in examples]
+            right_values = [_field_text(pair.right, field) for pair in examples]
+            for kind in kinds:
                 vectorizer = self.vectorizers[f"{field}_{kind}"]
                 if vectorizer is None:
                     similarity = np.zeros(len(examples), dtype=np.float64)
@@ -103,19 +132,25 @@ class TfidfFeatureBuilder:
                     right_matrix = vectorizer.transform(right_values)
                     similarity = np.asarray(left_matrix.multiply(right_matrix).sum(axis=1)).ravel()
                 columns.append(similarity)
-            columns.append(
-                np.asarray(
-                    [token_jaccard(a, b) for a, b in zip(left_values, right_values, strict=True)]
+            if self.feature_mode == "hybrid":
+                columns.append(
+                    np.asarray(
+                        [
+                            token_jaccard(left, right)
+                            for left, right in zip(left_values, right_values, strict=True)
+                        ],
+                        dtype=np.float64,
+                    )
                 )
-            )
-            columns.append(
-                np.asarray(
-                    [
-                        normalized_edit_similarity(a, b)
-                        for a, b in zip(left_values, right_values, strict=True)
-                    ]
+                columns.append(
+                    np.asarray(
+                        [
+                            normalized_edit_similarity(left, right)
+                            for left, right in zip(left_values, right_values, strict=True)
+                        ],
+                        dtype=np.float64,
+                    )
                 )
-            )
         if not columns:
             return csr_matrix((len(examples), 0), dtype=np.float64)
         return csr_matrix(np.column_stack(columns), dtype=np.float64)
@@ -134,12 +169,33 @@ class TfidfModel:
     selected_c: float
     threshold: float
     validation_metrics: dict[str, Any]
+    feature_mode: TfidfMode = "hybrid"
+    class_weight: str | None = "balanced"
+
+    @property
+    def feature_profile(self) -> str:
+        return "identity"
+
+    @property
+    def feature_names(self) -> tuple[str, ...]:
+        return self.feature_builder.feature_names
+
+    @property
+    def parameters(self) -> dict[str, Any]:
+        return {"C": self.selected_c, "class_weight": self.class_weight}
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
         scores = cast(
             np.ndarray, self.classifier.predict_proba(self.feature_builder.transform(examples))
         )
         return scores[:, 1]
+
+    def feature_importance(self) -> dict[str, float]:
+        coefficients = np.asarray(self.classifier.coef_).reshape(-1)
+        return {
+            name: float(value)
+            for name, value in zip(self.feature_builder.feature_names, coefficients, strict=True)
+        }
 
 
 def fit_tfidf_model(
@@ -149,16 +205,19 @@ def fit_tfidf_model(
     c_values: tuple[float, ...] = (0.1, 1.0, 10.0),
     word_ngram_range: tuple[int, int] = (1, 2),
     character_ngram_range: tuple[int, int] = (3, 5),
+    feature_mode: TfidfMode = "hybrid",
+    class_weight: str | None = "balanced",
 ) -> TfidfModel:
     from product_resolution.classical.evaluation import select_threshold
 
-    y_train = np.asarray([item.label for item in train], dtype=np.int8)
-    y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
-    if len(np.unique(y_train)) < 2:
-        raise ValueError("Training split must contain both classes")
-    if len(np.unique(y_validation)) < 2:
-        raise ValueError("Validation split must contain both classes for model selection")
-    builder = TfidfFeatureBuilder.create(word_ngram_range, character_ngram_range).fit(train)
+    if not c_values or any(not np.isfinite(value) or value <= 0 for value in c_values):
+        raise ValueError("c_values must contain finite positive regularization strengths")
+    y_train, y_validation = _check_training_labels(train, validation)
+    builder = TfidfFeatureBuilder.create(
+        word_ngram_range,
+        character_ngram_range,
+        feature_mode,
+    ).fit(train)
     x_train = builder.transform(train)
     x_validation = builder.transform(validation)
     best: tuple[float, float, float, LogisticRegression, float, float, dict[str, Any]] | None = None
@@ -168,6 +227,7 @@ def fit_tfidf_model(
             max_iter=2000,
             solver="liblinear",
             random_state=seed,
+            class_weight=class_weight,
         )
         classifier.fit(x_train, y_train)
         scores = classifier.predict_proba(x_validation)[:, 1]
@@ -185,4 +245,12 @@ def fit_tfidf_model(
             best = candidate
     if best is None:
         raise ValueError("At least one C value is required")
-    return TfidfModel(builder, best[3], best[5], best[4], best[6])
+    return TfidfModel(
+        builder,
+        best[3],
+        best[5],
+        best[4],
+        best[6],
+        feature_mode,
+        class_weight,
+    )

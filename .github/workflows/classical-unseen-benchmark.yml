@@ -1,0 +1,185 @@
+name: Classical unseen WDC empirical baseline
+
+on:
+  push:
+    branches:
+      - evaluation/classical-baselines-audit
+    paths:
+      - ".github/workflows/classical-unseen-benchmark.yml"
+      - ".github/workflows/classical-artifact-review.yml"
+      - "config/classical_baselines.json"
+      - "scripts/run_classical_benchmarks.py"
+      - "scripts/run_classical_benchmark_cell.py"
+      - "scripts/aggregate_classical_benchmarks.py"
+      - "scripts/inspect_classical_artifact.py"
+      - "scripts/download_wdc.py"
+      - "src/product_resolution/classical/**"
+      - "src/product_resolution/download.py"
+      - "src/product_resolution/loader.py"
+      - "src/product_resolution/validation.py"
+      - "tests/test_classical_baselines.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  regression:
+    name: Regression and static checks (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install the repository's pinned runtime
+        run: |
+          python -m pip install --upgrade pip uv
+          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv pip install --python .venv/bin/python \
+            --index-url https://pypi.org/simple -r requirements-transformer.lock
+      - name: Ruff lint and formatting
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+      - name: Strict type checking
+        run: uv run --no-sync mypy
+      - name: Classical regression tests
+        run: uv run --no-sync python -m pytest -q tests/test_classical_baselines.py
+
+  empirical-cells:
+    name: Empirical cell ${{ matrix.variant }}
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        variant:
+          - 20_small_unseen
+          - 20_medium_unseen
+          - 20_large_unseen
+          - 50_small_unseen
+          - 50_medium_unseen
+          - 50_large_unseen
+          - 80_small_unseen
+          - 80_medium_unseen
+          - 80_large_unseen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the repository's pinned runtime
+        run: |
+          python -m pip install --upgrade pip uv
+          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv pip install --python .venv/bin/python \
+            --index-url https://pypi.org/simple -r requirements-transformer.lock
+
+      - name: Restore this cell's verified cache
+        id: cell-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/results/classical_unseen_shards/${{ matrix.variant }}
+          key: classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}
+          restore-keys: |
+            classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}-
+
+      - name: Download and verify the official WDC archives
+        run: |
+          uv run --no-sync python scripts/download_wdc.py --dataset 20pair
+          uv run --no-sync python scripts/download_wdc.py --dataset 50pair
+          uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+
+      - name: Run or reuse exactly one approved unseen configuration
+        run: |
+          uv run --no-sync python scripts/run_classical_benchmark_cell.py \
+            --variant "${{ matrix.variant }}"
+
+      - name: Save cell cache, including resumable partial state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: reports/results/classical_unseen_shards/${{ matrix.variant }}
+          key: classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload complete cell evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: classical-unseen-cell-${{ github.run_id }}-${{ matrix.variant }}
+          path: reports/results/classical_unseen_shards/${{ matrix.variant }}/
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 6
+
+  aggregate:
+    name: Verify all cell artifacts and publish the nine-cell report
+    if: always()
+    needs:
+      - regression
+      - empirical-cells
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install aggregation runtime
+        run: |
+          python -m pip install --upgrade pip uv
+          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv pip install --python .venv/bin/python \
+            --index-url https://pypi.org/simple -r requirements-transformer.lock
+
+      - name: Download all completed per-cell artifacts
+        id: download-cells
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: classical-unseen-cell-${{ github.run_id }}-*
+          path: cell-artifacts
+          merge-multiple: false
+
+      - name: Verify cells and aggregate only a complete nine-cell matrix
+        id: aggregate
+        if: always()
+        run: |
+          uv run --no-sync python scripts/aggregate_classical_benchmarks.py \
+            --shard-root cell-artifacts \
+            --output-root reports/classical_unseen \
+            --report-path reports/CLASSICAL_UNSEEN_RESULTS.md \
+            --require-complete
+
+      - name: Upload final aggregation disposition and complete report if accepted
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: classical-unseen-aggregate-${{ github.run_id }}
+          path: |
+            reports/classical_unseen/**
+            reports/CLASSICAL_UNSEEN_RESULTS.md
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 6
