@@ -81,9 +81,13 @@ The cancelled older classical run [48143529296](https://github.com/sharanyasharm
 
 ### WDC Products Transformer evaluation
 
-Workflow [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) was still running during this audit. The workflow completed archive acquisition, partition resolution and checkpoint acquisition; checkpoint provenance/unseen evaluation remained in progress. It was attached to predecessor integration head 626c936d837cea4ef05d191d9cbce31b4f8baeea, not the current audited integration HEAD. No outcome or artifact is asserted.
+Workflow [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) subsequently completed successfully on predecessor code HEAD `626c936d837cea4ef05d191d9cbce31b4f8baeea`, not the audited current integration HEAD. Its evidence artifact is [16286186693](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480/artifacts/16286186693), with artifact ZIP SHA-256 `7aeee17d8dc0a3c8f72453b9490a2c3706401e7f2ef92e2c5342504266b6bd0c` independently recomputed after download.
 
-The previously completed 80pair/small/unseen reports [48292826420](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292826420) and [48292996003](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292996003) are repetitions of the same single configuration. Both record zero test selective pairwise F1, zero automatic matches and zero pairwise clustering F1; clustering produced 1,000 clusters for 500 true entities. They are a negative resolution result, not evidence of nine-cell completion.
+The run used the approved WDC Products 80pair/small/unseen data. It reports 991 queries, 995 catalogue offers and 49,550 candidates at K=50; 213/500 positive test pairs were retrieved (42.6% candidate pair recall). Of the 4,500 test pairs, there were 0 automatic matches, 1,861 manual-review pairs and 2,639 rejects; selective pairwise precision/recall/F1 were all zero. The downstream clustering accepted zero edges and produced 1,000 singleton clusters for 500 true entities; B-cubed F1 was 0.6667 and pairwise F1 was zero. The pipeline produced 1,000 observed-price summaries, one per singleton predicted entity, so it did not demonstrate useful cross-offer price aggregation.
+
+The archive and split hashes were verified, calibration and thresholds were validation-only, and test was not used for selection. Reused checkpoint evidence reconciles the train/validation hashes with approved unseen development partitions and records test-not-loaded-during-training; the historical `seen` training metadata label remains a caveat. The manifest SHA-256 is `5635cce7928a237ba9e5579051e6d21885a59a5189ca0a0b2b81eefa9ea20098`; its `report_sha256` (`4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a`) covers the pre-enrichment payload, whereas the final delivered JSON SHA-256 is `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5`. This is a completed negative end-to-end result on a predecessor code head, not final integration-tip acceptance; focused unseen-only acceptance on the final tip remains required.
+
+The previously completed 80pair/small/unseen reports [48292826420](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292826420) and [48292996003](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292996003) are repetitions of the same pairwise configuration, not additional cells. They also recorded zero test selective pairwise F1, zero automatic matches and zero pairwise clustering F1; they must not be counted as nine-cell completion.
 
 ### Transformer comparison report recovery
 
@@ -122,11 +126,12 @@ Do not update PR #2's final evidence description until the other empirical works
 - [x] Negative results and source-population caveats retained.
 - [x] PR #11 closed with a transparent supersession explanation.
 - [x] PR #13 recorded as valuable but separate, unintegrated research with failing K=200 acceptance.
-- [ ] Complete and verify all nine classical unseen cell artifacts and the final aggregate.
+- [ ] Complete and verify all nine classical unseen cell artifacts and the final aggregate. At the latest recheck, 2/9 cells were complete, 3 were running and 4 were queued.
 - [ ] Run final focused unseen-data acceptance on the final integration tip.
-- [ ] Resolve or supersede the predecessor-head WDC Products evaluation and publish only inspected outcomes.
+- [x] Resolve and inspect the predecessor-head WDC Products evaluation; its verified negative results are documented.
+- [ ] Run focused unseen-only acceptance on the final integration tip.
 - [ ] Decide whether the separate WDC Block dense/hybrid study belongs in a later scoped integration; repair PR #13 failures before acceptance.
-- [ ] Refresh this register and PR #2 description from verified results after the other accounts finish.
+- [ ] Once the classical matrix and final-tip acceptance are complete, refresh this register and PR #2 description with the final inspected evidence. The WDC Products predecessor-head outcome is already recorded; PR #2 remains draft.
 - [ ] Complete release review before changing PR #2 from draft or merging it to main.
 
 **Recommendation: not ready for final release review.** Software integration and current exact-head CI are green, but the all-nine classical evidence package and final-tip empirical acceptance are incomplete. The documented Transformer result is poor, the integrated WDC Block target was missed, and PR #13 has valuable but separately scoped work with current K=200 failures.
