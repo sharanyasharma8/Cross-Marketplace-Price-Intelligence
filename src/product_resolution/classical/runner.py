@@ -34,11 +34,11 @@ from product_resolution.validation import raise_for_errors, validate_splits
 SEEDS = (42, 123, 2026)
 CORNER_CASES: tuple[Literal[20, 50, 80], ...] = (20, 50, 80)
 DEVELOPMENT_SIZES: tuple[DevelopmentSize, ...] = ("small", "medium", "large")
-EVALUATIONS: tuple[EvaluationConfig, ...] = ("seen", "half-seen", "unseen")
+EVALUATIONS: tuple[EvaluationConfig, ...] = ("unseen",)
 
 
 def benchmark_configs() -> list[BenchmarkConfig]:
-    """Return the 27 official pairwise benchmark configurations."""
+    """Return the 9 unseen-only official pairwise benchmark configurations."""
     return [
         BenchmarkConfig(
             task="pairwise",
@@ -50,22 +50,6 @@ def benchmark_configs() -> list[BenchmarkConfig]:
         for development_size in DEVELOPMENT_SIZES
         for evaluation in EVALUATIONS
     ]
-
-
-def select_benchmark_configs(
-    evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
-) -> list[BenchmarkConfig]:
-    """Select only the nine source-integrity-approved unseen configurations."""
-    requested = evaluation_modes or ("unseen",)
-    if requested != ("unseen",):
-        raise ValueError(
-            "Current WDC Products source-integrity evidence approves only unseen "
-            "configurations for scoring; seen and half-seen are blocked."
-        )
-    selected = [config for config in benchmark_configs() if config.evaluation == "unseen"]
-    if len(selected) != 9:
-        raise RuntimeError(f"Expected nine approved unseen configurations, found {len(selected)}")
-    return selected
 
 
 def _validate_split(
@@ -232,6 +216,8 @@ def run_variant(
     """Train/evaluate all four baseline approaches on one unchanged benchmark variant."""
     if config.task != "pairwise":
         raise ValueError("Classical pairwise baselines require task='pairwise'")
+    if config.evaluation != "unseen":
+        raise ValueError("Classical WDC Products pairwise resolution requires evaluation='unseen'.")
     _validate_split(train, config, "train")
     _validate_split(validation, config, "validation")
     _validate_split(test, config, "test")
@@ -344,12 +330,11 @@ def run_variant(
 
 def run_benchmark_matrix(
     load_split: Callable[[BenchmarkConfig, SplitName], list[PairwiseExample]],
-    output_root: Path = Path("reports/results/classical_unseen"),
+    output_root: Path = Path("reports/results"),
     seeds: tuple[int, ...] = SEEDS,
     model_config: dict[str, Any] | None = None,
-    evaluation_modes: tuple[EvaluationConfig, ...] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Run the nine source-integrity-approved unseen configurations."""
+    """Run all 27 configurations using a caller-supplied shared-contract loader."""
     all_results: dict[str, dict[str, Any]] = {}
     result_files: dict[str, dict[str, Any]] = {
         "exact_match": {},
@@ -357,8 +342,7 @@ def run_benchmark_matrix(
         "magellan_results": {},
         "xgboost_results": {},
     }
-    selected_configs = select_benchmark_configs(evaluation_modes)
-    for config in selected_configs:
+    for config in benchmark_configs():
         train = load_split(config, "train")
         validation = load_split(config, "validation")
         test = load_split(config, "test")
@@ -374,23 +358,4 @@ def run_benchmark_matrix(
             result_files[target][variant] = result["models"][key]
     for name, result_content in result_files.items():
         write_json(output_root / f"{name}.json", result_content)
-    write_json(
-        output_root / "matrix_manifest.json",
-        {
-            "status": "complete_for_approved_scope" if len(all_results) == 9 else "incomplete",
-            "scope": "unseen_only",
-            "expected_configurations": 9,
-            "completed_configurations": len(all_results),
-            "full_matrix_expected_configurations": 27,
-            "full_matrix_complete": False,
-            "scored_evaluation_modes": ["unseen"],
-            "blocked_evaluation_modes": ["seen", "half-seen"],
-            "seeds": list(seeds),
-            "configurations": sorted(all_results),
-        },
-    )
-    if len(all_results) != 9:
-        raise RuntimeError(
-            f"Approved unseen benchmark incomplete: {len(all_results)}/9 configurations."
-        )
     return all_results

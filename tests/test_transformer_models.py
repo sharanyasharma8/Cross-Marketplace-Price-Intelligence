@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,7 +16,11 @@ from product_resolution.models.common import (
     offer_identity_text,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
-from product_resolution.models.training import TrainingConfig, train_transformer_models
+from product_resolution.models.training import (
+    TrainingConfig,
+    _validate_training_data,
+    train_transformer_models,
+)
 from product_resolution.retrieval.common import identity_features
 from product_resolution.schema import (
     BenchmarkConfig,
@@ -107,7 +112,7 @@ def _model_config(batch_size: int = 2) -> TransformerModelConfig:
 
 
 def _pair(split: str, index: int, label: int) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80, "small", "seen")
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     metadata = BenchmarkSplitMetadata(config, split, f"{split}.jsonl", f"{split}-digest")
     left = _offer(
         f"{split}-left-{index}",
@@ -137,6 +142,21 @@ def offers() -> list[Offer]:
         _offer("offer-b", title="Model X200 portable speaker"),
         _offer("offer-c", title=None, brand=None, description=None),
     ]
+
+
+def test_transformer_training_rejects_seen_pairwise_partitions() -> None:
+    train = [_pair("train", 1, 1)]
+    validation = [_pair("validation", 1, 1)]
+    seen_config = BenchmarkConfig("pairwise", 80, "small", "seen")
+
+    def with_seen_config(rows: list[PairwiseExample]) -> list[PairwiseExample]:
+        return [replace(row, metadata=replace(row.metadata, config=seen_config)) for row in rows]
+
+    with pytest.raises(ValueError, match="requires evaluation='unseen'"):
+        _validate_training_data(
+            with_seen_config(train),
+            with_seen_config(validation),
+        )
 
 
 def test_bi_encoder_returns_normalized_ordered_embeddings_and_batches(offers: list[Offer]) -> None:

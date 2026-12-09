@@ -109,11 +109,10 @@ def validate_split_overlap(
     other_name: str,
     train_name: str = "train",
 ) -> list[str]:
-    """Check offer/pair disjointness; same product entities may span splits.
+    """Check offer/pair disjointness while reporting the real split names.
 
-    WDC seen and half-seen evaluations deliberately share entity IDs between
-    development and test. Only repeated offer IDs, pair IDs, or unordered pairs
-    are leakage checks here; evaluation mode validates the entity-membership ratio.
+    Repeated offer IDs, pair IDs and unordered pairs are leakage checks. Entity
+    membership is validated separately according to the approved evaluation mode.
     """
 
     errors: list[str] = []
@@ -144,9 +143,8 @@ def validate_split_overlap(
             if isinstance(row, PairwiseExample)
         }
         if train_keys & other_keys:
-            errors.append(
-                f"{train_name}/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}"
-            )
+            overlapping_pairs = list(train_keys & other_keys)[:5]
+            errors.append(f"{train_name}/{other_name} pair overlap: {overlapping_pairs}")
     return errors
 
 
@@ -165,6 +163,17 @@ def validate_evaluation_config(
 
     if evaluation not in {"seen", "half-seen", "unseen"}:
         return [f"unknown evaluation configuration: {evaluation}"]
+    if (
+        train
+        and test
+        and isinstance(train[0], PairwiseExample)
+        and isinstance(test[0], PairwiseExample)
+        and evaluation != "unseen"
+    ):
+        return [
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted"
+        ]
     development_offers = _offers(train)
     if validation is not None:
         development_offers.extend(_offers(validation))
@@ -229,6 +238,11 @@ def validate_splits(
     reference_config = reference_rows[0].metadata.config if reference_rows else None
     reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
     expected_task = "pairwise" if reference_pairwise else "multiclass" if reference_rows else None
+    if reference_pairwise and evaluation != "unseen":
+        errors.append(
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted"
+        )
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")

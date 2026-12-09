@@ -30,55 +30,69 @@ class DenseIndex:
     @staticmethod
     def _normalise(vectors: np.ndarray) -> np.ndarray:
         values = np.asarray(vectors, dtype=np.float32)
-        if values.ndim != 2:
-            raise ValueError("Embeddings must be a two-dimensional array.")
+        if values.ndim != 2 or values.shape[1] == 0:
+            raise ValueError(
+                "Embeddings must be a two-dimensional array with a positive dimension."
+            )
         if not np.isfinite(values).all():
             raise ValueError("Embeddings must contain only finite values.")
-        norms = np.linalg.norm(values, axis=1, keepdims=True)
-        if np.any(norms == 0):
-            raise ValueError("Embeddings must not contain zero vectors.")
+        norms = np.linalg.norm(values.astype(np.float64), axis=1, keepdims=True)
+        if not np.isfinite(norms).all() or np.any(norms == 0):
+            raise ValueError("Embeddings must have finite, non-zero norms.")
         return np.asarray(values / norms, dtype=np.float32)
 
     def fit(self, records: Sequence[Any], embeddings: np.ndarray) -> DenseIndex:
         start = time.perf_counter()
-        self.records, self.ids = unique_records(records)
-        if not self.records:
-            raise ValueError("Cannot build a dense index from an empty catalogue.")
         vectors = np.asarray(embeddings, dtype=np.float32)
+        if vectors.ndim != 2:
+            raise ValueError("Embeddings must be a two-dimensional array.")
         if len(vectors) != len(records):
             raise ValueError("The number of embeddings must match the number of offers.")
-        keep = []
-        seen = set()
-        for i, record in enumerate(records):
+
+        unique, unique_ids = unique_records(records)
+        keep: list[int] = []
+        first_position: dict[str, int] = {}
+        for index, record in enumerate(records):
             record_id = offer_id(record)
-            if record_id not in seen:
-                keep.append(i)
-                seen.add(record_id)
-        vectors = vectors[keep]
-        self.vectors = self._normalise(vectors)
+            previous = first_position.get(record_id)
+            if previous is None:
+                first_position[record_id] = index
+                keep.append(index)
+            elif not np.array_equal(vectors[previous], vectors[index]):
+                raise ValueError(
+                    f"Duplicate offer ID {record_id!r} has conflicting dense embeddings."
+                )
+        if not unique:
+            raise ValueError("Cannot build a dense index from an empty catalogue.")
+        self.records = unique
+        self.ids = unique_ids
+        self.vectors = self._normalise(vectors[keep])
         self.index = None
         self.faiss = None
+        self.backend = "numpy_exact"
+
         if self.use_faiss:
             try:
                 import faiss
 
                 self.faiss = faiss
-                dim = self.vectors.shape[1]
+                dimension = self.vectors.shape[1]
                 if self.approximate and len(self.vectors) >= max(self.nlist * 10, 1000):
-                    quantizer = faiss.IndexFlatIP(dim)
-                    index: Any = faiss.IndexIVFFlat(
-                        quantizer, dim, self.nlist, faiss.METRIC_INNER_PRODUCT
+                    quantizer = faiss.IndexFlatIP(dimension)
+                    faiss_index: Any = faiss.IndexIVFFlat(
+                        quantizer, dimension, self.nlist, faiss.METRIC_INNER_PRODUCT
                     )
-                    index.train(self.vectors)
-                    index.nprobe = min(8, self.nlist)
+                    faiss_index.train(self.vectors)
+                    faiss_index.nprobe = min(8, self.nlist)
                     self.backend = "faiss_ivf"
                 else:
-                    index = faiss.IndexFlatIP(dim)
+                    faiss_index = faiss.IndexFlatIP(dimension)
                     self.backend = "faiss_exact"
-                index.add(self.vectors)
-                self.index = index
+                faiss_index.add(self.vectors)
+                self.index = faiss_index
             except ImportError:
                 self.backend = "numpy_exact"
+
         self.fit_seconds = time.perf_counter() - start
         self.memory_bytes = int(self.vectors.nbytes)
         return self
@@ -94,39 +108,59 @@ class DenseIndex:
             raise RuntimeError("Call fit() before search().")
         if k < 1:
             raise ValueError("k must be at least 1.")
-        blocked = set(exclude_ids or ())
+
+        blocked = {str(value) for value in (exclude_ids or set())}
         if query_id is not None:
             blocked.add(str(query_id))
-        query = self._normalise(np.asarray(query_embedding, dtype=np.float32).reshape(1, -1))
+
+        raw_query = np.asarray(query_embedding, dtype=np.float32)
+        if raw_query.ndim == 1:
+            raw_query = raw_query.reshape(1, -1)
+        elif raw_query.ndim != 2 or raw_query.shape[0] != 1:
+            raise ValueError("Query embedding must have shape (dimension,) or (1, dimension).")
+        query = self._normalise(raw_query)
         if query.shape[1] != self.vectors.shape[1]:
             raise ValueError("Query embedding dimension does not match the index.")
-        allowed = [i for i, value in enumerate(self.ids) if value not in blocked]
+
+        allowed = [position for position, value in enumerate(self.ids) if value not in blocked]
         if not allowed:
             return []
-        count = min(len(self.ids), k + len(blocked) + 5)
+
         if self.index is not None:
+            count = (
+                len(self.ids)
+                if self.backend == "faiss_exact"
+                else min(len(self.ids), k + len(blocked) + 5)
+            )
             scores, indices = self.index.search(query, count)
             ranked = [
-                (int(i), float(score))
-                for i, score in zip(indices[0], scores[0], strict=True)
-                if i >= 0
+                (int(row_index), float(score))
+                for row_index, score in zip(indices[0], scores[0], strict=True)
+                if 0 <= int(row_index) < len(self.ids) and self.ids[int(row_index)] not in blocked
             ]
-            ranked = [(i, score) for i, score in ranked if self.ids[i] not in blocked]
         else:
             scores = self.vectors @ query[0]
-            allowed_scores = [(i, float(scores[i])) for i in allowed]
-            ranked = sorted(allowed_scores, key=lambda item: (-item[1], self.ids[item[0]]))
+            ranked = [(position, float(scores[position])) for position in allowed]
+
         ranked.sort(key=lambda item: (-item[1], self.ids[item[0]]))
-        return [make_result(self.records[i], score) for i, score in ranked[:k]]
+        return [make_result(self.records[index], score) for index, score in ranked[:k]]
 
     def search_many(
         self, query_embeddings: np.ndarray, query_ids: Sequence[str] | None = None, k: int = 10
     ) -> dict[str, list[dict[str, Any]]]:
+        vectors = np.asarray(query_embeddings, dtype=np.float32)
+        if vectors.ndim != 2:
+            raise ValueError("query_embeddings must be a two-dimensional array.")
         if query_ids is None:
-            query_ids = [str(i) for i in range(len(query_embeddings))]
-        if len(query_ids) != len(query_embeddings):
+            query_ids = [str(index) for index in range(len(vectors))]
+        if len(query_ids) != len(vectors):
             raise ValueError("query_ids and query_embeddings must have equal lengths.")
+        ids = [str(query_id).strip() for query_id in query_ids]
+        if any(not query_id or query_id.lower() in {"nan", "none", "null"} for query_id in ids):
+            raise ValueError("query_ids must be non-empty.")
+        if len(ids) != len(set(ids)):
+            raise ValueError("query_ids must be unique.")
         return {
-            str(query_id): self.search(vector, k=k, query_id=str(query_id))
-            for query_id, vector in zip(query_ids, query_embeddings, strict=True)
+            query_id: self.search(vector, k=k, query_id=query_id)
+            for query_id, vector in zip(ids, vectors, strict=True)
         }

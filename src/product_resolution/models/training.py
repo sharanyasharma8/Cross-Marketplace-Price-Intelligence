@@ -66,6 +66,8 @@ def _validate_training_data(
     if not train or not validation:
         raise ValueError("Both official train and validation partitions must be non-empty")
     config = train[0].metadata.config
+    if config.task != "pairwise" or config.evaluation != "unseen":
+        raise ValueError("WDC Products Transformer training requires evaluation='unseen'.")
     for expected_split, rows in (("train", train), ("validation", validation)):
         for row in rows:
             if row.metadata.config != config:

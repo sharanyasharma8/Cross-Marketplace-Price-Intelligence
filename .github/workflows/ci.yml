@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "foundation/**", "systems/**", "models/**", "evaluation/**", "integration/**", "account2/**", "maintenance/**"]
+    branches: [main, "foundation/**", "systems/**", "models/**", "evaluation/**", "integration/**", "account2/**"]
   pull_request:
     branches: [main, "integration/**"]
 
@@ -43,3 +43,22 @@ jobs:
         run: uv run --no-sync mypy
       - name: Test lightweight fixtures
         run: uv run --no-sync pytest
+
+  faiss-validation:
+    name: faiss-exact (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install locked project and test dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+      - name: Install optional Faiss CPU backend
+        run: uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
+      - name: Verify exact Faiss retrieval against NumPy fallback
+        run: uv run --no-sync pytest tests/test_retrieval.py -k faiss -q

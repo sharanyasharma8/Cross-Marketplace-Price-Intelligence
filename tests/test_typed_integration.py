@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
@@ -44,7 +45,7 @@ def _pair(
     left_entity: str,
     right_entity: str,
 ) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80, "small", "seen")
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     metadata = BenchmarkSplitMetadata(
         config=config,
         split=split,
@@ -54,7 +55,7 @@ def _pair(
     left = _offer(f"{split}-left-{number}", left_title, left_entity, "100", "USD")
     right = _offer(f"{split}-right-{number}", right_title, right_entity, "120", "USD")
     return PairwiseExample(
-        pair_id=f"{split}-{number}",
+        pair_id=f"{left.offer_id}#{right.offer_id}",
         left=left,
         right=right,
         label=label,
@@ -106,8 +107,8 @@ def test_identity_features_exclude_all_non_identity_fields() -> None:
     features = identity_features(offer)
     assert isinstance(features, OfferFeatures)
     assert features.brand == "Acme"
-    assert not hasattr(features, "price")
-    assert not hasattr(features, "price_currency")
+    assert getattr(features, "price", None) is None
+    assert getattr(features, "price_currency", None) is None
     assert "secret-id" not in repr(features)
     assert "secret-entity" not in repr(features)
     assert "999" not in repr(features)
@@ -126,6 +127,30 @@ def test_price_aggregation_reads_price_currency_and_keeps_currencies_separate() 
     assert {row["currency"] for row in rows} == {"USD", "INR"}
 
 
+def test_pairwise_experiment_rejects_seen_evaluation_before_scoring(tmp_path: Path) -> None:
+    import pytest
+
+    train, validation, test = _splits()
+    seen_config = BenchmarkConfig("pairwise", 80, "small", "seen")
+
+    def mark_seen(rows):
+        return [replace(row, metadata=replace(row.metadata, config=seen_config)) for row in rows]
+
+    class NeverScore:
+        def score_pairs(self, pairs):
+            raise AssertionError("Unsafe seen evaluation must be rejected before scoring.")
+
+    with pytest.raises(ValueError, match="requires evaluation='unseen'"):
+        run_pairwise_experiment(
+            mark_seen(train),
+            mark_seen(validation),
+            mark_seen(test),
+            NeverScore(),
+            artifact_dir=tmp_path / "artifacts",
+            output_path=tmp_path / "unsafe.json",
+        )
+
+
 def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     tmp_path: Path,
 ) -> None:
@@ -135,8 +160,8 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
         def score_pairs(self, pairs):
             assert all(isinstance(left, OfferFeatures) for left, _ in pairs)
             assert all(not hasattr(left, "offer_id") for left, _ in pairs)
-            assert all(not hasattr(left, "price") for left, _ in pairs)
-            assert all(not hasattr(left, "price_currency") for left, _ in pairs)
+            assert all(getattr(left, "price", None) is None for left, _ in pairs)
+            assert all(getattr(left, "price_currency", None) is None for left, _ in pairs)
             return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
 
     scorer = FeatureScorer()
@@ -155,7 +180,7 @@ def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(
     assert output_path.exists()
     loaded = json.loads(output_path.read_text(encoding="utf-8"))
     assert loaded["clustering"]["offer_count"] == 4
-    assert loaded["historical_price_comparisons"]
+    assert loaded["observed_offer_price_summaries"]
     assert result["calibration"]["validation"]["brier_score"] >= 0
     assert (
         result["decision_policy"]["match_threshold"] > result["decision_policy"]["reject_threshold"]

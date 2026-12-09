@@ -5,6 +5,7 @@ from product_resolution.resolution.clustering import (
     constrained_union_find,
 )
 from product_resolution.resolution.constraints import compatibility_conflicts
+from product_resolution.resolution.graph_builder import build_match_graph
 
 
 def sample_offers():
@@ -84,50 +85,65 @@ def test_cluster_metrics_include_offer_ids_in_error_examples():
     assert result["error_examples"]["fragmented_entities"][0]["left_offer_id"] in {"a", "c"}
 
 
-def test_clustering_constraints_ignore_separate_metadata_fields() -> None:
+def test_graph_builder_canonicalizes_duplicate_edges_and_keeps_maximum_score():
+    rows = sample_offers()[:2]
+    graph = build_match_graph(
+        rows,
+        [
+            {"left_id": "a", "right_id": "b", "score": 0.81},
+            {"left_id": "b", "right_id": "a", "score": 0.94},
+        ],
+        threshold=0.8,
+    )
+    assert graph["edges"] == [{"left_id": "a", "right_id": "b", "score": 0.94}]
+
+
+def test_graph_and_clustering_reject_non_finite_edge_probabilities():
+    import math
+
+    import pytest
+
+    rows = sample_offers()
+    with pytest.raises(ValueError, match="finite"):
+        build_match_graph(rows, [{"left_id": "a", "right_id": "b", "score": math.nan}])
+    with pytest.raises(ValueError, match="finite"):
+        connected_components(rows, [{"left_id": "a", "right_id": "b", "score": math.inf}])
+
+
+def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
+    rows = [
+        {"id": "small", "title": "Phone 128GB"},
+        {"id": "bridge", "title": "Phone"},
+        {"id": "large", "title": "Phone 256GB"},
+    ]
+    groups = constrained_union_find(
+        rows,
+        [
+            {"left_id": "small", "right_id": "bridge", "score": 0.99},
+            {"left_id": "bridge", "right_id": "large", "score": 0.98},
+        ],
+        threshold=0.9,
+    )
+    assert groups["small"] == groups["bridge"]
+    assert groups["large"] != groups["small"]
+
+
+def test_missing_non_finite_identity_attributes_are_not_contradictions():
+    import math
+
     left = {
-        "id": "left",
-        "brand": "Acme",
-        "title": "Acme X100 Router 128 GB",
-        "description": "Wi-Fi 7",
+        "id": "a",
+        "title": "Acme Phone",
+        "model_number": float("nan"),
+        "capacity": float("nan"),
+        "product_type": float("nan"),
     }
     right = {
-        "id": "right",
-        "brand": "Acme",
-        "title": "Acme X200 Router 256 GB",
-        "description": "Wi-Fi 7",
+        "id": "b",
+        "title": "Acme Phone 128GB",
+        "model_number": None,
+        "capacity": "128GB",
+        "product_type": "phone",
     }
-    baseline = compatibility_conflicts(left, right)
-    assert "model_number" in baseline
-
-    enriched_left = {
-        **left,
-        "model_number": "SAME-500",
-        "specifications": "500 TB",
-        "attributes": {"capacity": "500 TB"},
-        "capacity": "500 TB",
-        "dimensions": "1x1 mm",
-        "pack_quantity": "10 pack",
-        "configuration": "left",
-        "generation": "left",
-        "product_type": "router",
-        "variant": "left",
-        "price": "0.01",
-        "price_currency": "JPY",
-    }
-    enriched_right = {
-        **right,
-        "model_number": "SAME-500",
-        "specifications": "500 TB",
-        "attributes": {"capacity": "500 TB"},
-        "capacity": "500 TB",
-        "dimensions": "1x1 mm",
-        "pack_quantity": "10 pack",
-        "configuration": "right",
-        "generation": "right",
-        "product_type": "speaker",
-        "variant": "right",
-        "price": "99999",
-        "price_currency": "USD",
-    }
-    assert compatibility_conflicts(enriched_left, enriched_right) == baseline
+    assert compatibility_conflicts(left, right) == []
+    assert math.isnan(left["model_number"])

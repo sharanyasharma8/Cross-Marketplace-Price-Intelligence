@@ -1,4 +1,4 @@
-"""Deterministic candidate blocking using the approved identity text fields."""
+"""Deterministic candidate blocking using product identity attributes."""
 
 from __future__ import annotations
 
@@ -16,10 +16,7 @@ from product_resolution.retrieval.common import (
     unique_records,
 )
 
-_MODEL_RE = re.compile(
-    r"\b(?=[a-z0-9-]*\d)[a-z]{1,8}[-]?[a-z0-9]{2,}(?:[-][a-z0-9]+)*\b",
-    re.I,
-)
+_MODEL_RE = re.compile(r"\b(?=[a-z0-9-]*\d)[a-z]{1,8}[-]?[a-z0-9]{2,}(?:[-][a-z0-9]+)*\b", re.I)
 _SPEC_RE = re.compile(
     r"\b\d+(?:\.\d+)?\s*(?:tb|gb|mb|kg|g|mg|ml|l|mm|cm|m|inch|in|w|v|mah|hz)\b",
     re.I,
@@ -27,24 +24,29 @@ _SPEC_RE = re.compile(
 
 
 def _clean(value: Any) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", normalise_text(value)).strip()
+    if value is None:
+        return ""
+    raw = str(value).strip()
+    if not raw or raw.lower() in {"nan", "none", "null", "<na>", "nat"}:
+        return ""
+    return re.sub(r"[^a-z0-9]+", " ", normalise_text(raw)).strip()
 
 
 def _brand(record: Any) -> str:
     return _clean(get_value(record, "brand"))
 
 
-def _identity_text(record: Any) -> str:
-    return " ".join(str(get_value(record, field, "") or "") for field in ("title", "description"))
-
-
 def _models(record: Any) -> set[str]:
-    found = {_clean(item) for item in _MODEL_RE.findall(_identity_text(record))}
+    values = [str(get_value(record, "title", "")), str(get_value(record, "description", ""))]
+    found: set[str] = set()
+    for value in values:
+        found.update(_clean(item) for item in _MODEL_RE.findall(value))
     return {re.sub(r"[^a-z0-9]", "", item.lower()) for item in found if item}
 
 
 def _specs(record: Any) -> set[str]:
-    return {_clean(item) for item in _SPEC_RE.findall(_identity_text(record))}
+    text = " ".join(str(get_value(record, field, "") or "") for field in ("title", "description"))
+    return {_clean(item) for item in _SPEC_RE.findall(text)}
 
 
 class RuleBlocker:

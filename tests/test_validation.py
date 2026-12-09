@@ -38,7 +38,7 @@ def pair(
     hard: bool = False,
     metadata: BenchmarkSplitMetadata | None = None,
 ) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80)
+    config = BenchmarkConfig("pairwise", 80, evaluation="unseen")
     meta = metadata or BenchmarkSplitMetadata(config, "train", "fixture", None)
     return PairwiseExample(
         pair_id,
@@ -59,60 +59,6 @@ def test_pairwise_rejects_duplicate_pair_id() -> None:
     row = pair("a#b", "a", "b")
     errors = validate_pairwise([row, row])
     assert any("duplicate pair_id" in error for error in errors)
-
-
-def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
-    first = pair("a#b", "a", "b")
-    reversed_row = PairwiseExample(
-        "b#a",
-        first.right,
-        first.left,
-        1,
-        False,
-        first.metadata,
-        {},
-    )
-    errors = validate_pairwise([first, reversed_row])
-    assert any("duplicate offer pair" in error for error in errors)
-
-
-def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
-    train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
-    reversed_test_row = PairwiseExample(
-        "b#a",
-        train_row.right,
-        train_row.left,
-        1,
-        False,
-        test_meta,
-        {},
-    )
-    errors = validate_split_overlap(
-        [train_row],
-        [reversed_test_row],
-        "test",
-    )
-    assert any("offer overlap" in error for error in errors)
-    assert not any("pair_id overlap" in error for error in errors)
-    assert any("pair overlap" in error for error in errors)
-
-
-def test_split_overlap_detects_exact_pair_id_reuse() -> None:
-    train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
-    test_row = PairwiseExample(
-        train_row.pair_id,
-        train_row.left,
-        train_row.right,
-        train_row.label,
-        train_row.is_hard_negative,
-        test_meta,
-        {},
-    )
-    errors = validate_split_overlap([train_row], [test_row], "test")
-    assert any("pair_id overlap" in error for error in errors)
-    assert any("pair overlap" in error for error in errors)
 
 
 def test_pairwise_rejects_pair_id_mismatch() -> None:
@@ -172,62 +118,11 @@ def test_splits_reject_offer_overlap() -> None:
     assert any("offer overlap" in error for error in errors)
 
 
-def test_split_overlap_reports_both_actual_split_names() -> None:
-    validation_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80), "validation", "validation", None
-    )
-    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80), "test", "test", None)
-    validation = [
-        PairwiseExample(
-            "a#b",
-            make_offer("a", "entity-a"),
-            make_offer("b", "entity-b"),
-            0,
-            False,
-            validation_meta,
-            {},
-        )
-    ]
-    test = [
-        PairwiseExample(
-            "a#c",
-            make_offer("a", "entity-a"),
-            make_offer("c", "entity-c"),
-            0,
-            False,
-            test_meta,
-            {},
-        )
-    ]
-    errors = validate_split_overlap(validation, test, "test", train_name="validation")
-    assert "validation/test offer overlap: ['a']" in errors
-
-
-def test_shared_entity_ids_are_allowed_when_offer_ids_are_disjoint() -> None:
-    train = [pair("a#b", "a", "b", label=1)]
-    test_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80, evaluation="seen"), "test", "test", None
-    )
-    test = [
-        PairwiseExample(
-            "c#d",
-            make_offer("c", "entity-a"),
-            make_offer("d", "entity-a"),
-            1,
-            False,
-            test_meta,
-            {},
-        )
-    ]
-    assert validate_split_overlap(train, test, "test") == []
-    assert validate_evaluation_config(train, test, "seen") == []
-
-
-def test_seen_evaluation_rejects_unseen_entities() -> None:
+def test_pairwise_seen_evaluation_is_rejected() -> None:
     train = [pair("a#b", "a", "b")]
     test = [pair("c#d", "c", "d")]
     errors = validate_evaluation_config(train, test, "seen")
-    assert any("unseen entities" in error for error in errors)
+    assert any("requires evaluation='unseen'" in error for error in errors)
 
 
 def test_unseen_evaluation_accepts_disjoint_entities() -> None:
@@ -236,7 +131,7 @@ def test_unseen_evaluation_accepts_disjoint_entities() -> None:
     assert validate_evaluation_config(train, test, "unseen") == []
 
 
-def test_half_seen_evaluation_checks_entity_fraction() -> None:
+def test_pairwise_half_seen_evaluation_is_rejected() -> None:
     train = [pair("a#b", "a", "b")]
     meta = BenchmarkSplitMetadata(
         BenchmarkConfig("pairwise", 80, evaluation="half-seen"), "test", "test", None
@@ -252,7 +147,8 @@ def test_half_seen_evaluation_checks_entity_fraction() -> None:
             {},
         )
     ]
-    assert validate_evaluation_config(train, test, "half-seen") == []
+    errors = validate_evaluation_config(train, test, "half-seen")
+    assert any("requires evaluation='unseen'" in error for error in errors)
 
 
 def test_multiclass_unseen_flags_match_test_configuration() -> None:
@@ -397,7 +293,7 @@ def test_unseen_flags_must_match_each_offer_entity_in_development() -> None:
     assert any("unseen metadata disagrees" in error for error in errors)
 
 
-def test_seen_evaluation_includes_validation_entities() -> None:
+def test_pairwise_seen_evaluation_is_rejected_even_with_validation_entities() -> None:
     train = [pair("a#b", "a", "b")]
     validation = [
         pair(
@@ -422,4 +318,81 @@ def test_seen_evaluation_includes_validation_entities() -> None:
             {},
         )
     ]
-    assert validate_evaluation_config(train, test, "seen", validation) == []
+    errors = validate_evaluation_config(train, test, "seen", validation)
+    assert any("requires evaluation='unseen'" in error for error in errors)
+
+
+def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
+    first = pair("a#b", "a", "b")
+    reversed_row = PairwiseExample("b#a", first.right, first.left, 1, False, first.metadata, {})
+    errors = validate_pairwise([first, reversed_row])
+    assert any("duplicate offer pair" in error for error in errors)
+
+
+def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
+    train_row = pair("a#b", "a", "b")
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
+    )
+    reversed_test_row = PairwiseExample(
+        "b#a", train_row.right, train_row.left, 1, False, test_meta, {}
+    )
+    errors = validate_split_overlap([train_row], [reversed_test_row], "test")
+    assert any("offer overlap" in error for error in errors)
+    assert not any("pair_id overlap" in error for error in errors)
+    assert any("pair overlap" in error for error in errors)
+
+
+def test_split_overlap_detects_exact_pair_id_reuse() -> None:
+    train_row = pair("a#b", "a", "b")
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
+    )
+    test_row = PairwiseExample(
+        train_row.pair_id,
+        train_row.left,
+        train_row.right,
+        train_row.label,
+        train_row.is_hard_negative,
+        test_meta,
+        {},
+    )
+    errors = validate_split_overlap([train_row], [test_row], "test")
+    assert any("pair_id overlap" in error for error in errors)
+    assert any("pair overlap" in error for error in errors)
+
+
+def test_split_overlap_reports_both_actual_split_names() -> None:
+    validation_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"),
+        "validation",
+        "validation",
+        None,
+    )
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
+    )
+    validation_rows = [
+        PairwiseExample(
+            "a#b",
+            make_offer("a", "entity-a"),
+            make_offer("b", "entity-b"),
+            0,
+            False,
+            validation_meta,
+            {},
+        )
+    ]
+    test_rows = [
+        PairwiseExample(
+            "a#c",
+            make_offer("a", "entity-a"),
+            make_offer("c", "entity-c"),
+            0,
+            False,
+            test_meta,
+            {},
+        )
+    ]
+    errors = validate_split_overlap(validation_rows, test_rows, "test", train_name="validation")
+    assert "validation/test offer overlap: ['a']" in errors

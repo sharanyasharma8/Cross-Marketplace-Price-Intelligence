@@ -11,11 +11,7 @@ from typing import cast
 from product_resolution.loader import load_benchmark_split
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.training import TrainingConfig, train_transformer_models
-from product_resolution.schema import (
-    BenchmarkConfig,
-    PairwiseExample,
-    require_approved_empirical_evaluation,
-)
+from product_resolution.schema import BenchmarkConfig, PairwiseExample
 
 
 def main() -> None:
@@ -42,13 +38,15 @@ def main() -> None:
     model_settings = settings["model"]
     training_settings = settings["training"]
     paths = settings.get("paths", {})
+    evaluation = dataset_settings.get("evaluation")
+    if evaluation != "unseen":
+        raise ValueError("This WDC Products training entry point requires evaluation='unseen'.")
     config = BenchmarkConfig(
         task="pairwise",
         corner_case_percent=int(dataset_settings["corner_case_percent"]),
         development_size=dataset_settings["development_size"],
-        evaluation=dataset_settings.get("evaluation", "unseen"),
+        evaluation=evaluation,
     )
-    require_approved_empirical_evaluation(config)
     if config.corner_case_percent != 80 or config.development_size != "small":
         raise ValueError("This training entry point is configured for WDC 80pair / small")
 
