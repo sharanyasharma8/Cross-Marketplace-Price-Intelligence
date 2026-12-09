@@ -1,6 +1,6 @@
 # Project evidence and integration status
 
-**Snapshot:** 9 December 2026. Integration branch snapshot before this refresh: `c7d6f4ff46f033da8c45122417387620d4333466`. Its exact-head push CI [48291832199](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291832199) and PR CI [48291843881](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291843881) both passed on Python 3.11 and 3.12. This document commit is a subsequent evidence-only refresh and requires its own exact-head CI.
+**Snapshot:** 9 December 2026. Integration branch snapshot before this refresh: `c7d6f4ff46f033da8c45122417387620d4333466`. Its exact-head push CI [48291832199](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291832199) and PR CI [48291843881](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291843881) both passed on Python 3.11 and 3.12. The evidence-only refresh commit `3903f0a4093b0637ead029a3772b88fa26ed3c82` was verified by exact-head push CI [48292621843](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292621843) and PR CI [48292631285](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292631285), both successful on Python 3.11 and 3.12.
 
 This project distinguishes four kinds of evidence:
 - **Implementation:** code and workflow definitions exist.
