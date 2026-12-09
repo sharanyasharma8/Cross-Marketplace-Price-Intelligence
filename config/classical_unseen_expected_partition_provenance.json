@@ -172,7 +172,7 @@
       "partitions": {
         "train": {
           "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
-          "sha256": "1915a92de76ddbf63c6f5dd5d13e0ee4d7db303a8eacda1a8ff0a38f4e5fcfca"
+          "sha256": "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6"
         },
         "validation": {
           "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
