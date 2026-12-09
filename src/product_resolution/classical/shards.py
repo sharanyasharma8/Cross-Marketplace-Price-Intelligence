@@ -57,6 +57,21 @@ def _read_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def _json_file_matches(path: Path, expected: Any) -> bool:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) == expected
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def _prediction_file_count(path: Path) -> int | None:
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            return sum(1 for line in stream if line.strip())
+    except OSError:
+        return None
+
+
 def _metric_errors(metrics: Any, context: str) -> list[str]:
     errors: list[str] = []
     if not isinstance(metrics, dict):
@@ -101,11 +116,16 @@ def _metric_errors(metrics: Any, context: str) -> list[str]:
     if tn + fp + fn + tp != n:
         errors.append(f"{context}: confusion matrix does not sum to n_examples")
     for name, expected in denominators.items():
-        if int(metrics[name]) != expected:
+        try:
+            observed = int(metrics[name])
+        except (TypeError, ValueError):
+            errors.append(f"{context}: {name} is not an integer")
+            continue
+        if observed != expected:
             errors.append(f"{context}: {name} does not match confusion counts")
-    if int(metrics["positive_support"]) != tp + fn:
+    if positive != tp + fn:
         errors.append(f"{context}: positive support does not match TP + FN")
-    if int(metrics["negative_support"]) != tn + fp:
+    if negative != tn + fp:
         errors.append(f"{context}: negative support does not match TN + FP")
     for key in (
         "precision",
@@ -152,6 +172,18 @@ def validate_variant_result(
     if result.get("seeds") != list(SEEDS):
         errors.append(f"cell seeds must be exactly {list(SEEDS)}")
 
+    implementation = result.get("implementation", {})
+    source_hashes = implementation.get("source_file_sha256", {})
+    if not isinstance(source_hashes, dict) or not source_hashes:
+        errors.append("implementation source-file provenance is missing")
+    elif any(
+        not isinstance(digest, str) or len(digest) != 64
+        for digest in source_hashes.values()
+    ):
+        errors.append("implementation source-file provenance contains invalid SHA-256 values")
+    if not implementation.get("package_versions"):
+        errors.append("implementation dependency versions are missing")
+
     policy = result.get("model_config", {}).get("feature_policy", {})
     if policy.get("allowed_identity_fields") != ["brand", "title", "description"]:
         errors.append("primary feature policy is not limited to brand/title/description")
@@ -177,8 +209,14 @@ def validate_variant_result(
             "source_files", []
         ):
             errors.append(f"{split_name} partition path is missing or inconsistent")
-        if int(partition.get("rows", -1)) != int(observed.get("rows", -2)):
-            errors.append(f"{split_name} partition row count is inconsistent")
+        try:
+            partition_rows = int(partition.get("rows", -1))
+            observed_rows = int(observed.get("rows", -2))
+        except (TypeError, ValueError):
+            errors.append(f"{split_name} partition row count is invalid")
+        else:
+            if partition_rows != observed_rows:
+                errors.append(f"{split_name} partition row count is inconsistent")
 
     exact = result.get("exact_match", {})
     if set(exact) != set(RULE_NAMES):
@@ -190,8 +228,11 @@ def validate_variant_result(
             errors.append(f"exact:{rule} is missing actual error examples")
         if not isinstance(entry.get("representative_errors_for_manual_review"), dict):
             errors.append(f"exact:{rule} is missing bounded representative errors")
-        if not isinstance(entry.get("negative_diagnostics"), dict):
+        diagnostics = entry.get("negative_diagnostics", {})
+        if not {"hard_negative", "random_negative"}.issubset(diagnostics):
             errors.append(f"exact:{rule} is missing hard/random-negative diagnostics")
+        if not isinstance(entry.get("timing"), dict):
+            errors.append(f"exact:{rule} inference timing is missing")
 
     models = result.get("models", {})
     if set(models) != EXPECTED_MODELS:
@@ -209,6 +250,11 @@ def validate_variant_result(
                 errors.append(f"{context}: actual held-out error examples are missing")
             if not isinstance(run.get("representative_errors_for_manual_review"), dict):
                 errors.append(f"{context}: representative review examples are missing")
+            feature_mode = run.get("feature_mode")
+            if model_name == "word_tfidf" and feature_mode != "word":
+                errors.append(f"{context}: word-only TF-IDF mode is not identified")
+            if model_name == "character_tfidf" and feature_mode != "character":
+                errors.append(f"{context}: character-only TF-IDF mode is not identified")
             diagnostics = run.get("negative_diagnostics", {})
             if not {"hard_negative", "random_negative"}.issubset(diagnostics):
                 errors.append(f"{context}: hard/random-negative diagnostics are incomplete")
@@ -228,8 +274,23 @@ def validate_variant_result(
 def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
     """Require each model/rule's full prediction, metric and review evidence."""
     missing: list[str] = []
+    exact_results = result.get("exact_match", {})
     for rule in RULE_NAMES:
         rule_dir = cell_dir / "exact_match" / rule
+        exact_entry = exact_results.get(rule, {})
+        for filename, expected in (
+            ("metrics.json", exact_entry.get("test")),
+            ("validation_metrics.json", exact_entry.get("validation")),
+            ("error_examples.json", exact_entry.get("error_examples")),
+            (
+                "representative_errors_for_manual_review.json",
+                exact_entry.get("representative_errors_for_manual_review"),
+            ),
+            ("negative_diagnostics.json", exact_entry.get("negative_diagnostics")),
+            ("timing.json", exact_entry.get("timing")),
+        ):
+            if not _json_file_matches(rule_dir / filename, expected):
+                missing.append(str(rule_dir / filename) + " (content mismatch)")
         required = (
             "predictions.jsonl",
             "metrics.json",
@@ -254,6 +315,25 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
         for run in model_runs:
             seed = run.get("seed", "unknown")
             model_dir = cell_dir / model_name / f"seed_{seed}"
+            for filename, expected in (
+                ("metrics.json", run.get("test")),
+                ("validation_metrics.json", run.get("validation")),
+                ("error_examples.json", run.get("error_examples")),
+                (
+                    "representative_errors_for_manual_review.json",
+                    run.get("representative_errors_for_manual_review"),
+                ),
+                ("negative_diagnostics.json", run.get("negative_diagnostics")),
+                ("timing.json", run.get("timing")),
+            ):
+                if not _json_file_matches(model_dir / filename, expected):
+                    missing.append(str(model_dir / filename) + " (content mismatch)")
+            expected_rows = run.get("test", {}).get("n_examples")
+            prediction_rows = _prediction_file_count(model_dir / "predictions.jsonl")
+            if prediction_rows != expected_rows:
+                missing.append(
+                    str(model_dir / "predictions.jsonl") + " (row count mismatch)"
+                )
             required = (
                 "model.joblib",
                 "predictions.jsonl",
@@ -399,6 +479,8 @@ def verify_cell_directory(
         errors.append("variant result is not covered by artifact hash manifest")
     if "variant_progress.json" not in file_records:
         errors.append("variant progress is not covered by artifact hash manifest")
+    if manifest.get("artifact_count") != len(file_records):
+        errors.append("cell manifest artifact count is inconsistent")
     errors.extend(validate_variant_result(result, expected_variant))
     errors.extend(_required_cell_outputs(cell_dir, result))
     return not errors, errors, result if not errors else None
@@ -565,6 +647,17 @@ def aggregate_shards(
         encoding="utf-8",
     )
     if manifest["status"] != "complete":
+        for stale_name in (
+            "exact_match_results.json",
+            "word_tfidf_results.json",
+            "character_tfidf_results.json",
+            "magellan_random_forest_results.json",
+            "xgboost_results.json",
+        ):
+            (output_root / stale_name).unlink(missing_ok=True)
+        (report_path or output_root / "CLASSICAL_UNSEEN_RESULTS.md").unlink(
+            missing_ok=True
+        )
         return manifest
 
     aggregate_names = {
