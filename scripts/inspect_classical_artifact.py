@@ -29,6 +29,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
     cell_dir = result_path.parent
     result = _read(result_path)
     reasons: list[str] = []
+    evidence_reasons: list[str] = []
     variant = cell_dir.name
     benchmark = result.get("benchmark", {})
     try:
@@ -104,7 +105,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
             "confusion_matrix.png",
         ):
             if not (cell_dir / "exact_match" / rule / filename).is_file():
-                reasons.append(f"exact:{rule} missing {filename}")
+                evidence_reasons.append(f"exact:{rule} missing {filename}")
         error_file = cell_dir / "exact_match" / rule / "error_examples.json"
         if error_file.is_file() and json.loads(error_file.read_text(encoding="utf-8")) != entry.get(
             "error_examples"
@@ -148,7 +149,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
                 "model_config.json",
             ):
                 if not (model_dir / filename).is_file():
-                    reasons.append(f"{model_name} seed {seed} missing {filename}")
+                    evidence_reasons.append(f"{model_name} seed {seed} missing {filename}")
             errors_file = model_dir / "error_examples.json"
             if errors_file.is_file() and json.loads(
                 errors_file.read_text(encoding="utf-8")
@@ -158,10 +159,19 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
     manifest_listed = False
     if matrix_manifest is not None:
         manifest_listed = variant in matrix_manifest.get("completed_variants", [])
+    all_reasons = reasons + evidence_reasons
+    result_json_complete = not reasons
     return {
         "variant": variant,
-        "status": "verified_legacy_cell" if not reasons else "rejected",
-        "verified": not reasons,
+        "status": (
+            "verified_legacy_cell"
+            if not all_reasons
+            else "result_complete_evidence_incomplete"
+            if result_json_complete
+            else "rejected"
+        ),
+        "result_json_complete": result_json_complete,
+        "verified": not all_reasons,
         "manifest_listed_as_completed": manifest_listed,
         "run_signature": result.get("run_signature"),
         "seeds": result.get("seeds"),
@@ -185,7 +195,9 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
             }
             for name, model_result in models.items()
         },
-        "reasons": reasons,
+        "result_contract_reasons": reasons,
+        "evidence_reasons": evidence_reasons,
+        "reasons": all_reasons,
         "limitations": [
             (
                 "Legacy results predate independent word-only/character-only "
@@ -257,6 +269,9 @@ def inspect_artifact(root: Path, run_id: str) -> dict[str, Any]:
             cells[audit["variant"]] = audit
 
     completed = sorted(name for name, item in cells.items() if item.get("verified"))
+    result_json_complete = sorted(
+        name for name, item in cells.items() if item.get("result_json_complete")
+    )
     expected = sorted(
         f"{corner}_{size}_unseen"
         for corner in (20, 50, 80)
@@ -274,6 +289,8 @@ def inspect_artifact(root: Path, run_id: str) -> dict[str, Any]:
         "expected_variant_count": 9,
         "verified_completed_variants": completed,
         "verified_completed_count": len(completed),
+        "result_json_complete_variants": result_json_complete,
+        "result_json_complete_count": len(result_json_complete),
         "missing_or_unverified_variants": missing,
         "cells": cells,
         "full_matrix_expected_variant_count": 27,
@@ -310,8 +327,9 @@ def main() -> None:
     )
     print(json.dumps(audit, indent=2, sort_keys=True))
     print(
-        f"ARTIFACT AUDIT: verified {audit['verified_completed_count']}/9 cells; "
-        f"missing or unverified: {', '.join(audit['missing_or_unverified_variants'])}"
+        f"ARTIFACT AUDIT: {audit['verified_completed_count']}/9 fully verifiable cells; "
+        f"{audit['result_json_complete_count']}/9 result JSONs internally complete; "
+        f"unverified: {', '.join(audit['missing_or_unverified_variants'])}"
     )
 
 
