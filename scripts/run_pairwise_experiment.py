@@ -129,10 +129,9 @@ def _verify_reusable_checkpoint(
                 f"{model_name} run summary records a different model revision."
             )
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
-        if (
-            history.get("selection_metric") != "validation_pr_auc"
-            or history.get("best_epoch") != summary_model.get("best_epoch")
-        ):
+        if history.get("selection_metric") != "validation_pr_auc" or history.get(
+            "best_epoch"
+        ) != summary_model.get("best_epoch"):
             raise ValueError(f"{model_name} checkpoint was not selected on validation PR-AUC.")
         weights_path = model_dir / "model_state.pt"
         actual_hash = _file_sha256(weights_path)
@@ -234,9 +233,7 @@ def main() -> None:
                 source_hashes.add(source_hash)
         observed = sorted(source_hashes)
         if expected_sha is not None and observed != [expected_sha]:
-            raise ValueError(
-                f"{split_name} partition SHA-256 differs from the manifest."
-            )
+            raise ValueError(f"{split_name} partition SHA-256 differs from the manifest.")
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
     training_config = TrainingConfig(**model_settings["training"])
@@ -254,9 +251,7 @@ def main() -> None:
             "checkpoint_reuse_evidence": checkpoint_reuse,
             "test_split_loaded": False,
         }
-        scorer = TransformerPairwiseScorer.load_pretrained(
-            args.checkpoint_root / "pairwise_scorer"
-        )
+        scorer = TransformerPairwiseScorer.load_pretrained(args.checkpoint_root / "pairwise_scorer")
     else:
         training_summary = train_transformer_models(
             train,
