@@ -76,7 +76,10 @@ def _sha256(path: Path) -> str:
 
 def _verify_official_archive(archive_path: Path, source_manifest: dict[str, Any]) -> None:
     """Fail closed unless the downloaded bytes match the pinned official WDC Block archive."""
-    if archive_path.name != EXPECTED_ARCHIVE or source_manifest.get("source_url") != EXPECTED_SOURCE_URL:
+    if (
+        archive_path.name != EXPECTED_ARCHIVE
+        or source_manifest.get("source_url") != EXPECTED_SOURCE_URL
+    ):
         raise ValueError("Downloaded WDC Block archive does not match the canonical source.")
     actual_sha256 = _sha256(archive_path)
     if (
