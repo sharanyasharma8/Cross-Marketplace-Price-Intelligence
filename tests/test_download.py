@@ -376,7 +376,6 @@ def test_extract_archive_rebuilds_cache_when_marker_omits_archive_members(
     assert [path.read_bytes() for path in restored] == [b"train", b"validation"]
 
 
-
 def test_archive_member_named_extracted_tmp_is_preserved_and_cache_is_reused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
