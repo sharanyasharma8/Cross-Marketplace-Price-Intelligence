@@ -114,7 +114,9 @@ def run_pairwise_experiment(
         )
     config = train[0].metadata.config
     if any(row.metadata.config != config for row in all_rows):
-        raise ValueError("Train, validation and test must use one identical benchmark configuration.")
+        raise ValueError(
+            "Train, validation and test must use one identical benchmark configuration."
+        )
     if any(
         row.metadata.split != split
         for split, rows in (("train", train), ("validation", validation), ("test", test))

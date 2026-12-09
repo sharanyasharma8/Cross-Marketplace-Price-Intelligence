@@ -98,7 +98,9 @@ def _verify_reusable_checkpoint(
         ):
             split = model_provenance.get(split_name, {})
             if split.get("source_sha256") != expected_hashes:
-                raise ValueError(f"{model_name} {split_name} hashes do not match the approved split.")
+                raise ValueError(
+                    f"{model_name} {split_name} hashes do not match the approved split."
+                )
         saved_config = json.loads(
             (model_dir / "transformer_config.json").read_text(encoding="utf-8")
         )
@@ -211,7 +213,9 @@ def main() -> None:
         expected_sha = manifest.get("source_sha256", {}).get(split_name)
         observed = sorted({row.metadata.source_sha256 for row in rows if row.metadata.source_sha256})
         if expected_sha is not None and observed != [expected_sha]:
-            raise ValueError(f"{split_name} partition SHA-256 does not match the generated manifest.")
+            raise ValueError(
+                f"{split_name} partition SHA-256 does not match the generated manifest."
+            )
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
     training_config = TrainingConfig(**model_settings["training"])
