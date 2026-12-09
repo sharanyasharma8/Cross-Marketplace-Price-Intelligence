@@ -112,6 +112,7 @@ def _verify_reusable_checkpoint(
         )
         if saved_training != training_config.__dict__:
             raise ValueError(f"{model_name} training configuration differs from this run.")
+        summary_model = summary.get("models", {}).get(model_name, {})
         checkpoint_metadata = json.loads(
             (model_dir / "checkpoint_metadata.json").read_text(encoding="utf-8")
         )
@@ -124,7 +125,9 @@ def _verify_reusable_checkpoint(
                 f"{model_name} Hugging Face model revision is not the verified revision."
             )
         if summary_model.get("checkpoint_revision") != resolved_revision:
-            raise ValueError(f"{model_name} run summary records a different model revision.")
+            raise ValueError(
+                f"{model_name} run summary records a different model revision."
+            )
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
         if (
             history.get("selection_metric") != "validation_pr_auc"
