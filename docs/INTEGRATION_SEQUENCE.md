@@ -4,7 +4,7 @@
 **Integration branch:** integration/end-to-end-v1  
 **Audited base HEAD:** 31ae0044990c7ea72ecb0f9b108b4a38357e65dc  
 **Final integration PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open/draft, targeting main  
-**Audit timestamp:** 2026-12-09 20:20:35 IST (UTC+05:30)
+**Audit timestamp:** 2026-12-09 20:32:37 IST (UTC+05:30)
 
 This document records what was integrated, which checks were run against which revisions, which work remains separate, and the order of release acceptance. CI, source-integrity checks and empirical benchmark results are different evidence classes and are tracked separately.
 
@@ -77,25 +77,26 @@ The separate dense/hybrid WDC Block study on PR #13 is not part of this integrat
 
 ### Classical unseen matrix
 
-Canonical workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), attached to PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the integration tip.
+Canonical workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), attached to PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the integration tip. The workflow remains in progress.
 
-Live job status at the audit timestamp:
+Live job status at **2026-12-09 20:32:37 IST**:
 
 | Cell | State | Uploaded artifact |
 |---|---|---:|
-| 20_small_unseen | Complete | 16284015614 |
-| 20_medium_unseen | Complete | 16283319000 |
-| 20_large_unseen | Complete | 16292867942 |
-| 50_small_unseen | Complete | 16289254282 |
-| 50_medium_unseen | Complete | 16291804230 |
+| 20_small_unseen | Complete | [16284015614](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16284015614) |
+| 20_medium_unseen | Complete | [16283319000](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16283319000) |
+| 20_large_unseen | Complete | [16292867942](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16292867942) |
+| 50_small_unseen | Complete | [16289254282](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16289254282) |
+| 50_medium_unseen | Complete | [16291804230](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16291804230) |
+| 80_small_unseen | Complete | [16299090953](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515/artifacts/16299090953) |
 | 50_large_unseen | Running | — |
-| 80_small_unseen | Running | — |
 | 80_medium_unseen | Running | — |
-| 80_large_unseen | Queued | — |
+| 80_large_unseen | Running | — |
 
-Five cells are complete, three are running and one is queued. Python 3.11/3.12 static and regression jobs passed. Artifact upload is not the same as cell acceptance: Account 3 must verify the contents, signatures, source/split provenance, file inventory and hashes for all nine cells and publish the complete caveated aggregate. No nine-cell aggregate is currently available.
+**Six cells are complete at the workflow-job level, three are running and none are queued.** Static/regression jobs passed on Python 3.11/3.12. The six uploaded artifacts have not been accepted as cells: Account 3 must independently verify signatures, inventories, split provenance and per-file hashes for all nine, then publish the complete caveated aggregate. No nine-cell aggregate is currently available.
 
-The historical cancelled run [48143529296](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48143529296) is not reusable because its result JSON summaries did not include the full current evidence package.
+The current Account 3-owned `docs/CLASSICAL_UNSEEN_RESULTS.md` still documents the older cancelled run [48143529296](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48143529296), including its three structurally complete but non-reusable legacy JSON results and zero evidence-complete cells. Those historical results are distinct from the six new uploads in 48292182515. Account 3 has been asked to synchronize its report and verifier disposition; see [PR #10 comment](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10#issuecomment-7555369012). The project-level sequence deliberately does not rewrite that technical report or count uploaded artifacts as verified evidence.
+
 
 ### WDC Products Transformer evaluation
 
@@ -174,7 +175,7 @@ Project-level documentation links to owned technical reports rather than rewriti
 
 All ten gates are mandatory:
 
-1. [ ] All nine eligible classical unseen cells completed. Current status: 5 completed, 3 running, 1 queued.
+1. [ ] All nine eligible classical unseen cells completed. Current status: 6 cell jobs completed, 3 running, 0 queued; Account 3 verification is still outstanding.
 2. [ ] All nine classical artifacts independently verified, including signatures, inventories, split provenance and per-file hashes.
 3. [ ] Complete classical report and aggregate accepted, with partition-dependence, labelled-candidate and coverage caveats.
 4. [ ] Transformer report and detached reproducibility-manifest hashes verified. The current report-hash mismatch is still assigned to Account 4.
@@ -183,6 +184,6 @@ All ten gates are mandatory:
 7. [ ] Currency-safe observed-price aggregation and conservative clustering verified in the price-bearing path. PR #15 safeguards are not yet merged.
 8. [ ] Archive extraction hardening independently reviewed; the PR #16 temporary-marker collision must be fixed and regression-tested.
 9. [ ] Exact-head CI rerun on the final integration tip after accepted code changes. Current tip 31ae passed runs 48299682336 and 48299694206.
-10. [ ] All documentation and PR #2 description consistent with current evidence. Project docs and PR #2 were refreshed; Account 2/4 should synchronize their PR descriptions to the latest heads/CI and finish report recovery before final review.
+10. [ ] All documentation and PR #2 description consistent with current evidence. Project docs and PR #2 are refreshed; Account 3 must synchronize the classical report to workflow 48292182515, while Account 4 must complete the historical Transformer artifact hash reconciliation before final review.
 
 **Recommendation: NOT READY for final release review.** CI is green on the current integration tip and on the three separate PR heads, but those branch checks do not close the empirical and review blockers. Keep the WDC Block 99.5% validation-target miss and the WDC Products zero-automatic-match / zero-selective-pairwise-F1 result visible. Do not merge PR #2 into `main`.
