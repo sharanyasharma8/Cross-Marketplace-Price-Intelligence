@@ -95,7 +95,8 @@ def render_report(result: dict[str, Any]) -> str:
         lines.append(_metric_row(name, validation[name]["by_k"][key], val_positive, max_k))
 
     lexical_validation = validation["lexical_tfidf_word_char"]["by_k"][key]
-    lines.extend([
+    lines.extend(
+        [
         "",
         f"Lexical and hybrid each recovered {int(lexical_validation['positive_labelled_candidates_retrieved'])}/{val_positive} validation positives ({float(lexical_validation['pair_completeness_at_k']):.2%}); both remain below the 99.5% threshold.",
         "",
@@ -105,14 +106,18 @@ def render_report(result: dict[str, Any]) -> str:
         "",
         "| Method | K | Positive pairs found / denominator (pair completeness) | MRR (all queries) | Mean query recall | Labelled-candidate precision (positive / labelled retrieved) | Labelled share |",
         "|---|---:|---:|---:|---:|---:|---:|",
-    ])
+        ]
+    )
     for name in METHODS:
-        lines.append(_metric_row(name, methods[name]["test_metrics"]["by_k"][key], test_positive, max_k))
+        lines.append(
+            _metric_row(name, methods[name]["test_metrics"]["by_k"][key], test_positive, max_k)
+        )
 
     lexical = methods["lexical_tfidf_word_char"]["test_metrics"]["by_k"][key]
     dense = methods["dense_faiss_exact"]["test_metrics"]["by_k"][key]
     hybrid = methods["hybrid_rrf"]["test_metrics"]["by_k"][key]
-    lines.extend([
+    lines.extend(
+        [
         "",
         f"Lexical and hybrid each recovered {int(lexical['positive_labelled_candidates_retrieved'])}/{test_positive} derived-test positives ({float(lexical['pair_completeness_at_k']):.2%}); dense recovered {int(dense['positive_labelled_candidates_retrieved'])}/{test_positive} ({float(dense['pair_completeness_at_k']):.2%}). This derived-test completeness does not establish that validation met its target and is not a new official holdout.",
         f"Lexical MRR was {float(lexical['mrr_at_k']):.4f}, compared with {float(hybrid['mrr_at_k']):.4f} for hybrid. Labelled-candidate precision was {float(lexical['candidate_precision_labelled_at_k']):.2%} lexical and {float(hybrid['candidate_precision_labelled_at_k']):.2%} hybrid: a marginal hybrid advantage that does not offset lower MRR. Hybrid does not clearly outperform lexical retrieval.",
@@ -138,7 +143,8 @@ def render_report(result: dict[str, Any]) -> str:
         "",
         "    python scripts/render_wdc_block_dense_hybrid_report.py --input reports/metrics/wdc_block_dense_hybrid_k200.json --output reports/metrics/wdc_block_dense_hybrid_k200.md",
         "",
-    ])
+        ]
+    )
     return "\n".join(lines)
 
 
