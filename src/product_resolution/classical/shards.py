@@ -225,6 +225,62 @@ def validate_variant_result(
     return errors
 
 
+def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
+    """Require each model/rule's full prediction, metric and review evidence."""
+    missing: list[str] = []
+    for rule in RULE_NAMES:
+        rule_dir = cell_dir / "exact_match" / rule
+        required = (
+            "predictions.jsonl",
+            "metrics.json",
+            "validation_metrics.json",
+            "error_examples.json",
+            "representative_errors_for_manual_review.json",
+            "negative_diagnostics.json",
+            "timing.json",
+            "precision_recall_curve.json",
+            "precision_recall_curve.png",
+            "confusion_matrix.json",
+            "confusion_matrix.png",
+        )
+        missing.extend(
+            str(rule_dir / filename)
+            for filename in required
+            if not (rule_dir / filename).is_file()
+        )
+
+    for model_name in EXPECTED_MODELS:
+        model_runs = result.get("models", {}).get(model_name, {}).get("runs", [])
+        for run in model_runs:
+            seed = run.get("seed", "unknown")
+            model_dir = cell_dir / model_name / f"seed_{seed}"
+            required = (
+                "model.joblib",
+                "predictions.jsonl",
+                "metrics.json",
+                "validation_metrics.json",
+                "error_examples.json",
+                "representative_errors_for_manual_review.json",
+                "negative_diagnostics.json",
+                "timing.json",
+                "model_config.json",
+                "precision_recall_curve.json",
+                "precision_recall_curve.png",
+                "confusion_matrix.json",
+                "confusion_matrix.png",
+            )
+            missing.extend(
+                str(model_dir / filename)
+                for filename in required
+                if not (model_dir / filename).is_file()
+            )
+            if run.get("feature_importance") and not (
+                model_dir / "feature_importance.json"
+            ).is_file():
+                missing.append(str(model_dir / "feature_importance.json"))
+    return missing
+
+
 def write_cell_manifest(cell_dir: Path) -> dict[str, Any]:
     """Hash every cell output after its completed result has been atomically written."""
     result_path = cell_dir / "variant_results.json"
@@ -232,6 +288,10 @@ def write_cell_manifest(cell_dir: Path) -> dict[str, Any]:
         raise FileNotFoundError(f"Missing completed cell result: {result_path}")
     result = _read_json(result_path)
     errors = validate_variant_result(result)
+    missing_outputs = _required_cell_outputs(cell_dir, result)
+    errors.extend(
+        f"required artifact is missing: {path}" for path in missing_outputs
+    )
     if errors:
         raise ValueError("Refusing to seal invalid cell output: " + "; ".join(errors[:8]))
 
@@ -313,11 +373,26 @@ def verify_cell_directory(
             errors.append(f"retained artifact size changed: {relative}")
         elif _file_sha256(path) != record.get("sha256"):
             errors.append(f"retained artifact hash changed: {relative}")
+    actual_files = {
+        path.relative_to(cell_dir).as_posix()
+        for path in cell_dir.rglob("*")
+        if path.is_file()
+        and path.name != "cell_manifest.json"
+        and not path.name.endswith(".tmp")
+    }
+    recorded_files = set(file_records)
+    if actual_files != recorded_files:
+        errors.append(
+            "retained file set differs from the signed cell manifest "
+            f"(unrecorded={sorted(actual_files - recorded_files)[:5]}, "
+            f"missing={sorted(recorded_files - actual_files)[:5]})"
+        )
     if "variant_results.json" not in file_records:
         errors.append("variant result is not covered by artifact hash manifest")
     if "variant_progress.json" not in file_records:
         errors.append("variant progress is not covered by artifact hash manifest")
     errors.extend(validate_variant_result(result, expected_variant))
+    errors.extend(_required_cell_outputs(cell_dir, result))
     return not errors, errors, result if not errors else None
 
 
