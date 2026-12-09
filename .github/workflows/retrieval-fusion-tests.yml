@@ -1,0 +1,35 @@
+name: Retrieval fusion and dense-index regression tests
+
+on:
+  push:
+    branches:
+      - research/wdc-block-dense-hybrid
+    paths:
+      - .github/workflows/retrieval-fusion-tests.yml
+      - src/product_resolution/retrieval/fusion.py
+      - src/product_resolution/retrieval/dense_index.py
+      - tests/test_retrieval.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrieval-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Install project and test dependencies
+        run: uv sync --locked --extra dev --extra monitoring
+      - name: Install exact FAISS CPU backend
+        run: uv pip install --python .venv/bin/python "faiss-cpu==1.16.1"
+      - name: Lint and formatting
+        run: |
+          uv run --no-sync ruff check src/product_resolution/retrieval/fusion.py src/product_resolution/retrieval/dense_index.py tests/test_retrieval.py
+          uv run --no-sync ruff format --check src/product_resolution/retrieval/fusion.py src/product_resolution/retrieval/dense_index.py tests/test_retrieval.py
+      - name: Test retrieval, duplicate handling, fusion and NumPy/FAISS parity
+        run: uv run --no-sync pytest -q tests/test_retrieval.py
