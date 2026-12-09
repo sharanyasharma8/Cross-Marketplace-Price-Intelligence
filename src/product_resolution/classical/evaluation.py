@@ -160,6 +160,30 @@ def error_examples(
     return results
 
 
+
+def representative_errors(
+    errors: list[dict[str, Any]], limit_per_type: int = 10
+) -> dict[str, list[dict[str, Any]]]:
+    """Select bounded high-confidence examples for human review, not adjudication."""
+    if limit_per_type < 0:
+        raise ValueError("limit_per_type must be non-negative")
+    false_positives = sorted(
+        (item for item in errors if item.get("error_type") == "false_positive"),
+        key=lambda item: float(item.get("score", 0.0)),
+        reverse=True,
+    )
+    false_negatives = sorted(
+        (item for item in errors if item.get("error_type") == "false_negative"),
+        key=lambda item: float(item.get("score", 0.0)),
+    )
+    return {
+        "selection_policy": "highest-confidence false positives and lowest-score false negatives",
+        "human_review_required": True,
+        "highest_confidence_false_positives": false_positives[:limit_per_type],
+        "lowest_score_false_negatives": false_negatives[:limit_per_type],
+    }
+
+
 def negative_diagnostics(
     examples: list[PairwiseExample], labels: np.ndarray, scores: np.ndarray, threshold: float
 ) -> dict[str, Any]:
