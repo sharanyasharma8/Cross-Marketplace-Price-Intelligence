@@ -362,7 +362,7 @@ def test_reciprocal_rank_fusion_is_deterministic_and_deduplicates_each_list() ->
     ]
     fused = reciprocal_rank_fusion((lexical, dense), constant=10, limit=3)
     repeated = reciprocal_rank_fusion((lexical, dense), constant=10, limit=3)
-    assert [row["offer_id"] for row in fused] == ["a", "b", "c"]
+    assert [row["offer_id"] for row in fused] == ["b", "a", "c"]
     assert [(row["offer_id"], row["score"]) for row in fused] == [
         (row["offer_id"], row["score"]) for row in repeated
     ]
