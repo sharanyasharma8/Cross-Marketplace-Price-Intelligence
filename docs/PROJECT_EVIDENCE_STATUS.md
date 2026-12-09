@@ -67,12 +67,13 @@ The initial Ruff formatting failure on `tests/test_leakage.py` is not a live blo
 
 [PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) remains **open** on `account2/retrieval-resolution-hardening-v2`.
 
-- Current head: `19c9fca61aec03877b39fddebe862c7eec063ab5`.
-- Compared with the integration head `3cd0351fc98627040ee987e0033c9d2d8badd761`, the branch is diverged: 115 commits ahead, 100 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It requires rebase/reconciliation before integration.
-- Latest exact-head CI [run 48287915685](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48287915685) is **failed at the offline test stage**, not at Ruff. Lint, format and mypy passed; the FAISS-vs-NumPy exactness job passed.
-- Two offline tests fail because their synthetic fixtures are labelled `unseen` while the fixture entity memberships are 100% seen: `test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts` and `test_existing_tfidf_baseline_runs_pairwise_clustering_and_observed_prices`. The validator correctly rejects those fixture inputs. The remaining 153 tests passed and one optional FAISS test was skipped in the quality job.
+- Current head: `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`.
+- Compared with the current integration head `19e693ec4a57ac880575f2126d9ff4a5b9641857`, the branch is diverged: 119 commits ahead, 101 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It still requires rebase/reconciliation before integration.
+- Latest exact-head CI [run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) **passed** on Python 3.11 and 3.12. Both quality jobs passed Ruff lint/format, mypy and all lightweight tests; the optional FAISS-vs-NumPy exactness job also passed.
+- The current WDC Products pairwise evaluation [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is **in progress** on this exact head. The official 80pair archive was downloaded, split manifest generated, and train/validation-only Transformer checkpoints downloaded; checkpoint verification and unseen-only calibration/evaluation are still running. No new metric is verified yet.
+- The prior fixture failures on head `19c9fca61aec03877b39fddebe862c7eec063ab5` are superseded by this newer green exact-head CI. Do not retain them as current blockers.
 
-**Rebase requirement:** preserve Account 2's newer retrieval, blocking, resolution, clustering and price-intelligence implementations. Fix the two fixture/evaluation-contract mismatches without weakening the production unseen guard and without copying older domain snapshots over these modules. Then require exact-head CI and review any empirical workflow separately.
+**Rebase requirement:** preserve Account 2's newer retrieval, blocking, resolution, clustering and price-intelligence implementations. Rebase onto the current integration branch, then rerun exact-head CI and validate the outcome/provenance of the current unseen-only empirical workflow. Do not weaken the production unseen guard or replace the derived-query-disjoint interpretation of WDC Block results.
 
 ## PR #9 — Transformer training and comparison
 

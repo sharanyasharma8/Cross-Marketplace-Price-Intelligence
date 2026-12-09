@@ -20,12 +20,12 @@ The merged public model-facing schema is exactly `OfferFeatures(brand, title, de
 
 ### 3. PR #8 — retrieval, resolution and price intelligence — next
 
-Current branch `account2/retrieval-resolution-hardening-v2`, head `19c9fca61aec03877b39fddebe862c7eec063ab5`. Relative to integration head `3cd0351...`, it is 115 commits ahead and 100 behind, diverged from merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+Current branch `account2/retrieval-resolution-hardening-v2`, head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. Relative to integration head `19e693ec4a57ac880575f2126d9ff4a5b9641857`, it is 119 commits ahead and 101 behind, diverged from merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-- Rebase onto the updated integration branch while preserving Account 2's newer retrieval, rule blocking, resolution, clustering and price-intelligence modules.
-- Latest exact-head CI [48287915685](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48287915685): Ruff lint/format and mypy pass; two offline tests fail because synthetic fixtures claim unseen membership while all their entities are 100% seen. FAISS exactness passes.
-- Correct fixture entity membership or fixture evaluation labels. Do not weaken the production unseen guard.
-- Rerun all exact-head CI jobs and inspect the relevant empirical workflows separately. Keep WDC Block figures labelled derived query-disjoint.
+- Rebase onto the current integration branch while preserving Account 2's newer retrieval, rule blocking, resolution, clustering and price-intelligence modules.
+- Latest exact-head CI [48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) passed on Python 3.11/3.12, with Ruff lint/format, mypy, all lightweight tests and FAISS exactness green. The two fixture failures from the superseded `19c9fca...` head are resolved on the latest head.
+- Current WDC Products unseen pairwise evaluation [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is still running. Archive acquisition and train/validation-only checkpoint download passed; checkpoint verification and unseen-only calibration/evaluation remain in progress. Do not report new metrics until the workflow and artifact review finish.
+- Keep WDC Block figures labelled derived query-disjoint. Do not change the production unseen guard or scientific scoring eligibility.
 
 ### 4. PR #9 — Transformer implementation and comparison — after PR #8
 

@@ -12,13 +12,15 @@ The official investigation inspected 27/27 pairwise configurations. Nine unseen 
 
 **Disposition:** retain the complete 27-cell integrity design, approve only the nine unseen cells for model scoring, and continue blocking the other 18. Do not filter, rewrite, regenerate or reassign the original source rows.
 
-## P1 — PR #8 integration tests reject invalid unseen fixtures
+## P1 — PR #8 current CI green; unseen empirical evaluation in progress
 
-PR #8 is open at `19c9fca61aec03877b39fddebe862c7eec063ab5`. It is 115 commits ahead and 100 behind the current integration baseline, with merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+PR #8 is open at `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. It is 119 commits ahead and 101 behind the current integration baseline `19e693ec4a57ac880575f2126d9ff4a5b9641857`, with merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-[Exact-head CI run 48287915685](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48287915685) passes Ruff lint, Ruff formatting and mypy. The two quality jobs fail in offline tests because two fixtures label their data unseen despite 100% seen entity membership. The optional FAISS exactness job passes.
+[Exact-head CI run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) passed on Python 3.11 and 3.12: Ruff lint, Ruff formatting, mypy, lightweight tests and the optional FAISS-vs-NumPy exactness job all passed. The two fixture failures reported for the superseded head `19c9fca61aec03877b39fddebe862c7eec063ab5` are no longer current.
 
-**Action:** repair the fixture setup or its declared evaluation mode so it represents a valid synthetic unseen population. Do not remove the production unseen-integrity validation or weaken acceptance to accommodate invalid fixtures. Rebase while preserving the current Account 2 retrieval/resolution/price modules, then rerun exact-head CI.
+The current official unseen WDC Products pairwise workflow [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is still in progress on the latest head. Archive acquisition, manifest resolution and train/validation-only checkpoint download have completed; checkpoint verification and unseen-only calibration/evaluation are not yet complete. No new empirical metrics may be claimed until the workflow completes and its artifact provenance is checked.
+
+**Action:** rebase this branch onto the current integration head while preserving its newer Account 2 domain implementation. Review the running unseen-only evaluation once finished; do not weaken the production split guard.
 
 ## P1 — PR #10 formatting and incomplete empirical matrix
 
