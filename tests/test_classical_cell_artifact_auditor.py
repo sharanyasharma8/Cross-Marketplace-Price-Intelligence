@@ -90,6 +90,7 @@ def test_unique_object_explicitly_rejects_duplicate_keys() -> None:
     with pytest.raises(AuditError, match="duplicate JSON object key"):
         unique_object([("a", 1), ("a", 2)])
 
+
 def test_matches_independent_expected_partition_hashes() -> None:
     archive_sha = "a" * 64
     partition_sha = {
