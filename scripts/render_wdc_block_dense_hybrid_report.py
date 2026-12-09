@@ -145,6 +145,18 @@ def render_report(result: dict[str, Any]) -> str:
             "",
         ]
     )
+    # The initial run saved metrics before its inline renderer raised KeyError(max_k).
+    if str(dataset.get("github_actions_run_id")) == "48300822777":
+        recovery_note = [
+            "## Original workflow recovery",
+            "",
+            "The originating [GitHub Actions run](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777) concluded with a failure during its inline Markdown-rendering step: the legacy runner accessed the absent `selection.max_k` field. The K=200 metrics JSON had already been written, and the always-run artifact upload retained that JSON, the official archive and its download manifest. The run stopped before writing its experiment provenance manifest.",
+            "",
+            "This Markdown is a report-only recovery from the retained JSON. It does not load a model, build an index, encode queries or rerun retrieval. The separate `wdc_block_dense_hybrid_k200_recovery_manifest.json` is explicitly post-hoc and records the workflow failure and retained evidence; it is not represented as the missing original run manifest.",
+            "",
+        ]
+        insertion_point = lines.index("## Population, metric and provenance caveats")
+        lines[insertion_point:insertion_point] = recovery_note
     return "\n".join(lines)
 
 
