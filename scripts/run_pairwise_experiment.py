@@ -98,7 +98,9 @@ def _verify_reusable_checkpoint(
         ):
             split = model_provenance.get(split_name, {})
             if split.get("source_sha256") != expected_hashes:
-                raise ValueError(f"{model_name} {split_name} hashes do not match the approved split.")
+                raise ValueError(
+                    f"{model_name} {split_name} hashes do not match the approved split."
+                )
         saved_config = json.loads(
             (model_dir / "transformer_config.json").read_text(encoding="utf-8")
         )
@@ -117,7 +119,9 @@ def _verify_reusable_checkpoint(
             checkpoint_metadata.get("model_checkpoint") != transformer_config.model_checkpoint
             or checkpoint_metadata.get("resolved_revision") != resolved_revision
         ):
-            raise ValueError(f"{model_name} Hugging Face model revision is not the verified revision.")
+            raise ValueError(
+                f"{model_name} Hugging Face model revision is not the verified revision."
+            )
         if summary_model.get("checkpoint_revision") != resolved_revision:
             raise ValueError(f"{model_name} run summary records a different model revision.")
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
@@ -227,7 +231,9 @@ def main() -> None:
                 source_hashes.add(source_hash)
         observed = sorted(source_hashes)
         if expected_sha is not None and observed != [expected_sha]:
-            raise ValueError(f"{split_name} partition SHA-256 does not match the generated manifest.")
+            raise ValueError(
+                f"{split_name} partition SHA-256 differs from the manifest."
+            )
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
     training_config = TrainingConfig(**model_settings["training"])
