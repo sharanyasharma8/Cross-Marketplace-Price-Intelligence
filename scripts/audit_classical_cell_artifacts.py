@@ -884,7 +884,10 @@ def main() -> None:
     expected_source_sha256 = sha256_file(args.expected_partitions_json)
     require(
         expected_source_sha256 == EXPECTED_PARTITION_REFERENCE_SHA256,
-        "expected partition reference file SHA-256 differs from the independently pinned source artifact copy",
+        (
+            "expected partition reference file SHA-256 differs from the independently "
+            "pinned source artifact copy"
+        ),
     )
     audits = []
     failures = []
