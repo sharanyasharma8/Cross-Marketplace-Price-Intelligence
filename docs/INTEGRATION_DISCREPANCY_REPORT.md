@@ -18,7 +18,7 @@ PR #10 is open/draft at 48f98111814156afd970c16333fa89bbcba517a1.
 
 - Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passes on Python 3.11/3.12: Ruff, strict mypy and lightweight tests are green.
 - Its current unseen empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) has static/regression checks green and all nine allowed unseen cells launched. Three were running and six queued at last inspection; no verified aggregate exists.
-- The branch is 112 commits ahead and 246 behind integration head 626c936..., merge base e9d243e...; GitHub reports not mergeable.
+- The branch is 112 commits ahead and 250 behind current integration head 7adfa6b..., merge base e9d243e...; GitHub reports not mergeable.
 
 **Action:** reconcile PR #10 with the latest integration tree, preserving its current resumable/provenance-aware classical runner and artifact validator. Do not accept stale snapshots over the merged retrieval or Transformer modules. Require exact-head CI after reconciliation and a verified nine-cell aggregate before reporting classical metrics.
 

@@ -36,7 +36,7 @@ Open/draft at head 48f98111814156afd970c16333fa89bbcba517a1.
 
 - Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy and lightweight tests.
 - Empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) has passed static/regression jobs and launched all nine unseen cells. Last observed state: three cells in progress and six queued; no final aggregate/report is verified.
-- Relative to integration 626c936..., PR #10 is 112 commits ahead and 246 behind, with merge base e9d243e.... GitHub reports it as not mergeable.
+- Relative to current integration head 7adfa6b..., PR #10 is 112 commits ahead and 250 behind, with merge base e9d243e.... GitHub reports it as not mergeable.
 - Reconcile against the latest integration branch, preserving the current resumable runner, sharding, signed artifact verification and unseen-only selector. Do not replace the newer implementation with older PR #3 or PR #12 snapshots.
 - Re-run exact-head CI after reconciliation. Complete and verify all nine unseen artifacts before publishing empirical metrics. Keep the 18 seen/half-seen cells blocked.
 
