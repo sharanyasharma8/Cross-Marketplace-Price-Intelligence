@@ -170,8 +170,6 @@ def _report_fixture() -> dict:
     }
 
 
-
-
 def test_selected_k_can_meet_target_beyond_original_k50_cap() -> None:
     metrics = {
         "by_k": {

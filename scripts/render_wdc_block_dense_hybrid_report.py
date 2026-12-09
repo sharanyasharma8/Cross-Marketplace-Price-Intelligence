@@ -1,4 +1,5 @@
 """Render the WDC Block dense/hybrid report from saved experiment JSON only."""
+
 # ruff: noqa: E501  # Long literal Markdown paragraphs are report text, not executable statements.
 from __future__ import annotations
 
