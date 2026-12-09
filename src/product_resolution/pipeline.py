@@ -11,11 +11,7 @@ from scipy.special import expit
 from product_resolution.calibration.decisions import apply_decision_policy
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.resolution.cluster_metrics import clustering_metrics
-from product_resolution.resolution.clustering import (
-    complete_linkage,
-    connected_components,
-    constrained_union_find,
-)
+from product_resolution.resolution.clustering import complete_linkage, constrained_union_find
 from product_resolution.resolution.graph_builder import build_match_graph
 from product_resolution.retrieval.common import get_value, offer_id, offer_text
 from product_resolution.retrieval.dense_index import DenseIndex
@@ -60,12 +56,13 @@ def run_resolution_pipeline(
     """Run retrieval, safe pair scoring, decisions, clustering and price aggregation."""
     if not queries:
         raise ValueError("At least one query offer is required.")
-    if clustering_method not in {
-        "connected_components",
-        "constrained_union_find",
-        "complete_linkage",
-    }:
-        raise ValueError("Unknown clustering method.")
+    if clustering_method == "connected_components":
+        raise ValueError(
+            "connected_components ignores cross-cluster identity contradictions and is not "
+            "permitted in the price-bearing resolution pipeline."
+        )
+    if clustering_method not in {"constrained_union_find", "complete_linkage"}:
+        raise ValueError("Unknown or non-conservative clustering method for price aggregation.")
 
     query_ids = [offer_id(query) for query in queries]
     if len(query_ids) != len(set(query_ids)):
@@ -96,8 +93,6 @@ def run_resolution_pipeline(
         for row in candidate_rows:
             candidate = row.get("offer") if isinstance(row, Mapping) and "offer" in row else row
             candidate_id = offer_id(candidate)
-            if candidate_id == query_id:
-                continue
             existing = offer_map.get(candidate_id)
             if existing is not None:
                 if _offer_snapshot_signature(existing) != _offer_snapshot_signature(candidate):
@@ -105,7 +100,9 @@ def run_resolution_pipeline(
                         f"Offer ID {candidate_id!r} has conflicting snapshots "
                         "across retrieval results."
                     )
-            else:
+            if candidate_id == query_id:
+                continue
+            if existing is None:
                 offer_map[candidate_id] = candidate
             candidate_offers.append(candidate)
 
@@ -143,7 +140,6 @@ def run_resolution_pipeline(
     all_offers = list(offer_map.values())
     graph = build_match_graph(all_offers, edges, threshold=match_threshold)
     cluster_functions = {
-        "connected_components": connected_components,
         "constrained_union_find": constrained_union_find,
         "complete_linkage": complete_linkage,
     }

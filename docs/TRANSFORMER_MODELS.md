@@ -46,7 +46,9 @@ uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
   -r requirements-transformer.lock
 ```
 
-The pretrained checkpoint defaults to `distilbert-base-uncased`. Set an immutable `revision` in the model configuration for controlled external model resolution. Training records the resolved Hub commit when the source configuration provides it.
+The WDC Products configuration pins distilbert-base-uncased to immutable commit 12040accade4e8a0f71eabdb258fecc2e7e948be. The revision must be a 40-character commit SHA, not a branch or moving tag. New checkpoints persist that requested revision and the resolved revision in checkpoint_metadata.json.
+
+Verified legacy reuse is deliberately narrow. The historical WDC checkpoint's transformer_config.json records revision=null, while its checkpoint_metadata.json records requested_revision=null and the exact resolved commit above. Reuse accepts that legacy mismatch only when all non-revision model settings match exactly and the metadata independently proves the resolved commit. Missing, incomplete, or different revision metadata is rejected. A newly pinned checkpoint must have an exact saved-config match and must record the same pinned value as both requested and resolved revision. Training settings, source hashes, validation-based selection, model-state hashes, backbone configuration and tokenizer file hashes remain exact checks.
 
 ## Train the WDC 80pair-small models
 
@@ -96,14 +98,25 @@ uv run --no-sync python scripts/run_pairwise_experiment.py \
 
 The runner follows this order:
 
-1. Load and validate train and validation only.
-2. Train the bi-encoder and cross-encoder; choose checkpoints using validation PR-AUC.
+1. Load and validate train and validation only. The CLI verifies their source hashes before fitting or checkpoint reuse.
+2. Train the bi-encoder and cross-encoder, or verify existing checkpoint provenance; select/reuse checkpoints using validation PR-AUC only.
 3. Save both checkpoints and reload both from their local directories. Local reload does not require Hub access.
-4. Open the test partition only after both checkpoint-selection processes have finished.
-5. Fit temperature scaling or isotonic calibration and select match/reject thresholds on validation predictions only.
-6. Evaluate the official test pairs once with the frozen pair scorer, calibrator and thresholds.
-7. Run dense retrieval on the test pair population, use the cross-encoder reranker, apply the same frozen validation policy, and construct accepted match edges.
-8. Evaluate resolved test entities and aggregate observed prices by entity and currency.
+4. Fit temperature scaling or isotonic calibration using validation predictions only.
+5. Select match/review/reject thresholds using validation predictions and declared decision costs, then persist both validation-fitted sidecars (`calibrator.json` and `decision_policy.json`).
+6. Only after both policy sidecars exist, invoke the deferred test loader. It opens the official unseen test partition, validates its source SHA-256 and split integrity, and returns rows for final evaluation.
+7. Evaluate the official test pairs once with the frozen pair scorer, calibrator and thresholds.
+8. Run dense retrieval on the test pair population, use the cross-encoder reranker, apply the same frozen validation policy, and construct accepted match edges.
+9. Evaluate resolved test entities and aggregate observed prices by entity and currency.
+
+Price-bearing resolution permits only constrained_union_find and complete_linkage. Plain connected_components ignores contradictory cross-cluster identity evidence and is rejected by the integrated pairwise and product-resolution pipelines. Only edges classified as automatic_match enter clustering; review/reject decisions do not. The constrained method checks compatibility across every pair in the two candidate clusters before merging, preventing a transitive path from bypassing an explicit model/capacity/dimension contradiction. Before scoring or aggregation, duplicate offer IDs must have consistent identity text, parsed observed price, currency and seller/merchant/store. For typed Offer records, seller metadata retained in source_fields is included in this consistency check; a conflicting snapshot fails closed even when the repeated ID is the query's own ID.
+
+To reuse the verified WDC checkpoints instead of training again, provide the extracted artifact root:
+
+~~~bash
+--checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small
+~~~
+
+The runner verifies the training-summary digest and every pinned checkpoint file digest before reading checkpoint metadata or loading either model. It carries the verified `training_run_summary_sha256`, source run/commit and artifact IDs into checkpoint-reuse evidence. This includes model-state files, `checkpoint_metadata.json`, `transformer_config.json`, `training_config.json`, `dataset_provenance.json`, `training_history.json`, the backbone configuration and each required tokenizer file. It then checks the approved train/validation hashes, `test_loaded=false`, validation PR-AUC/best epoch, exact training/model settings and immutable resolved revision. The legacy `revision=null` exception is accepted only when the historical metadata and all associated checkpoint provenance bytes match independently pinned SHA-256 values. Only after the validation-fitted calibrator and policy have been saved does the CLI open the unseen test partition and verify its source digest. Test predictions are evaluated once with that frozen policy.
 
 The retrieval experiment uses the left side of the official WDC pairwise test records as queries and the right side as the candidate catalogue. Its positive-pair recall and retrieved-pair metrics are reported as a pairwise-test retrieval experiment. This does not replace or claim to be the separate WDC Block benchmark.
 
@@ -119,6 +132,8 @@ Each model checkpoint contains:
 
 `load_pretrained(path)` reconstructs the backbone from the local config, reloads the tokenizer from the local directory, verifies each manifest hash, then loads the state dictionary strictly. Missing, corrupted or incompatible files raise explicit errors. An optional injected backbone/tokenizer path remains available for tiny offline tests.
 
+The WDC checkpoint-reuse runner also verifies the historical artifact's backbone-config and tokenizer-file SHA-256 values explicitly. Its historical per-model checkpoint predates the manifest file; the runner does not pretend that a manifest existed. It verifies the fixed model-state digest, exact model and training configuration (subject only to the revision exception above), train/validation provenance and validation PR-AUC/best-epoch evidence before loading the local backbone and tokenizer.
+
 ## Reports and provenance
 
 Training writes:
@@ -133,9 +148,32 @@ The end-to-end experiment writes:
 - `calibrator.json` and `decision_policy.json`, both explicitly marked as validation-fitted.
 - `reproducibility_manifest.json`, containing input split provenance, checkpoint file hashes, calibration/policy hashes and the report hash.
 
+The pairwise report is finalized exactly once after training, checkpoint-reuse and workflow run provenance have been assembled. The WDC Actions workflow writes its archive, source and run metadata to a sidecar before invoking the runner; the runner adds verified checkpoint-reuse evidence and passes the complete object into report serialization. No post-run workflow step rewrites the report. Its UTF-8 bytes (including the final newline) are SHA-256 hashed, then the detached manifest is written with that digest and the source, checkpoint, calibrator and decision-policy evidence. The report stores only the manifest path; the manifest does not store its own digest or rewrite the report. A detached `reproducibility_index.json` records both the final report SHA-256 and the manifest SHA-256, without either file hashing the index or creating circular references. `verify_report_manifest(report_path, manifest_path)` checks the saved report bytes against the manifest; `verify_reproducibility_index(index_path, report_path, manifest_path)` additionally checks exact report/manifest paths and both digests recorded by the index. Regression tests fail on a changed report, a wrong report or manifest digest, a wrong index path, or a workflow rewrite after report finalization. These hashes prove byte identity, not that the report's claims, source data, model behaviour or evaluation methodology are scientifically correct.
+
 The exact benchmark, artifact provenance, source hashes and recovery disposition are recorded in [TRANSFORMER_REPRODUCIBILITY.md](TRANSFORMER_REPRODUCIBILITY.md). The completed held-out DistilBERT/RoBERTa comparison is reported in [TRANSFORMER_MODEL_COMPARISON.md](TRANSFORMER_MODEL_COMPARISON.md), with a separately inspectable [artifact audit](TRANSFORMER_ARTIFACT_INSPECTION.md).
 
 Raw datasets and model weights remain outside version control. Keep the JSON reports and manifests with the run artifacts; do not commit large checkpoints or raw archives.
+
+## Historical WDC Products report-hash reconciliation
+
+The original WDC Products pairwise evidence artifact is preserved exactly as uploaded. The report-only audit did not train models, fit calibration, choose thresholds, reopen the held-out test file or rescore test examples. Its detached reconciliation record is committed at `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json`; it is an audit record, not a replacement for the original reproducibility manifest.
+
+| Evidence | Preserved/actual value |
+|---|---|
+| Historical Actions run | [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480), commit `626c936d837cea4ef05d191d9cbce31b4f8baeea` |
+| Original uploaded artifact | ID `16286186693`, `wdc-products-pairwise-resolution-evidence`, 1,501,240 bytes |
+| Downloaded artifact ZIP SHA-256 | `7aeee17d8dc0a3c8f72453b9490a2c3706401e7f2ef92e2c5342504266b6bd0c` |
+| Original report | 11,205,203 bytes; actual SHA-256 `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5` |
+| Original manifest report digest | `4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a` |
+| Original manifest | 3,641 bytes; actual SHA-256 `5635cce7928a237ba9e5579051e6d21885a59a5189ca0a0b2b81eefa9ea20098` |
+| Calibrator sidecar | Actual SHA-256 `6763f8d719e60f6d37e56f225b5d3a5184f9a89f05e98922a0c2b305fde1fa08`, matches original manifest |
+| Decision-policy sidecar | Actual SHA-256 `6fbbdb703fd72f6254df4ca21342f4f8b410b7c9bc97708ef035fa7cbc4f1c0d`, matches original manifest |
+
+The report's actual digest does **not** equal the digest in the original manifest. The report's embedded `reproducibility_manifest_sha256` does equal the actual hash of the original manifest, and the calibrator and decision-policy digests still match. Those are useful partial checks, but they do not repair the stale report digest.
+
+The historical workflow identity and artifact bytes are independently corroborated. The referenced train/validation-only checkpoint artifact (run `48116085488`, artifact ID `16198399535`) carries a separately recorded ZIP digest `eca59dc85378d7676a96fc1d6d0c1c6f95e0c9dfbc461a8830b2687a02da717b`; its model-state digests are `d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7` (bi-encoder) and `a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb` (pairwise scorer). Its metadata records resolved DistilBERT commit `12040accade4e8a0f71eabdb258fecc2e7e948be` even though the requested revision field is null; its historical summary records evaluation label `seen`, while the stored train/validation source hashes match the approved unseen development files and the training summary states that test was not loaded. The reconciliation JSON records these facts and the file-level digest evidence.
+
+**Disposition: historical, unreconciled evidence; excluded from reproducibility-verified acceptance.** The historical report and manifest remain untouched and their mismatch remains visible. The JSON audit records the actual report digest separately without changing the original manifest. Archive and split hashes embedded in the historical report/run metadata were not recomputed from the dataset during this report-only audit. A SHA-256 digest cannot independently authenticate the truth of provenance claims. Do not use the historical artifact as a byte-integrity-passing release artifact, and do not attempt to repair it by replacing the original manifest or regenerating a report.
 
 ## Offline tests
 
@@ -143,7 +181,9 @@ Ordinary CI must not download pretrained model weights. The tests cover tiny loc
 
 ## Limitations
 
-A successful offline test suite establishes implementation and interface correctness, not model quality on WDC. Separately, the controlled WDC 80pair-small-unseen DistilBERT/RoBERTa cross-encoder experiment has completed and its uploaded evidence artifact has passed a report-only provenance audit. The empirical report records the one-seed test metrics, validation-fitted policies, checkpoint hashes, runtime, engineering costs and limits. Do not treat the offline fixtures as a substitute for those benchmark results, and do not generalise the one-seed comparison beyond its stated scope.
+A successful offline test suite establishes implementation and interface correctness, not model quality on WDC. The controlled WDC 80pair-small-unseen DistilBERT/RoBERTa cross-encoder comparison uses one training seed only. Bootstrap intervals over test pairs do not measure training-seed variation; because pairs can share offer endpoints, pairwise bootstrap intervals may overstate precision. The comparison is not independent of repeated evaluations on the same official test population.
+
+The observed operating point must be read plainly: zero automatic matches and zero selective pairwise F1 are not successful resolution results. B-cubed F1 must not obscure pairwise clustering failure; report pairwise precision, recall and F1 alongside B-cubed metrics. The completed evaluation recorded B-cubed F1 of 0.667 while pairwise precision, recall and F1 were all 0.0. No production champion or general backbone superiority is declared. Do not treat offline fixtures or repeated runs on the same test population as independent evidence.
 
 
 ## Controlled DistilBERT / RoBERTa comparison

@@ -9,10 +9,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from product_resolution.experiments.pairwise import run_pairwise_experiment
+from product_resolution.experiments.pairwise import (
+    run_pairwise_experiment,
+    verify_reproducibility_index,
+)
 from product_resolution.loader import load_pairwise
 from product_resolution.models.bi_encoder import TransformerBiEncoder
-from product_resolution.models.common import TransformerModelConfig
+from product_resolution.models.common import (
+    WDC_PRODUCTS_DISTILBERT_REVISION,
+    TransformerModelConfig,
+    validate_reusable_checkpoint_configuration,
+)
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.reproducibility import setup_logging
@@ -40,6 +47,90 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+LEGACY_WDC_TRAINING_SUMMARY_SHA256 = (
+    "2d09cca1510cb34a5c273638755cf0e5b5b6867bb6c447f763c246bda5be7007"
+)
+LEGACY_WDC_CHECKPOINT_FILE_SHA256 = {
+    "bi_encoder": {
+        "backbone_config/config.json": (
+            "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
+        ),
+        "checkpoint_metadata.json": (
+            "bb912e62019f4fb20f67d75203562205d38bc32667bdb26cc9040abf07856e9d"
+        ),
+        "dataset_provenance.json": (
+            "ae72a8c4233d5266342a4254d156448a1e6787d3c8dc0f13666e3f76898d4034"
+        ),
+        "model_state.pt": "d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7",
+        "tokenizer/special_tokens_map.json": (
+            "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+        ),
+        "tokenizer/tokenizer.json": (
+            "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
+        ),
+        "tokenizer/tokenizer_config.json": (
+            "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
+        ),
+        "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+        "training_config.json": (
+            "f41129ca22d70f2bdc455fd1f2657709281cdb4c1aa401b58c821d96159597e6"
+        ),
+        "training_history.json": "4dce0f902b58c0867645b2b6bc9ae7f6f01c98251815c5a9a0656e06c598f3ce",
+        "transformer_config.json": (
+            "0b8278af218e63ebbd268d1951774879f46ac210c525e08a561a3371eed940ba"
+        ),
+    },
+    "pairwise_scorer": {
+        "backbone_config/config.json": (
+            "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
+        ),
+        "checkpoint_metadata.json": (
+            "43e3a8f73c60561ce06e912ca512ce63c60e4c36518df5fedb83ad59da241c91"
+        ),
+        "dataset_provenance.json": (
+            "ae72a8c4233d5266342a4254d156448a1e6787d3c8dc0f13666e3f76898d4034"
+        ),
+        "model_state.pt": "a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb",
+        "tokenizer/special_tokens_map.json": (
+            "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+        ),
+        "tokenizer/tokenizer.json": (
+            "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
+        ),
+        "tokenizer/tokenizer_config.json": (
+            "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
+        ),
+        "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+        "training_config.json": (
+            "f41129ca22d70f2bdc455fd1f2657709281cdb4c1aa401b58c821d96159597e6"
+        ),
+        "training_history.json": (
+            "8846da5558d4aac6746ae7beac61020f8a9ae5edd2ce9d2e7d1f541b44a85bfb"
+        ),
+        "transformer_config.json": (
+            "0b8278af218e63ebbd268d1951774879f46ac210c525e08a561a3371eed940ba"
+        ),
+    },
+}
+
+
+def _verify_legacy_checkpoint_files(model_dir: Path, model_name: str) -> dict[str, str]:
+    """Verify exact historical checkpoint bytes before trusting their provenance."""
+    if model_name not in LEGACY_WDC_CHECKPOINT_FILE_SHA256:
+        raise ValueError(f"Unknown legacy checkpoint model: {model_name}")
+    expected_files = LEGACY_WDC_CHECKPOINT_FILE_SHA256[model_name]
+    verified: dict[str, str] = {}
+    for relative_path, expected_digest in expected_files.items():
+        path = model_dir / relative_path
+        if not path.is_file():
+            raise FileNotFoundError(f"{model_name} checkpoint is missing {relative_path}")
+        actual_digest = _file_sha256(path)
+        if actual_digest != expected_digest:
+            raise ValueError(f"{model_name} checkpoint file hash mismatch: {relative_path}")
+        verified[relative_path] = actual_digest
+    return verified
+
+
 def _verify_reusable_checkpoint(
     checkpoint_root: Path,
     train: list[PairwiseExample],
@@ -61,6 +152,10 @@ def _verify_reusable_checkpoint(
     summary_path = checkpoint_root / "training_run_summary.json"
     if not summary_path.is_file():
         raise ValueError(f"Reusable checkpoint summary is missing: {summary_path}")
+    if _file_sha256(summary_path) != LEGACY_WDC_TRAINING_SUMMARY_SHA256:
+        raise ValueError(
+            "Reusable checkpoint training summary hash does not match the verified artifact."
+        )
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     provenance = summary.get("dataset_provenance", {})
     if summary.get("test_split_loaded") is not False or provenance.get("test_loaded") is not False:
@@ -70,6 +165,7 @@ def _verify_reusable_checkpoint(
         config.get("task") != "pairwise"
         or config.get("corner_case_percent") != 80
         or config.get("development_size") != "small"
+        or config.get("evaluation") != "seen"
     ):
         raise ValueError("Checkpoint was trained under a different WDC Products configuration.")
     for split_name, expected_hashes in (
@@ -88,6 +184,7 @@ def _verify_reusable_checkpoint(
     verified_models: dict[str, Any] = {}
     for model_name, expected_hash in expected_weights.items():
         model_dir = checkpoint_root / model_name
+        verified_file_hashes = _verify_legacy_checkpoint_files(model_dir, model_name)
         summary_model = summary.get("models", {}).get(model_name, {})
         model_provenance = json.loads(
             (model_dir / "dataset_provenance.json").read_text(encoding="utf-8")
@@ -106,26 +203,49 @@ def _verify_reusable_checkpoint(
         saved_config = json.loads(
             (model_dir / "transformer_config.json").read_text(encoding="utf-8")
         )
-        if saved_config != transformer_config.to_dict():
-            raise ValueError(f"{model_name} architecture configuration differs from this run.")
         saved_training = json.loads(
             (model_dir / "training_config.json").read_text(encoding="utf-8")
         )
-        if saved_training != training_config.__dict__:
-            raise ValueError(f"{model_name} training configuration differs from this run.")
         checkpoint_metadata = json.loads(
             (model_dir / "checkpoint_metadata.json").read_text(encoding="utf-8")
         )
-        resolved_revision = "12040accade4e8a0f71eabdb258fecc2e7e948be"
-        if (
-            checkpoint_metadata.get("model_checkpoint") != transformer_config.model_checkpoint
-            or checkpoint_metadata.get("resolved_revision") != resolved_revision
-        ):
-            raise ValueError(
-                f"{model_name} Hugging Face model revision is not the verified revision."
-            )
-        if summary_model.get("checkpoint_revision") != resolved_revision:
-            raise ValueError(f"{model_name} run summary records a different model revision.")
+        configuration_compatibility = validate_reusable_checkpoint_configuration(
+            saved_model_config=saved_config,
+            requested_model_config=transformer_config.to_dict(),
+            checkpoint_metadata=checkpoint_metadata,
+            saved_training_config=saved_training,
+            expected_training_config=training_config.__dict__,
+        )
+        expected_component_hashes = {
+            "backbone_config/config.json": (
+                "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
+            ),
+            "tokenizer/special_tokens_map.json": (
+                "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+            ),
+            "tokenizer/tokenizer.json": (
+                "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
+            ),
+            "tokenizer/tokenizer_config.json": (
+                "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
+            ),
+            "tokenizer/vocab.txt": (
+                "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+            ),
+        }
+        for relative_path, expected_component_hash in expected_component_hashes.items():
+            component_path = model_dir / relative_path
+            if not component_path.is_file():
+                raise FileNotFoundError(
+                    f"{model_name} reusable checkpoint is missing required component: "
+                    f"{component_path}"
+                )
+            if _file_sha256(component_path) != expected_component_hash:
+                raise ValueError(
+                    f"{model_name} checkpoint component hash mismatch: {relative_path}"
+                )
+        if summary_model.get("checkpoint_revision") != WDC_PRODUCTS_DISTILBERT_REVISION:
+            raise ValueError(f"{model_name} run summary records a different resolved revision.")
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
         if history.get("selection_metric") != "validation_pr_auc" or history.get(
             "best_epoch"
@@ -139,6 +259,13 @@ def _verify_reusable_checkpoint(
             "weights_sha256": actual_hash,
             "best_epoch": history.get("best_epoch"),
             "selection_metric": history.get("selection_metric"),
+            "configuration_compatibility": configuration_compatibility,
+            "backbone_and_tokenizer_sha256": {
+                path: digest
+                for path, digest in verified_file_hashes.items()
+                if path.startswith("tokenizer/") or path.startswith("backbone_config/")
+            },
+            "verified_file_sha256": verified_file_hashes,
             "train_sha256": expected_train,
             "validation_sha256": expected_validation,
             "test_loaded": False,
@@ -147,6 +274,8 @@ def _verify_reusable_checkpoint(
         "reused": True,
         "source_workflow_run_id": 48116085488,
         "source_artifact_id": 16198399535,
+        "source_training_commit": "6c36b41d5f6e62c409ef3a6bd89b3b194c92a0ef",
+        "training_run_summary_sha256": _file_sha256(summary_path),
         "historical_training_evaluation_label": config.get("evaluation"),
         "approved_evaluation_for_this_run": "unseen",
         "train_sha256": expected_train,
@@ -186,12 +315,24 @@ def main() -> None:
         help="Verified train/validation-only Transformer checkpoint root to reuse.",
     )
     parser.add_argument(
+        "--run-provenance",
+        type=Path,
+        help="Preassembled workflow provenance JSON included before report finalization.",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=Path("reports/metrics/pairwise_resolution.json"),
     )
     args = parser.parse_args()
     setup_logging()
+
+    run_provenance: dict[str, Any] | None = None
+    if args.run_provenance is not None:
+        loaded_run_provenance = json.loads(args.run_provenance.read_text(encoding="utf-8"))
+        if not isinstance(loaded_run_provenance, dict):
+            parser.error("--run-provenance must contain a JSON object.")
+        run_provenance = loaded_run_provenance
 
     manifest: dict[str, Any] = json.loads(args.manifest.read_text(encoding="utf-8"))
     if manifest.get("evaluation") != "unseen":
@@ -271,20 +412,30 @@ def main() -> None:
         scorer = TransformerPairwiseScorer.load_pretrained(args.artifact_dir / "pairwise_scorer")
         checkpoint_base = args.artifact_dir
 
-    # The test partition is opened only after model fitting and checkpoint selection finish.
-    test = _load_split(Path(manifest["test"]), benchmark, "test")
-    expected_test_sha = manifest.get("source_sha256", {}).get("test")
-    observed_test = sorted(
-        {row.metadata.source_sha256 for row in test if row.metadata.source_sha256}
-    )
-    if expected_test_sha is not None and observed_test != [expected_test_sha]:
-        raise ValueError("test partition SHA-256 does not match the generated unseen manifest.")
-    raise_for_errors(validate_splits(train, validation, test, args.evaluation))
+    # Attach checkpoint evidence to preassembled run metadata before report finalization.
+    if run_provenance is not None:
+        run_provenance = {
+            **run_provenance,
+            "checkpoint_reuse_evidence": checkpoint_reuse,
+        }
+
+    # The test loader is deferred until run_pairwise_experiment has fitted and persisted
+    # the validation-only calibrator and thresholds.
+    def load_test_after_policy_freeze() -> list[PairwiseExample]:
+        test_rows = _load_split(Path(manifest["test"]), benchmark, "test")
+        expected_test_sha = manifest.get("source_sha256", {}).get("test")
+        observed_test = sorted(
+            {row.metadata.source_sha256 for row in test_rows if row.metadata.source_sha256}
+        )
+        if expected_test_sha is not None and observed_test != [expected_test_sha]:
+            raise ValueError("test partition SHA-256 does not match the generated unseen manifest.")
+        raise_for_errors(validate_splits(train, validation, test_rows, args.evaluation))
+        return test_rows
 
     result = run_pairwise_experiment(
         train,
         validation,
-        test,
+        load_test_after_policy_freeze,
         scorer,
         artifact_dir=args.artifact_dir / "evaluation",
         output_path=args.output,
@@ -297,11 +448,15 @@ def main() -> None:
             "pairwise_scorer": checkpoint_base / "pairwise_scorer",
         },
         training_summary=training_summary,
+        training_provenance=training_summary,
+        checkpoint_reuse_evidence=checkpoint_reuse,
+        run_provenance=run_provenance,
     )
-    result["training_provenance"] = training_summary
-    result["checkpoint_reuse_evidence"] = checkpoint_reuse
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    manifest_path = Path(result["reproducibility_manifest"])
+    index_path = args.artifact_dir / "evaluation" / "reproducibility_index.json"
+    verify_reproducibility_index(index_path, args.output, manifest_path)
+    reproducibility_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_sha256 = _file_sha256(manifest_path)
     print(
         json.dumps(
             {
@@ -314,6 +469,10 @@ def main() -> None:
                 "clustering": result["clustering"],
                 "retrieval_resolution": result["retrieval_resolution"],
                 "reproducibility_manifest": result["reproducibility_manifest"],
+                "report_sha256": reproducibility_manifest["report_sha256"],
+                "manifest_sha256": manifest_sha256,
+                "reproducibility_index": str(index_path),
+                "integrity_index_sha256": _file_sha256(index_path),
             },
             indent=2,
         )

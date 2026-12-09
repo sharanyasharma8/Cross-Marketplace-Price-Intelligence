@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,17 +23,18 @@ from product_resolution.calibration.scalers import IsotonicCalibrator, Temperatu
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.price_intelligence.aggregation import aggregate_prices
 from product_resolution.resolution.cluster_metrics import clustering_metrics
-from product_resolution.resolution.clustering import (
-    complete_linkage,
-    connected_components,
-    constrained_union_find,
-)
+from product_resolution.resolution.clustering import complete_linkage, constrained_union_find
 from product_resolution.resolution.graph_builder import build_match_graph
 from product_resolution.retrieval.common import get_value, identity_features, offer_id
 from product_resolution.retrieval.embedding_index import build_embedding_index
 from product_resolution.retrieval.reranker import rerank_candidates
 from product_resolution.schema import OfferFeatures, PairwiseExample
-from product_resolution.validation import raise_for_errors, validate_splits
+from product_resolution.validation import (
+    raise_for_errors,
+    validate_pairwise,
+    validate_split_overlap,
+    validate_splits,
+)
 
 FeaturePair = tuple[OfferFeatures, OfferFeatures]
 Calibrator = TemperatureScaler | IsotonicCalibrator
@@ -91,6 +92,49 @@ def _directory_hashes(directory: Path) -> dict[str, str]:
         for path in sorted(directory.rglob("*"))
         if path.is_file()
     }
+
+
+def verify_report_manifest(
+    report_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, Any]:
+    """Verify the detached manifest's SHA-256 against the exact saved report bytes."""
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("hash_algorithm") != "sha256":
+        raise ValueError("The reproducibility manifest has an unsupported integrity format.")
+    expected_digest = manifest.get("report_sha256")
+    if not isinstance(expected_digest, str) or len(expected_digest) != 64:
+        raise ValueError("The reproducibility manifest does not contain a valid report SHA-256.")
+    actual_digest = _sha256_file(Path(report_path))
+    if actual_digest != expected_digest:
+        raise ValueError("The saved report SHA-256 does not match the detached manifest.")
+    return manifest
+
+
+def verify_reproducibility_index(
+    index_path: str | Path,
+    report_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, Any]:
+    """Verify the detached index binds the exact report and manifest bytes."""
+    index = json.loads(Path(index_path).read_text(encoding="utf-8"))
+    if (
+        not isinstance(index, dict)
+        or index.get("index_format_version") != 1
+        or index.get("hash_algorithm") != "sha256"
+    ):
+        raise ValueError("The detached reproducibility index has an unsupported format.")
+    manifest = verify_report_manifest(report_path, manifest_path)
+    expected = {
+        "report_path": str(Path(report_path)),
+        "report_sha256": manifest["report_sha256"],
+        "manifest_path": str(Path(manifest_path)),
+        "manifest_sha256": _sha256_file(Path(manifest_path)),
+    }
+    for key, value in expected.items():
+        if index.get(key) != value:
+            raise ValueError(f"Detached reproducibility index has an invalid {key}.")
+    return index
 
 
 def _json_safe(value: Any) -> Any:
@@ -261,7 +305,6 @@ def _retrieval_resolution(
         threshold=float(decision_policy["match_threshold"]),
     )
     cluster_functions = {
-        "connected_components": connected_components,
         "constrained_union_find": constrained_union_find,
         "complete_linkage": complete_linkage,
     }
@@ -320,7 +363,7 @@ def _retrieval_resolution(
 def run_pairwise_experiment(
     train: Sequence[PairwiseExample],
     validation: Sequence[PairwiseExample],
-    test: Sequence[PairwiseExample],
+    test: Sequence[PairwiseExample] | Callable[[], Sequence[PairwiseExample]],
     scorer: Any,
     *,
     artifact_dir: str | Path,
@@ -336,50 +379,51 @@ def run_pairwise_experiment(
     candidate_k: int = 50,
     checkpoint_dirs: dict[str, str | Path] | None = None,
     training_summary: dict[str, Any] | None = None,
+    training_provenance: dict[str, Any] | None = None,
+    checkpoint_reuse_evidence: dict[str, Any] | None = None,
+    run_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fit calibration/policy on validation, then evaluate pairwise and resolution paths."""
-    if not train or not validation or not test:
-        raise ValueError("Train, validation and test partitions must all be non-empty.")
-    all_rows = [*train, *validation, *test]
-    if any(row.metadata.config.task != "pairwise" for row in all_rows):
+    if not train or not validation:
+        raise ValueError("Train and validation partitions must both be non-empty.")
+    development_rows = [*train, *validation]
+    if any(row.metadata.config.task != "pairwise" for row in development_rows):
         raise ValueError("Pairwise resolution accepts only pairwise WDC records.")
-    if any(row.metadata.config.evaluation != "unseen" for row in all_rows):
+    if any(row.metadata.config.evaluation != "unseen" for row in development_rows):
         raise ValueError(
             "WDC Products pairwise resolution requires evaluation='unseen'; "
             "seen and half-seen are not permitted."
         )
     config = train[0].metadata.config
-    if any(row.metadata.config != config for row in all_rows):
-        raise ValueError(
-            "Train, validation and test must use one identical benchmark configuration."
-        )
+    if any(row.metadata.config != config for row in development_rows):
+        raise ValueError("Train and validation must use one identical benchmark configuration.")
     if any(
         row.metadata.split != split
-        for split, rows in (("train", train), ("validation", validation), ("test", test))
+        for split, rows in (("train", train), ("validation", validation))
         for row in rows
     ):
-        raise ValueError("Pairwise records carry incorrect split metadata.")
-    raise_for_errors(validate_splits(train, validation, test, "unseen"))
+        raise ValueError("Development pairwise records carry incorrect split metadata.")
+    raise_for_errors(validate_pairwise(train))
+    raise_for_errors(validate_pairwise(validation))
+    raise_for_errors(validate_split_overlap(train, validation, "validation"))
     if calibration_method not in {"temperature", "isotonic"}:
         raise ValueError("calibration_method must be 'temperature' or 'isotonic'.")
-    if clustering_method not in {
-        "connected_components",
-        "constrained_union_find",
-        "complete_linkage",
-    }:
-        raise ValueError("Unknown clustering method.")
+    if clustering_method == "connected_components":
+        raise ValueError(
+            "connected_components ignores cross-cluster identity contradictions and is not "
+            "permitted when pairwise results feed automatic price aggregation."
+        )
+    if clustering_method not in {"constrained_union_find", "complete_linkage"}:
+        raise ValueError("Unknown or non-conservative clustering method for price aggregation.")
     if candidate_k < 1:
         raise ValueError("candidate_k must be positive.")
 
     train_labels = {row.label for row in train}
     validation_labels = np.asarray([row.label for row in validation], dtype=int)
-    test_labels = np.asarray([row.label for row in test], dtype=int)
     if train_labels != {0, 1}:
         raise ValueError("The training partition must contain both binary classes.")
     if set(np.unique(validation_labels)) != {0, 1}:
         raise ValueError("The validation partition must contain both binary classes.")
-    if set(np.unique(test_labels)) - {0, 1}:
-        raise ValueError("The test partition contains a non-binary label.")
 
     artifact_path = Path(artifact_dir)
     artifact_path.mkdir(parents=True, exist_ok=True)
@@ -403,8 +447,36 @@ def run_pairwise_experiment(
         max_review_rate=max_review_rate,
     )
 
+    # Persist validation-fitted calibration and policy before opening the held-out
+    # test partition. The CLI supplies test as a callable for this ordering.
+    calibration_path = artifact_path / "calibrator.json"
+    if isinstance(calibrator, TemperatureScaler):
+        calibrator.save(
+            calibration_path,
+            provenance={"fit_split": "validation", "validation_pair_count": len(validation)},
+        )
+    else:
+        calibrator.save(
+            calibration_path,
+            provenance={"fit_split": "validation", "validation_pair_count": len(validation)},
+        )
+    policy_path = artifact_path / "decision_policy.json"
+    save_decision_policy(decision_policy, policy_path)
+
+    test_rows = list(test()) if callable(test) else list(test)
+    if not test_rows:
+        raise ValueError("The held-out test partition must be non-empty.")
+    if any(row.metadata.config != config for row in test_rows):
+        raise ValueError("Test must use the same benchmark configuration as train and validation.")
+    if any(row.metadata.split != "test" for row in test_rows):
+        raise ValueError("Held-out records must carry test split metadata.")
+    raise_for_errors(validate_splits(train, validation, test_rows, "unseen"))
+    test_labels = np.asarray([row.label for row in test_rows], dtype=int)
+    if set(np.unique(test_labels)) - {0, 1}:
+        raise ValueError("The test partition contains a non-binary label.")
+
     # The held-out test set is scored only after the calibrator and policy are frozen.
-    test_pairs = [_feature_pair(row) for row in test]
+    test_pairs = [_feature_pair(row) for row in test_rows]
     test_logits = _score_pairs(scorer, test_pairs)
     test_probabilities = calibrator.predict_proba(test_logits)
     decisions = apply_decision_policy(
@@ -442,7 +514,7 @@ def run_pairwise_experiment(
 
     test_error_examples: list[dict[str, Any]] = []
     for example, logit, probability, decision in zip(
-        test,
+        test_rows,
         test_logits,
         test_probabilities,
         decisions,
@@ -465,9 +537,14 @@ def run_pairwise_experiment(
                 }
             )
 
-    test_offers = _unique_test_offers(test)
+    test_offers = _unique_test_offers(test_rows)
     edges = []
-    for example, probability, decision in zip(test, test_probabilities, decisions, strict=True):
+    for example, probability, decision in zip(
+        test_rows,
+        test_probabilities,
+        decisions,
+        strict=True,
+    ):
         if decision == "automatic_match":
             edges.append(
                 {
@@ -477,7 +554,6 @@ def run_pairwise_experiment(
                 }
             )
     cluster_functions = {
-        "connected_components": connected_components,
         "constrained_union_find": constrained_union_find,
         "complete_linkage": complete_linkage,
     }
@@ -506,24 +582,10 @@ def run_pairwise_experiment(
                 }
     prices = aggregate_prices(test_offers, entity_ids=predicted_entities)
 
-    calibration_path = artifact_path / "calibrator.json"
-    if isinstance(calibrator, TemperatureScaler):
-        calibrator.save(
-            calibration_path,
-            provenance={"fit_split": "validation", "validation_pair_count": len(validation)},
-        )
-    else:
-        calibrator.save(
-            calibration_path,
-            provenance={"fit_split": "validation", "validation_pair_count": len(validation)},
-        )
-    policy_path = artifact_path / "decision_policy.json"
-    save_decision_policy(decision_policy, policy_path)
-
     dense_resolution = None
     if bi_encoder is not None:
         dense_resolution = _retrieval_resolution(
-            test,
+            test_rows,
             bi_encoder,
             scorer,
             calibrator,
@@ -551,7 +613,7 @@ def run_pairwise_experiment(
             },
             "train_pairs": len(train),
             "validation_pairs": len(validation),
-            "test_pairs": len(test),
+            "test_pairs": len(test_rows),
         },
         "model": {
             "scorer_class": type(scorer).__name__,
@@ -563,6 +625,9 @@ def run_pairwise_experiment(
             "candidate_k": candidate_k,
         },
         "training_summary": training_summary,
+        "training_provenance": training_provenance,
+        "checkpoint_reuse_evidence": checkpoint_reuse_evidence,
+        "run_provenance": run_provenance,
         "checkpoint_hashes": checkpoint_hashes,
         "calibration": {
             "method": calibration_method,
@@ -594,7 +659,7 @@ def run_pairwise_experiment(
         "provenance": {
             "train_source_files": sorted({row.metadata.source_file for row in train}),
             "validation_source_files": sorted({row.metadata.source_file for row in validation}),
-            "test_source_files": sorted({row.metadata.source_file for row in test}),
+            "test_source_files": sorted({row.metadata.source_file for row in test_rows}),
             "train_sha256": sorted(
                 {row.metadata.source_sha256 for row in train if row.metadata.source_sha256}
             ),
@@ -602,7 +667,7 @@ def run_pairwise_experiment(
                 {row.metadata.source_sha256 for row in validation if row.metadata.source_sha256}
             ),
             "test_sha256": sorted(
-                {row.metadata.source_sha256 for row in test if row.metadata.source_sha256}
+                {row.metadata.source_sha256 for row in test_rows if row.metadata.source_sha256}
             ),
             "calibration_fit_split": "validation",
             "threshold_selection_split": "validation",
@@ -612,25 +677,61 @@ def run_pairwise_experiment(
     serializable = _json_safe(result)
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(serializable, indent=2, allow_nan=False), encoding="utf-8")
     manifest_path = artifact_path / "reproducibility_manifest.json"
+
+    # The report contains the detached manifest location, but never its digest. This
+    # keeps the integrity contract non-circular: finalize/hash the report first, then
+    # write a manifest that authenticates those exact report bytes.
+    serializable["reproducibility_manifest"] = str(manifest_path)
+    report_bytes = (json.dumps(serializable, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    output.write_bytes(report_bytes)
+    report_sha256 = hashlib.sha256(report_bytes).hexdigest()
+
+    provenance = serializable["provenance"]
     manifest = {
+        "manifest_format_version": 2,
+        "hash_algorithm": "sha256",
         "benchmark": serializable["benchmark"],
         "seed": seed,
-        "train_source_files": serializable["provenance"]["train_source_files"],
-        "validation_source_files": serializable["provenance"]["validation_source_files"],
-        "test_source_files": serializable["provenance"]["test_source_files"],
+        "train_source_files": provenance["train_source_files"],
+        "validation_source_files": provenance["validation_source_files"],
+        "test_source_files": provenance["test_source_files"],
+        "source_sha256": {
+            "train": provenance["train_sha256"],
+            "validation": provenance["validation_sha256"],
+            "test": provenance["test_sha256"],
+        },
+        "training_provenance": serializable["training_provenance"],
+        "checkpoint_reuse_evidence": serializable["checkpoint_reuse_evidence"],
+        "run_provenance": serializable["run_provenance"],
         "checkpoint_hashes": serializable["checkpoint_hashes"],
         "calibrator_sha256": _sha256_file(calibration_path),
         "decision_policy_sha256": _sha256_file(policy_path),
+        "calibration_fit_split": serializable["calibration"]["fit_split"],
+        "threshold_selection_split": serializable["decision_policy"]["fit_split"],
         "report_path": str(output),
-        "report_sha256": _sha256_file(output),
-        "test_used_for_selection": False,
+        "report_sha256": report_sha256,
+        "test_used_for_selection": provenance["test_used_for_selection"],
     }
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    serializable["reproducibility_manifest"] = str(manifest_path)
-    serializable["reproducibility_manifest_sha256"] = _sha256_file(manifest_path)
+    verify_report_manifest(output, manifest_path)
+
+    # This detached index binds the finalized report to its detached manifest
+    # without introducing a report/manifest hash cycle.
+    index_path = artifact_path / "reproducibility_index.json"
+    integrity_index = {
+        "index_format_version": 1,
+        "hash_algorithm": "sha256",
+        "report_path": str(output),
+        "report_sha256": report_sha256,
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": _sha256_file(manifest_path),
+    }
+    index_path.write_text(
+        json.dumps(integrity_index, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     return cast(dict[str, Any], serializable)

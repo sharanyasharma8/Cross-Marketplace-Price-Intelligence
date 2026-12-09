@@ -29,6 +29,13 @@ def get_value(record: Any, name: str, default: Any = None) -> Any:
             value = getattr(record, candidate, None)
         if value is not None:
             return value
+    if not isinstance(record, Mapping):
+        source_fields = getattr(record, "source_fields", None)
+        if isinstance(source_fields, Mapping):
+            for candidate in names:
+                value = source_fields.get(candidate)
+                if value is not None:
+                    return value
     return default
 
 

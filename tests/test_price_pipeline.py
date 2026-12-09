@@ -1,6 +1,9 @@
+import pytest
+
 from product_resolution.pipeline import run_resolution_pipeline
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.retrieval.dense_index import DenseIndex
+from product_resolution.schema import Offer
 
 
 class SimpleRetriever:
@@ -375,3 +378,151 @@ def test_pipeline_adds_only_automatic_matches_to_final_graph():
     assert result["entity_ids"]["query"] == result["entity_ids"]["accepted"]
     assert result["entity_ids"]["review"] != result["entity_ids"]["query"]
     assert result["entity_ids"]["rejected"] != result["entity_ids"]["query"]
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("priceCurrency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+    ),
+)
+def test_pipeline_rejects_conflicting_price_snapshot_for_duplicate_offer_id(
+    field, first_value, second_value
+):
+    queries = [
+        {"id": "query-a", "brand": "Acme", "title": "Acme Phone"},
+        {"id": "query-b", "brand": "Acme", "title": "Acme Tablet"},
+    ]
+
+    class ConflictingPriceRetriever:
+        def search(self, query, k=10):
+            snapshot = {
+                "id": "shared-candidate",
+                "brand": "Acme",
+                "title": "Acme Shared Product",
+                "description": "Same identity snapshot",
+                "price": "100",
+                "priceCurrency": "USD",
+                "seller": "Store A",
+            }
+            snapshot[field] = first_value if query["id"] == "query-a" else second_value
+            return [{"offer_id": "shared-candidate", "score": 1.0, "offer": snapshot}][:k]
+
+    class AcceptScorer:
+        def score_pairs(self, pairs):
+            return [5.0 for _ in pairs]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            queries,
+            ConflictingPriceRetriever(),
+            AcceptScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("priceCurrency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+    ),
+)
+def test_pipeline_rejects_conflicting_snapshot_reusing_query_id(field, first_value, second_value):
+    query = {
+        "id": "query",
+        "brand": "Acme",
+        "title": "Acme Phone",
+        "description": "Same product",
+        "price": "100",
+        "priceCurrency": "USD",
+        "seller": "Store A",
+    }
+
+    class SelfDuplicateRetriever:
+        def search(self, _query, k=10):
+            duplicate = dict(query)
+            duplicate[field] = second_value
+            return [{"offer_id": "query", "score": 1.0, "offer": duplicate}][:k]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            [query],
+            SelfDuplicateRetriever(),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("price_currency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+    ),
+)
+def test_pipeline_rejects_conflicting_typed_offer_snapshots(field, first_value, second_value):
+    values = {
+        "price": "100",
+        "price_currency": "USD",
+        "seller": "Store A",
+    }
+    query_values = dict(values)
+    query_values[field] = first_value
+    query = Offer(
+        offer_id="typed-query",
+        brand="Acme",
+        title="Acme Phone",
+        description="Same identity",
+        price=query_values["price"],
+        price_currency=query_values["price_currency"],
+        product_entity_id="entity-query",
+        source_fields={"seller": query_values["seller"]},
+    )
+    candidate_values = dict(values)
+    candidate_values[field] = second_value
+    candidate = Offer(
+        offer_id="typed-query",
+        brand="Acme",
+        title="Acme Phone",
+        description="Same identity",
+        price=candidate_values["price"],
+        price_currency=candidate_values["price_currency"],
+        product_entity_id="entity-query",
+        source_fields={"seller": candidate_values["seller"]},
+    )
+
+    class TypedSelfDuplicateRetriever:
+        def search(self, _query, k=10):
+            return [{"offer_id": candidate.offer_id, "score": 1.0, "offer": candidate}][:k]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            [query],
+            TypedSelfDuplicateRetriever(),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
+def test_pipeline_rejects_connected_components_before_price_aggregation():
+    query = {"id": "query", "brand": "Acme", "title": "Acme Phone"}
+    with pytest.raises(ValueError, match="connected_components ignores"):
+        run_resolution_pipeline(
+            [query],
+            SimpleRetriever([]),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            clustering_method="connected_components",
+        )

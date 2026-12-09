@@ -7,7 +7,7 @@
   },
   "model": {
     "model_checkpoint": "distilbert-base-uncased",
-    "revision": null,
+    "revision": "12040accade4e8a0f71eabdb258fecc2e7e948be",
     "max_length": 128,
     "embedding_dim": 256,
     "batch_size": 16,

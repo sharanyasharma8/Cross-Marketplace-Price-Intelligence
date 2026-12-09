@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -46,6 +48,71 @@ class TransformerModelConfig:
         if unknown:
             raise ValueError(f"Unknown Transformer configuration fields: {sorted(unknown)}")
         return cls(**value)
+
+
+WDC_PRODUCTS_DISTILBERT_REVISION = "12040accade4e8a0f71eabdb258fecc2e7e948be"
+
+
+def validate_reusable_checkpoint_configuration(
+    *,
+    saved_model_config: Mapping[str, Any],
+    requested_model_config: Mapping[str, Any],
+    checkpoint_metadata: Mapping[str, Any],
+    saved_training_config: Mapping[str, Any],
+    expected_training_config: Mapping[str, Any],
+) -> str:
+    """Validate exact checkpoint settings with one proven legacy revision exception."""
+    requested = dict(requested_model_config)
+    saved = dict(saved_model_config)
+    expected_revision = requested.get("revision")
+    if (
+        not isinstance(expected_revision, str)
+        or re.fullmatch(r"[0-9a-f]{40}", expected_revision) is None
+        or expected_revision != WDC_PRODUCTS_DISTILBERT_REVISION
+    ):
+        raise ValueError(
+            "Reusable WDC Transformer checkpoints require the approved immutable commit revision."
+        )
+
+    required_metadata = {"model_checkpoint", "requested_revision", "resolved_revision"}
+    missing_metadata = sorted(required_metadata - set(checkpoint_metadata))
+    if missing_metadata:
+        raise ValueError(f"Checkpoint revision metadata is incomplete; missing {missing_metadata}.")
+    if checkpoint_metadata["model_checkpoint"] != requested.get("model_checkpoint"):
+        raise ValueError("Checkpoint metadata names a different pretrained model.")
+    if checkpoint_metadata["resolved_revision"] != expected_revision:
+        raise ValueError(
+            "Checkpoint resolved_revision does not match the requested immutable commit."
+        )
+
+    metadata_requested_revision = checkpoint_metadata["requested_revision"]
+    if metadata_requested_revision == expected_revision:
+        if saved != requested:
+            raise ValueError(
+                "Saved Transformer architecture configuration does not exactly match "
+                "the pinned configuration."
+            )
+        compatibility = "exact_pinned_configuration"
+    elif metadata_requested_revision is None:
+        legacy_requested = dict(requested)
+        legacy_requested["revision"] = None
+        if saved != legacy_requested:
+            raise ValueError(
+                "Legacy null-revision checkpoint differs from the requested "
+                "architecture configuration."
+            )
+        compatibility = "legacy_null_revision_verified_by_resolved_commit"
+    else:
+        raise ValueError(
+            "Checkpoint requested_revision is neither the pinned commit nor the "
+            "approved legacy null value."
+        )
+
+    if dict(saved_training_config) != dict(expected_training_config):
+        raise ValueError(
+            "Saved Transformer training configuration does not exactly match this run."
+        )
+    return compatibility
 
 
 def offer_identity_text(offer: Offer | OfferFeatures) -> str:
