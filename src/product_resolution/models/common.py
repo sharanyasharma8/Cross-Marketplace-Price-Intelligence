@@ -77,9 +77,7 @@ def validate_reusable_checkpoint_configuration(
     required_metadata = {"model_checkpoint", "requested_revision", "resolved_revision"}
     missing_metadata = sorted(required_metadata - set(checkpoint_metadata))
     if missing_metadata:
-        raise ValueError(
-            f"Checkpoint revision metadata is incomplete; missing {missing_metadata}."
-        )
+        raise ValueError(f"Checkpoint revision metadata is incomplete; missing {missing_metadata}.")
     if checkpoint_metadata["model_checkpoint"] != requested.get("model_checkpoint"):
         raise ValueError("Checkpoint metadata names a different pretrained model.")
     if checkpoint_metadata["resolved_revision"] != expected_revision:
