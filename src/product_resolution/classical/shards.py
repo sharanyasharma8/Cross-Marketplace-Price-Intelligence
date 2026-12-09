@@ -20,7 +20,7 @@ from product_resolution.classical.runner import (
     select_benchmark_configs,
 )
 from product_resolution.schema import BenchmarkConfig
-from product_resolution.validation import (\n    raise_for_errors,\n    validate_splits,\n)
+from product_resolution.validation import raise_for_errors, validate_splits
 
 EXPECTED_MODELS = {
     "word_tfidf",
@@ -352,7 +352,11 @@ def verify_cell_directory(
             "cell manifest schema/status is not complete"
         )
     expected_signature = manifest.get("artifact_signature")
-    signature_payload = {key: value for key, value in manifest.items() if key != "artifact_signature"}
+    signature_payload = {
+        key: value
+        for key, value in manifest.items()
+        if key != "artifact_signature"
+    }
     if expected_signature != _canonical_sha256(signature_payload):
         errors.append(
             "cell manifest signature is invalid"
