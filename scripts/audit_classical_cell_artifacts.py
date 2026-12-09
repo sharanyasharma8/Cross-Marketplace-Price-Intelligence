@@ -249,6 +249,19 @@ def compare_metrics(actual: dict[str, Any], saved: dict[str, Any], name: str) ->
             require(observed == value, f"{name}: {key} mismatch")
 
 
+def validation_selected_threshold(
+    validation_threshold: Any, test_threshold: Any, name: str
+) -> float:
+    """Fail unless the validation-selected threshold is exactly reused for test scoring."""
+    validation_value = finite(validation_threshold, f"{name} validation threshold", 0, 1)
+    test_value = finite(test_threshold, f"{name} test threshold", 0, 1)
+    require(
+        math.isclose(validation_value, test_value, rel_tol=0, abs_tol=1e-12),
+        f"{name}: validation-selected threshold differs from test threshold",
+    )
+    return test_value
+
+
 def check_threshold(rows: list[dict[str, Any]], threshold: Any, name: str) -> float:
     value = finite(threshold, f"{name} threshold", 0, 1)
     for index, row in enumerate(rows):
@@ -557,21 +570,10 @@ def audit_cell(
         for rule in RULES:
             base = f"exact_match/{rule}"
             entry = result["exact_match"][rule]
-            validation_threshold = finite(
+            test_threshold = validation_selected_threshold(
                 entry.get("validation", {}).get("threshold"),
-                f"{variant} exact:{rule} validation threshold",
-                0,
-                1,
-            )
-            test_threshold = finite(
                 entry.get("test", {}).get("threshold"),
-                f"{variant} exact:{rule} test threshold",
-                0,
-                1,
-            )
-            require(
-                math.isclose(validation_threshold, test_threshold, abs_tol=1e-12),
-                f"{variant} exact:{rule}: validation/test threshold mismatch",
+                f"{variant} exact:{rule}",
             )
             require(
                 math.isclose(test_threshold, 0.5, abs_tol=1e-12),
@@ -645,22 +647,10 @@ def audit_cell(
                     f"{variant} {model} seed {seed}: predictive feature schema mismatch",
                 )
 
-                val_threshold = finite(
+                test_threshold = validation_selected_threshold(
                     run.get("validation", {}).get("threshold"),
-                    f"{variant} {model} seed {seed} validation threshold",
-                    0,
-                    1,
-                )
-                test_threshold = finite(
                     run.get("test", {}).get("threshold"),
-                    f"{variant} {model} seed {seed} test threshold",
-                    0,
-                    1,
-                )
-                require(
-                    math.isclose(val_threshold, test_threshold, rel_tol=0, abs_tol=1e-12),
-                    f"{variant} {model} seed {seed}: validation-selected threshold "
-                    "differs from test threshold",
+                    f"{variant} {model} seed {seed}",
                 )
                 rows = load_predictions(zf, f"{base}/predictions.jsonl")
                 check_threshold(rows, test_threshold, f"{variant} {model} seed {seed}")
