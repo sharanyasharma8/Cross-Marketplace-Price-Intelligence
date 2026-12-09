@@ -151,13 +151,13 @@ Do not report synthetic fixture metrics as official benchmark results. Do not cl
 
 Automated tests use lightweight synthetic fixtures and offline tiny Transformer modules. They verify interfaces, feature leakage boundaries, training/evaluation separation, calibration, clustering and price aggregation; they do not establish official benchmark performance.
 
-The WDC Block and WDC Products official archives must still be acquired and used to create empirical reports before any real-data performance claim is made. The CI workflow verifies installation, Ruff, strict mypy and the offline test suite on Python 3.11 and 3.12.
+Selected official-data evidence now exists, but it must be interpreted by workstream: WDC Products source-integrity profiling approved nine unseen configurations and blocked 18 seen/half-seen configurations; WDC Block metrics use a derived query-disjoint population and remain below the 99.5% validation target; the Transformer comparison report was recovered from existing artifacts after an original report-generation failure; and the classical unseen matrix remains incomplete at 0/9 cells. These results are not one unified benchmark. See [docs/PROJECT_EVIDENCE_STATUS.md](docs/PROJECT_EVIDENCE_STATUS.md) for run IDs, source provenance, limitations and current integration blockers. The CI workflow verifies installation, Ruff, strict mypy and the offline test suite on Python 3.11 and 3.12; offline tests do not establish benchmark performance.
 
 ## WDC Products evaluation boundary
 
 The completed official-data source investigation profiled all 27 pairwise configurations: nine unseen configurations passed offer/pair disjointness checks, while all nine seen and all nine half-seen configurations failed because the original archive members contain cross-partition offer/pair reuse. The source rows were not filtered, reassigned, regenerated or rewritten. Only the nine unseen configurations (three corner-case levels by three development sizes) are currently approved for empirical model scoring. The complete 27-cell design remains available for source-integrity profiling, not a 27-cell performance claim.
 
-Use the 80pair / small / unseen configuration for empirical workflows. The unseen file path in a manifest must be resolved from the extracted official archive by the loader; do not guess or rename source members. The example manifest uses an explicit placeholder rather than a seen-test filename.
+Use the 80pair / small / unseen configuration for empirical workflows. The checked-in manifest pins the exact official 80pair/small/unseen train, validation and test members. Keep the original archive member names unchanged; do not substitute seen or half-seen test members.
 
 The primary model-facing offer representation contains exactly brand, title and description. Price, currency, offer and pair identifiers, entity IDs, labels, source fields and split metadata remain available only where required for provenance, validation or post-resolution observed-price reporting; they are not predictive inputs.
 
