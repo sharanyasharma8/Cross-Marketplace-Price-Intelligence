@@ -14,8 +14,6 @@ import pytest
 import torch
 from torch import nn
 
-from scripts import run_pairwise_experiment as pairwise_runner
-
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import (
@@ -38,6 +36,7 @@ from product_resolution.schema import (
     Offer,
     PairwiseExample,
 )
+from scripts import run_pairwise_experiment as pairwise_runner
 
 
 class TinyTokenizer:
