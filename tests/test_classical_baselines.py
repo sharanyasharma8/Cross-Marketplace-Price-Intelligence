@@ -911,6 +911,13 @@ def _shard_contract_result() -> dict[str, object]:
         "highest_confidence_false_positives": [],
         "lowest_score_false_negatives": [],
     }
+    exact_timing = {
+        "validation_exact_seconds_all_rules": 0.01,
+        "test_inference_seconds_all_rules": 0.01,
+        "test_milliseconds_per_pair_all_rules": 2.5,
+        "test_pairs_per_second_all_rules": 400.0,
+        "test_pair_count": 4,
+    }
     exact = {
         rule: {
             "validation": metrics,
@@ -918,6 +925,7 @@ def _shard_contract_result() -> dict[str, object]:
             "error_examples": [],
             "representative_errors_for_manual_review": representative,
             "negative_diagnostics": diagnostics,
+            "timing": exact_timing,
         }
         for rule in RULE_NAMES
     }
@@ -933,6 +941,11 @@ def _shard_contract_result() -> dict[str, object]:
             "runs": [
                 {
                     "seed": seed,
+                    "feature_mode": (
+                        "word" if model_name == "word_tfidf"
+                        else "character" if model_name == "character_tfidf"
+                        else None
+                    ),
                     "validation": metrics,
                     "test": metrics,
                     "error_examples": [],
@@ -969,6 +982,10 @@ def _shard_contract_result() -> dict[str, object]:
             "feature_policy": {
                 "allowed_identity_fields": ["brand", "title", "description"]
             }
+        },
+        "implementation": {
+            "source_file_sha256": {"runner.py": "b" * 64},
+            "package_versions": {"numpy": "2.0"},
         },
         "dataset_provenance": {
             "archive": {
@@ -1014,11 +1031,30 @@ def _write_shard_fixture(cell_dir: Path) -> None:
         "confusion_matrix.json",
         "confusion_matrix.png",
     )
-    for rule in RULE_NAMES:
+    for rule, exact_result in result["exact_match"].items():
         rule_dir = cell_dir / "exact_match" / rule
         rule_dir.mkdir(parents=True, exist_ok=True)
+        exact_payloads = {
+            "metrics.json": exact_result["test"],
+            "validation_metrics.json": exact_result["validation"],
+            "error_examples.json": exact_result["error_examples"],
+            "representative_errors_for_manual_review.json": (
+                exact_result["representative_errors_for_manual_review"]
+            ),
+            "negative_diagnostics.json": exact_result["negative_diagnostics"],
+            "timing.json": exact_result["timing"],
+        }
         for filename in exact_files:
-            (rule_dir / filename).write_text("fixture", encoding="utf-8")
+            path = rule_dir / filename
+            if filename in exact_payloads:
+                path.write_text(json.dumps(exact_payloads[filename]), encoding="utf-8")
+            elif filename == "predictions.jsonl":
+                path.write_text(
+                    "".join('{"label": 1}\\n' for _ in range(4)),
+                    encoding="utf-8",
+                )
+            else:
+                path.write_text("fixture", encoding="utf-8")
     model_files = (
         "model.joblib",
         "predictions.jsonl",
@@ -1034,12 +1070,33 @@ def _write_shard_fixture(cell_dir: Path) -> None:
         "confusion_matrix.json",
         "confusion_matrix.png",
     )
-    for model_name in result["models"]:
-        for seed in SEEDS:
+    for model_name, model_result in result["models"].items():
+        for run in model_result["runs"]:
+            seed = run["seed"]
             model_dir = cell_dir / model_name / f"seed_{seed}"
             model_dir.mkdir(parents=True, exist_ok=True)
+            payloads = {
+                "metrics.json": run["test"],
+                "validation_metrics.json": run["validation"],
+                "error_examples.json": run["error_examples"],
+                "representative_errors_for_manual_review.json": (
+                    run["representative_errors_for_manual_review"]
+                ),
+                "negative_diagnostics.json": run["negative_diagnostics"],
+                "timing.json": run["timing"],
+                "model_config.json": {"model": model_name, "seed": seed},
+            }
             for filename in model_files:
-                (model_dir / filename).write_text("fixture", encoding="utf-8")
+                path = model_dir / filename
+                if filename in payloads:
+                    path.write_text(json.dumps(payloads[filename]), encoding="utf-8")
+                elif filename == "predictions.jsonl":
+                    path.write_text(
+                        "".join('{"label": 1}\\n' for _ in range(4)),
+                        encoding="utf-8",
+                    )
+                else:
+                    path.write_text("fixture", encoding="utf-8")
 
 
 def test_signed_cell_artifact_detects_tampering(tmp_path: Path) -> None:
