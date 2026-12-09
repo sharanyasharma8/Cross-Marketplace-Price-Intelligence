@@ -1,7 +1,7 @@
 # Integration sequence and dependency report
 
 **Shared branch:** integration/end-to-end-v1.  
-**Current integration head:** 4da0181d5e324d0a252b85b1fe63b783fa8da8a1. PR #10 merged at 430e625117f688b886eee5c1fe4b308f8b178f3e, followed by a synthetic unseen-fixture correction. Current exact-head CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11/3.12.  
+**Code integration head:** 4da0181d5e324d0a252b85b1fe63b783fa8da8a1. PR #10 merged at 430e625117f688b886eee5c1fe4b308f8b178f3e, followed by a synthetic unseen-fixture correction. Exact-head CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11/3.12. Latest docs/evidence branch head: 0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d; exact-head CI [48299323791](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299323791) also passed.  
 **Final integration PR:** #2, open/draft, targeting main. The current main head is 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main.
 
 ## Completed foundations and domain integrations

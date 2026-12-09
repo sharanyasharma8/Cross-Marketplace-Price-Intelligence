@@ -1,6 +1,6 @@
 # Project evidence and integration status
 
-**Snapshot:** 9 December 2026. Current integration head: `4da0181d5e324d0a252b85b1fe63b783fa8da8a1`. Exact-head integration CI [run 48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy, lightweight tests and FAISS exactness. PR #10 merged at `430e625117f688b886eee5c1fe4b308f8b178f3e`; the first integration CI on that merge commit caught one invalid synthetic fixture marked seen. The fixture was changed to truly unseen entity membership in `4da0181`; production validators were not relaxed. The existing classical empirical run [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) remains attached to pre-merge code head `48f98111814156afd970c16333fa89bbcba517a1`: three unseen cells were running and six queued at last inspection. The integrated WDC Products unseen evaluation [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) remains in progress on predecessor integration head `626c936d837cea4ef05d191d9cbce31b4f8baeea`; no result is inferred.
+**Snapshot:** 9 December 2026. Latest code integration commit: `4da0181d5e324d0a252b85b1fe63b783fa8da8a1`. Exact-head integration CI [run 48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy, lightweight tests and FAISS exactness. Latest evidence/documentation commit: `0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d`; its exact-head CI [run 48299323791](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299323791) also passed on Python 3.11 and 3.12. PR #10 merged at `430e625117f688b886eee5c1fe4b308f8b178f3e`; the first integration CI on that merge commit caught one invalid synthetic fixture marked seen. The fixture was changed to truly unseen entity membership in `4da0181`; production validators were not relaxed. The existing classical empirical run [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) remains attached to pre-merge code head `48f98111814156afd970c16333fa89bbcba517a1`: three unseen cells were running and six queued at last inspection. The integrated WDC Products unseen evaluation [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) remains in progress on predecessor integration head `626c936d837cea4ef05d191d9cbce31b4f8baeea`; no result is inferred.
 
 This project distinguishes four kinds of evidence:
 - **Implementation:** code and workflow definitions exist.
@@ -13,11 +13,11 @@ A passing offline test suite is not an empirical benchmark result. A report-reco
 ## Shared integration state
 
 - Shared branch: integration/end-to-end-v1.
-- Current branch head: 4da0181d5e324d0a252b85b1fe63b783fa8da8a1, following PR #10's two-parent merge and an unseen-test fixture correction.
+- Code integration head: 4da0181d5e324d0a252b85b1fe63b783fa8da8a1, following PR #10's two-parent merge and an unseen-test fixture correction. Latest documentation/evidence branch head: 0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d.
 - PR #2 is **open and draft**, with integration/end-to-end-v1 as head and main as base. It has not been merged.
 - Main remains at 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main has been performed.
 - PR #7, #12, #8, #9 and #10 are merged into the shared integration branch. PR #6 is closed unmerged as superseded after its unique manual training workflow was migrated.
-- The preceding integration head passed CI. CI on the current PR #10 merge commit is still running; its static checks and FAISS job have passed but lightweight test jobs were not yet complete. The WDC Products evaluation on predecessor head 626c936 is still in progress and is not yet an empirical result.
+- Exact-head CI for the code integration head passed in run 48299033688, and exact-head CI for the subsequent docs/status commit passed in run 48299323791. The WDC Products evaluation on predecessor head 626c936 is still in progress and is not yet an empirical result.
 
 ## PR #7: WDC Products data foundation
 

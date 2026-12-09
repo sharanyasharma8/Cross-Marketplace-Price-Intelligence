@@ -1,6 +1,6 @@
 # Integration discrepancy report
 
-**Snapshot:** 9 December 2026. Findings are prioritized by scientific validity, integration correctness and reproducibility. The current integration baseline reviewed is 626c936d837cea4ef05d191d9cbce31b4f8baeea.
+**Snapshot:** 9 December 2026. Findings are prioritized by scientific validity, integration correctness and reproducibility. The code integration head is 4da0181d5e324d0a252b85b1fe63b783fa8da8a1; exact-head CI 48299033688 passed. The latest evidence/docs commit is 0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d; exact-head CI 48299323791 passed.
 
 ## P0: WDC Products source partition overlap is an explicit scoring restriction
 
