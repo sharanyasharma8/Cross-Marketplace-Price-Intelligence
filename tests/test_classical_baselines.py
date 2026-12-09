@@ -177,7 +177,21 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
             description_right="Portable speaker 32GB",
         ),
     ]
-    return train, validation, test
+    # Keep the unseen test entities disjoint from train and validation while
+    # preserving each pair's positive/negative ground truth.
+    isolated_test = []
+    for row in test:
+        entity = f"test-entity-{row.pair_id.split('#')[0].rsplit('-', 1)[-1]}"
+        left_entity = entity if row.label == 1 else f"{entity}-left"
+        right_entity = entity if row.label == 1 else f"{entity}-right"
+        isolated_test.append(
+            replace(
+                row,
+                left=replace(row.left, product_entity_id=left_entity),
+                right=replace(row.right, product_entity_id=right_entity),
+            )
+        )
+    return train, validation, isolated_test
 
 
 def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
