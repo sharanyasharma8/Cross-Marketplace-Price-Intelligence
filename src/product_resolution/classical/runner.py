@@ -649,6 +649,36 @@ def _render_comparison_report(
     lines.extend(
         [
             "",
+            "## Runtime and throughput",
+            "",
+            "Fit time includes model/vectorizer fitting, validation candidate selection and threshold selection. Inference timing covers model score generation on the full held-out test split; it excludes metric/report writing.",
+            "",
+            "| Variant | Method | Fit seconds (mean ± sample SD) | Test inference seconds | Test ms/pair | Test pairs/second |",
+            "|---|---|---:|---:|---:|---:|",
+        ]
+    )
+    for variant, result in all_results.items():
+        for rule, exact in result["exact_match"].items():
+            timing = exact.get("timing", {})
+            lines.append(
+                f"| {variant} | exact:{rule} (all rules timed together) | n/a | "
+                f"{_format_metric(timing.get('test_inference_seconds_all_rules'))} | "
+                f"{_format_metric(timing.get('test_milliseconds_per_pair_all_rules'))} | "
+                f"{_format_metric(timing.get('test_pairs_per_second_all_rules'))} |"
+            )
+        for model_name, model_result in result["models"].items():
+            summary = model_result["summary"]
+            lines.append(
+                f"| {variant} | {model_name} | "
+                f"{_format_metric(summary['fit_seconds']['mean'], summary['fit_seconds']['std'])} | "
+                f"{_format_metric(summary['inference_seconds']['mean'], summary['inference_seconds']['std'])} | "
+                f"{_format_metric(summary['test_milliseconds_per_pair']['mean'], summary['test_milliseconds_per_pair']['std'])} | "
+                f"{_format_metric(summary['test_pairs_per_second']['mean'], summary['test_pairs_per_second']['std'])} |"
+            )
+
+    lines.extend(
+        [
+            "",
             "## Archive and partition provenance",
             "",
             "| Variant | Archive | Archive SHA-256 | Archive bytes | ZIP CRC |",
@@ -883,7 +913,9 @@ def run_variant(
             exact_artifacts = (
                 "predictions.jsonl",
                 "error_examples.json",
+                "representative_errors_for_manual_review.json",
                 "negative_diagnostics.json",
+                "timing.json",
                 "metrics.json",
                 "validation_metrics.json",
                 "precision_recall_curve.json",
