@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "status": "PARTIAL",
+  "matrix_run_id": 48292182515,
+  "expected_cells": 9,
+  "verified_cells": 6,
+  "remaining_cells": [
+    "50_large_unseen",
+    "80_medium_unseen",
+    "80_large_unseen"
+  ],
+  "source_partition_reference": {
+    "source_workflow_run_id": 48144220917,
+    "source_revision": "3538db4142fac2c71fcfabb170b5330c766ee375",
+    "source_artifact_id": 16207807777,
+    "source_artifact_name": "wdc-pairwise-investigation-40",
+    "source_artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+    "source_artifact_size_bytes": 21342847,
+    "source_artifact_zip_crc": "PASS",
+    "unseen_cells_source_audit": "9/9 passed",
+    "seen_and_half_seen_disposition": "18/18 blocked by source-integrity findings"
+  },
+  "audit_checks_passed_for_each_cell": [
+    "GitHub artifact name and cell identity",
+    "ZIP SHA-256 recomputed from downloaded archive bytes and matched to GitHub Actions artifact metadata",
+    "ZIP CRC integrity",
+    "No duplicate ZIP member names",
+    "Complete manifest inventory with exact member set, per-file sizes and SHA-256 values",
+    "Manifest artifact_signature checked as a canonical SHA-256 self-digest, not a cryptographic signature",
+    "Source archive identity and pinned archive hash",
+    "Train/validation/test paths and SHA-256 values matched to independent PR #7 source-integrity investigation",
+    "Exact nine-cell unseen configuration identity and seeds 42, 123, 2026",
+    "Checkpoint, feature schema, prediction bundle and model/run identity checks",
+    "16 prediction bundles recomputed per cell (12 model-seed bundles and four exact-match rules)",
+    "Binary labels, finite [0,1] scores and thresholds",
+    "Validation threshold equals test prediction threshold; prediction equals score >= threshold",
+    "Label support, confusion matrix, metric denominators, precision, recall, F1, PR-AUC, ROC-AUC, FPR and FNR recomputed against saved outputs",
+    "Seed summaries and timing values cross-checked"
+  ],
+  "limitations": [
+    "The original WDC source archive ZIP bytes were not re-downloaded and rehashed during this audit; the archive digests are matched to independently established local provenance pins and cell provenance. The report does not claim a second independent source-archive-byte verification.",
+    "WDC archive digests are provenance hashes, not publisher-authenticated signatures.",
+    "The 9-cell scorecard is withheld until the remaining three cells complete and pass the same audit."
+  ],
+  "cells": [
+    {
+      "variant": "20_small_unseen",
+      "artifact_id": 16284015614,
+      "artifact_name": "classical-unseen-cell-48292182515-20_small_unseen",
+      "artifact_zip_size_bytes": 30182824,
+      "artifact_zip_sha256": "39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "20pair",
+      "archive_sha256_pin": "7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_small.json.gz",
+          "sha256": "a35844ffea515ec50e9447523f8cb41d336eaeb651a9386c31cc96c8de8821b7"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_small.json.gz",
+          "sha256": "0dc43fadc5754e18c3fbaaf34977e0b91d8cc825e664039e0f527c617df0fdfe"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "status": "PASS"
+    },
+    {
+      "variant": "20_medium_unseen",
+      "artifact_id": 16283319000,
+      "artifact_name": "classical-unseen-cell-48292182515-20_medium_unseen",
+      "artifact_zip_size_bytes": 48217583,
+      "artifact_zip_sha256": "eb12287a7945fea8f69396dec110fa643f7b8c2816797c21866c430039e57",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "20pair",
+      "archive_sha256_pin": "7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_medium.json.gz",
+          "sha256": "0eeb6d98bf0917c867bc8cc91a03fe2346e4c611cf36557604a24516d35f6313"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_medium.json.gz",
+          "sha256": "aa42500c744431439bb01f4756b5ef5067275f2c75e06c888a18ac73fef11eda"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "status": "PASS"
+    },
+    {
+      "variant": "20_large_unseen",
+      "artifact_id": 16292867942,
+      "artifact_name": "classical-unseen-cell-48292182515-20_large_unseen",
+      "artifact_zip_size_bytes": 114552193,
+      "artifact_zip_sha256": "cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "20pair",
+      "archive_sha256_pin": "7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_large.json.gz",
+          "sha256": "e97cc0d6e97db9e4541c416828b99fa548feb3578d2887dd95e79fbfb429afba"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_large.json.gz",
+          "sha256": "216f72296e1619632bad145b5924b0272a73ff358fded3c6cd7b7e54d1e2501c"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.json.gz",
+          "sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "status": "PASS"
+    },
+    {
+      "variant": "50_small_unseen",
+      "artifact_id": 16289254282,
+      "artifact_name": "classical-unseen-cell-48292182515-50_small_unseen",
+      "artifact_zip_size_bytes": 35637035,
+      "artifact_zip_sha256": "3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "50pair",
+      "archive_sha256_pin": "57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_small.json.gz",
+          "sha256": "fd4afcc9c4fada82819e62f783d49e3661113408eae276e6587e309ae755afef"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_small.json.gz",
+          "sha256": "64764bc43ff4686c9ff6683b141d8af1e01faa7a5a9d072378dbf3d84c64302c"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.json.gz",
+          "sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+      "status": "PASS"
+    },
+    {
+      "variant": "50_medium_unseen",
+      "artifact_id": 16291804230,
+      "artifact_name": "classical-unseen-cell-48292182515-50_medium_unseen",
+      "artifact_zip_size_bytes": 49018306,
+      "artifact_zip_sha256": "eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "50pair",
+      "archive_sha256_pin": "57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_medium.json.gz",
+          "sha256": "800ce022acd2d776d87de9000de01a77282e602eab24adf33cb547e45c322568"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_medium.json.gz",
+          "sha256": "e84cf9ea1332391bedc407c972ea366dffc3c1f2de52a41e245d8ce19cfbb236"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.json.gz",
+          "sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+      "status": "PASS"
+    },
+    {
+      "variant": "80_small_unseen",
+      "artifact_id": 16299090953,
+      "artifact_name": "classical-unseen-cell-48292182515-80_small_unseen",
+      "artifact_zip_size_bytes": 40479891,
+      "artifact_zip_sha256": "bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d",
+      "zip_member_count": 216,
+      "manifest_file_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "archive": "80pair",
+      "archive_sha256_pin": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
+      "partitions": {
+        "train": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+          "sha256": "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6"
+        },
+        "validation": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+          "sha256": "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8"
+        },
+        "test": {
+          "path": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz",
+          "sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"
+        }
+      },
+      "test_n": 4500,
+      "test_positive_support": 500,
+      "test_negative_support": 4000,
+      "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+      "status": "PASS"
+    }
+  ],
+  "cross_cell_test_dependence": {
+    "groups": [
+      {
+        "test_partition_sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8",
+        "variants": [
+          "20_small_unseen",
+          "20_medium_unseen",
+          "20_large_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+        "population_matches": true
+      },
+      {
+        "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
+        "variants": [
+          "50_small_unseen",
+          "50_medium_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+        "population_matches": true
+      },
+      {
+        "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+        "variants": [
+          "80_small_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+        "population_matches": true
+      }
+    ],
+    "interpretation": "Cells with the same partition and ordered pair-ID/label digest are paired evaluations; do not count them as independent test samples."
+  }
+}
