@@ -10,6 +10,7 @@ from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
+from product_resolution.classical.models import _check_training_labels
 from product_resolution.classical.normalization import normalized_edit_similarity, token_jaccard
 from product_resolution.schema import Offer, PairwiseExample, offer_to_features
 
@@ -208,7 +209,6 @@ def fit_tfidf_model(
     class_weight: str | None = "balanced",
 ) -> TfidfModel:
     from product_resolution.classical.evaluation import select_threshold
-from product_resolution.classical.models import _check_training_labels
 
     if not c_values or any(not np.isfinite(value) or value <= 0 for value in c_values):
         raise ValueError("c_values must contain finite positive regularization strengths")
