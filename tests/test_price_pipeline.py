@@ -424,6 +424,44 @@ def test_pipeline_rejects_conflicting_price_snapshot_for_duplicate_offer_id(
         )
 
 
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("priceCurrency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+    ),
+)
+def test_pipeline_rejects_conflicting_snapshot_reusing_query_id(
+    field, first_value, second_value
+):
+    query = {
+        "id": "query",
+        "brand": "Acme",
+        "title": "Acme Phone",
+        "description": "Same product",
+        "price": "100",
+        "priceCurrency": "USD",
+        "seller": "Store A",
+    }
+
+    class SelfDuplicateRetriever:
+        def search(self, _query, k=10):
+            duplicate = dict(query)
+            duplicate[field] = second_value
+            return [{"offer_id": "query", "score": 1.0, "offer": duplicate}][:k]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            [query],
+            SelfDuplicateRetriever(),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
 def test_pipeline_rejects_connected_components_before_price_aggregation():
     query = {"id": "query", "brand": "Acme", "title": "Acme Phone"}
     with pytest.raises(ValueError, match="connected_components ignores"):
