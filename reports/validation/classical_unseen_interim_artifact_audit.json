@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "status": "PARTIAL",
+  "matrix_workflow_run_id": 48292182515,
+  "expected_cell_count": 9,
+  "verified_cell_count": 7,
+  "remaining_cells": [
+    "50_large_unseen",
+    "80_large_unseen"
+  ],
+  "source_partition_reference": {
+    "workflow_run_id": 48144220917,
+    "source_revision": "3538db4142fac2c71fcfabb170b5330c766ee375",
+    "artifact_id": 16207807777,
+    "artifact_name": "wdc-pairwise-investigation-40",
+    "artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+    "artifact_size_bytes": 21342847,
+    "zip_crc": "PASS",
+    "unseen_cells_individually_passed": 9,
+    "seen_and_half_seen_blocked": 18
+  },
+  "verified_checks": [
+    "ZIP SHA-256 recomputed and matched GitHub artifact metadata",
+    "ZIP CRC passed; duplicate ZIP member names rejected",
+    "Exact member inventory and per-file size/SHA-256 matched manifest",
+    "Canonical manifest SHA-256 self-digest checked (not a cryptographic signature)",
+    "Cell identity, unseen mode, approved archive and independent source-partition path/hash/row-count matched",
+    "Exactly seeds 42, 123, 2026; four expected learned models and four exact-match rules",
+    "Model checkpoint references, model config, feature schema and all 16 prediction bundles checked",
+    "Identity-only brand/title/description feature contract verified",
+    "Binary labels, finite [0,1] scores/thresholds, validation/test threshold equality and frozen-threshold predictions checked",
+    "Confusion counts, supports, denominators, precision, recall, F1, AP, ROC-AUC, FPR/FNR and seed summaries recomputed and compared"
+  ],
+  "limitations": [
+    "The original WDC archive ZIP bytes were not independently re-downloaded and rehashed; only the archive digests and sizes recorded in the separate source-integrity artifact and model artifacts were cross-checked.",
+    "The source archive hashes are provenance digests, not publisher-authenticated signatures.",
+    "Full nine-cell performance scorecard is withheld until the final two jobs publish artifacts and pass verification."
+  ],
+  "cells": [
+    {
+      "variant": "20_small_unseen",
+      "artifact_id": 16284015614,
+      "artifact_zip_size_bytes": 30182824,
+      "artifact_zip_sha256": "39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28",
+      "test_partition_sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8",
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "20_medium_unseen",
+      "artifact_id": 16283319000,
+      "artifact_zip_size_bytes": 48217583,
+      "artifact_zip_sha256": "eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57",
+      "test_partition_sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8",
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "20_large_unseen",
+      "artifact_id": 16292867942,
+      "artifact_zip_size_bytes": 114552193,
+      "artifact_zip_sha256": "cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd",
+      "test_partition_sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8",
+      "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "50_small_unseen",
+      "artifact_id": 16289254282,
+      "artifact_zip_size_bytes": 35637035,
+      "artifact_zip_sha256": "3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d",
+      "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
+      "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "50_medium_unseen",
+      "artifact_id": 16291804230,
+      "artifact_zip_size_bytes": 49018306,
+      "artifact_zip_sha256": "eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9",
+      "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
+      "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "80_small_unseen",
+      "artifact_id": 16299090953,
+      "artifact_zip_size_bytes": 40479891,
+      "artifact_zip_sha256": "bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d",
+      "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+      "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    },
+    {
+      "variant": "80_medium_unseen",
+      "artifact_id": 16303595902,
+      "artifact_zip_size_bytes": 53246268,
+      "artifact_zip_sha256": "090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975",
+      "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+      "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "prediction_bundles_recomputed": 16,
+      "status": "PASS"
+    }
+  ],
+  "dependence": {
+    "groups": [
+      {
+        "test_partition_sha256": "dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8",
+        "variants": [
+          "20_small_unseen",
+          "20_medium_unseen",
+          "20_large_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee",
+        "ordered_pair_ids_and_labels_identical": true,
+        "paired_comparisons": true
+      },
+      {
+        "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
+        "variants": [
+          "50_small_unseen",
+          "50_medium_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+        "ordered_pair_ids_and_labels_identical": true,
+        "paired_comparisons": true
+      },
+      {
+        "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+        "variants": [
+          "80_small_unseen",
+          "80_medium_unseen"
+        ],
+        "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+        "ordered_pair_ids_and_labels_identical": true,
+        "paired_comparisons": true
+      }
+    ],
+    "interpretation": "Cells sharing a test partition hash and the same ordered pair-ID/label digest are paired comparisons on the same observations, not independent test samples. Do not pool across test populations or count configurations/seeds as independent observations."
+  }
+}
