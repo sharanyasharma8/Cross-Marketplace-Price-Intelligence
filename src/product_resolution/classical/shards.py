@@ -368,12 +368,14 @@ def write_cell_manifest(cell_dir: Path) -> dict[str, Any]:
         raise FileNotFoundError(f"Missing completed cell result: {result_path}")
     result = _read_json(result_path)
     errors = validate_variant_result(result)
-    missing_outputs = _required_cell_outputs(cell_dir, result)
-    errors.extend(
-        f"required artifact is missing: {path}" for path in missing_outputs
-    )
     if errors:
         raise ValueError("Refusing to seal invalid cell output: " + "; ".join(errors[:8]))
+    missing_outputs = _required_cell_outputs(cell_dir, result)
+    if missing_outputs:
+        raise ValueError(
+            "Refusing to seal cell with missing or mismatched artifacts: "
+            + "; ".join(missing_outputs[:8])
+        )
 
     files: dict[str, dict[str, Any]] = {}
     for path in sorted(cell_dir.rglob("*")):
@@ -406,11 +408,16 @@ def write_cell_manifest(cell_dir: Path) -> dict[str, Any]:
 
 
 def _variant_name_from_result(result: dict[str, Any]) -> str:
-    benchmark = result["benchmark"]
-    return (
-        f"{benchmark['corner_case_percent']}_{benchmark['development_size']}_"
-        f"{benchmark['evaluation']}"
-    )
+    benchmark = result.get("benchmark", {})
+    if not isinstance(benchmark, dict):
+        return ""
+    try:
+        return (
+            f"{benchmark['corner_case_percent']}_{benchmark['development_size']}_"
+            f"{benchmark['evaluation']}"
+        )
+    except KeyError:
+        return ""
 
 
 def verify_cell_directory(
@@ -481,8 +488,10 @@ def verify_cell_directory(
         errors.append("variant progress is not covered by artifact hash manifest")
     if manifest.get("artifact_count") != len(file_records):
         errors.append("cell manifest artifact count is inconsistent")
-    errors.extend(validate_variant_result(result, expected_variant))
-    errors.extend(_required_cell_outputs(cell_dir, result))
+    result_errors = validate_variant_result(result, expected_variant)
+    errors.extend(result_errors)
+    if not result_errors:
+        errors.extend(_required_cell_outputs(cell_dir, result))
     return not errors, errors, result if not errors else None
 
 
