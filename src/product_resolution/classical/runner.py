@@ -447,6 +447,7 @@ def _run_one_model(
         "validation": _json_safe(validation_metrics),
         "test": _json_safe(metrics),
         "parameters": _json_safe(parameters),
+        "feature_mode": getattr(model, "feature_mode", None),
         "timing": timing,
         "fit_seconds": timing["fit_seconds_including_validation_selection"],
         "inference_seconds": timing["test_inference_seconds"],
