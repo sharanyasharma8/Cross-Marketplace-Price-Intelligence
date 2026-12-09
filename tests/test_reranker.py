@@ -56,10 +56,10 @@ def test_reranker_rejects_non_finite_scores_and_receives_identity_only_features(
     class UnsafeScorer:
         def score_pairs(self, pairs):
             left, right = pairs[0]
-            assert left.price is None
-            assert left.price_currency is None
-            assert right.price is None
-            assert right.price_currency is None
+            assert not hasattr(left, "price")
+            assert not hasattr(left, "price_currency")
+            assert not hasattr(right, "price")
+            assert not hasattr(right, "price_currency")
             return [float("nan")]
 
     query = {"id": "q", "title": "Model Q", "price": "999", "priceCurrency": "USD"}
