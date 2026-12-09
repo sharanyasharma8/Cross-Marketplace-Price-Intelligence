@@ -144,8 +144,6 @@ jobs:
               "brand",
               "title",
               "description",
-              "price",
-              "price_currency",
           ]
 
           identity_offer_count = 0
@@ -156,8 +154,8 @@ jobs:
                       assert features.brand == offer.brand
                       assert features.title == offer.title
                       assert features.description == offer.description
-                      assert features.price is None
-                      assert features.price_currency is None
+                      assert not hasattr(features, "price")
+                      assert not hasattr(features, "price_currency")
                       assert not hasattr(features, "offer_id")
                       assert not hasattr(features, "product_entity_id")
                       identity_offer_count += 1
