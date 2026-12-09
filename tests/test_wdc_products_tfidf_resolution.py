@@ -45,10 +45,11 @@ def _pair(
 
 def _partition(split: str, config: BenchmarkConfig) -> list[PairwiseExample]:
     prefix = {"train": "tr", "validation": "va", "test": "te"}[split]
-    a = _offer(f"{prefix}-a", "p1", "Acme", "Wireless headphones Model X", "100")
-    b = _offer(f"{prefix}-b", "p1", "Acme", "Model X wireless headset", "110")
-    c = _offer(f"{prefix}-c", "p2", "Contoso", "Television 55 inch", "300")
-    d = _offer(f"{prefix}-d", "p2", "Contoso", "55 inch TV UHD", "320")
+    entity_prefix = "unseen-" if split == "test" else ""
+    a = _offer(f"{prefix}-a", f"{entity_prefix}p1", "Acme", "Wireless headphones Model X", "100")
+    b = _offer(f"{prefix}-b", f"{entity_prefix}p1", "Acme", "Model X wireless headset", "110")
+    c = _offer(f"{prefix}-c", f"{entity_prefix}p2", "Contoso", "Television 55 inch", "300")
+    d = _offer(f"{prefix}-d", f"{entity_prefix}p2", "Contoso", "55 inch TV UHD", "320")
     return [
         _pair(a, b, 1, split, config),
         _pair(a, c, 0, split, config),
