@@ -214,7 +214,7 @@ def main() -> None:
         observed = sorted({row.metadata.source_sha256 for row in rows if row.metadata.source_sha256})
         if expected_sha is not None and observed != [expected_sha]:
             raise ValueError(
-                f"{split_name} partition SHA-256 does not match the generated manifest."
+                f"{split_name} partition SHA-256 differs from the manifest."
             )
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
