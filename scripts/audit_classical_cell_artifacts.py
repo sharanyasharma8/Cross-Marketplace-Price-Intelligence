@@ -262,12 +262,102 @@ def compare_json(zf: zipfile.ZipFile, path: str, expected: Any) -> None:
     require(observed == expected, f"{path}: contents differ from result JSON")
 
 
+def verify_expected_partition_provenance(
+    variant: str,
+    archive_provenance: dict[str, Any],
+    partitions: dict[str, Any],
+    expected_source: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare artifact provenance to the independent PR #7 source audit pins."""
+    expected_cells = expected_source.get("cells", {})
+    expected_cell = expected_cells.get(variant)
+    require(isinstance(expected_cell, dict), f"{variant}: independent partition reference missing")
+    require(
+        expected_cell.get("integrity_checks_passed") is True
+        and expected_cell.get("unseen_membership_passed") is True,
+        f"{variant}: independent source-integrity reference is not a passing unseen cell",
+    )
+
+    archive_name = archive_provenance.get("name")
+    expected_archive_name = expected_cell.get("archive_name")
+    require(
+        archive_name == expected_archive_name,
+        f"{variant}: archive name differs from independent source investigation",
+    )
+    archive_pins = expected_source.get("archive_pins", {})
+    expected_archive = archive_pins.get(archive_name, {})
+    require(
+        archive_provenance.get("sha256") == expected_archive.get("sha256"),
+        f"{variant}: archive SHA-256 differs from independent source investigation",
+    )
+    require(
+        archive_provenance.get("size_bytes") == expected_archive.get("size_bytes"),
+        f"{variant}: archive byte size differs from independent source investigation",
+    )
+
+    expected_partitions = expected_cell.get("partitions", {})
+    for split in ("train", "validation", "test"):
+        actual = partitions.get(split, {})
+        expected = expected_partitions.get(split, {})
+        require(
+            actual.get("path") == expected.get("path"),
+            f"{variant} {split}: partition path differs from independent source investigation",
+        )
+        require(
+            actual.get("sha256") == expected.get("sha256"),
+            f"{variant} {split}: partition SHA-256 differs from independent source investigation",
+        )
+    require(
+        expected_cell.get("test_n") == 4500
+        and expected_cell.get("test_positive_support") == 500
+        and expected_cell.get("test_negative_support") == 4000,
+        f"{variant}: independent source investigation has unexpected test support",
+    )
+    return expected_cell
+
+
+def validate_expected_partition_reference(expected_source: dict[str, Any]) -> None:
+    """Validate the independently retained PR #7 partition-reference artifact metadata."""
+    require(expected_source.get("schema_version") == 1, "expected partition reference schema invalid")
+    source = expected_source.get("source_investigation", {})
+    require(
+        source.get("workflow_run_id") == 48144220917
+        and source.get("workflow_run_head_sha") == "3538db4142fac2c71fcfabb170b5330c766ee375",
+        "expected partition reference points to an unexpected source investigation run",
+    )
+    require(
+        source.get("artifact_id") == 16207807777
+        and source.get("artifact_name") == "wdc-pairwise-investigation-40"
+        and source.get("artifact_sha256") == "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc"
+        and source.get("artifact_size_bytes") == 21342847
+        and source.get("zip_crc") == "passed",
+        "expected partition reference source artifact identity or digest is invalid",
+    )
+    require(
+        source.get("configuration_count") == 27
+        and source.get("unseen_passed_count") == 9
+        and source.get("blocked_seen_half_seen_count") == 18
+        and source.get("incomplete_configuration_count") == 0,
+        "source investigation scope/count disposition is inconsistent",
+    )
+    cells = expected_source.get("cells", {})
+    require(set(cells) == CELLS, "expected partition reference must cover exactly nine unseen cells")
+    pins = expected_source.get("archive_pins", {})
+    require(set(pins) == set(ARCHIVES), "expected partition reference archive family set mismatch")
+    for archive_name, digest in ARCHIVES.items():
+        require(
+            pins[archive_name].get("sha256") == digest,
+            f"{archive_name}: expected partition reference archive pin differs from auditor pin",
+        )
+
+
 def audit_cell(
     path: str,
     artifact_id: int,
     artifact_name: str,
     expected_zip_sha256: str,
     expected_variant: str,
+    expected_source: dict[str, Any],
     source_archive_dir: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     zip_path = pathlib.Path(path)
@@ -401,6 +491,9 @@ def audit_cell(
             archive_bytes_checked = True
 
         partitions = provenance.get("partitions", {})
+        independent_partition_reference = verify_expected_partition_provenance(
+            variant, archive_provenance, partitions, expected_source
+        )
         split_sources = provenance.get("splits", {})
         for split in ("train", "validation", "test"):
             part = partitions.get(split, {})
@@ -617,9 +710,19 @@ def audit_cell(
             bundle_count == 16,
             f"{variant}: expected 16 prediction bundles, got {bundle_count}",
         )
-        require(len(cell_ids or []) == 4500, f"{variant}: test population must have 4500 pairs")
-        require(sum(cell_labels or []) == 500, f"{variant}: expected 500 positive pairs")
-        require(4500 - sum(cell_labels or []) == 4000, f"{variant}: expected 4000 negative pairs")
+        require(
+            len(cell_ids or []) == independent_partition_reference["test_n"],
+            f"{variant}: test population count differs from independent source investigation",
+        )
+        require(
+            sum(cell_labels or []) == independent_partition_reference["test_positive_support"],
+            f"{variant}: positive support differs from independent source investigation",
+        )
+        require(
+            len(cell_labels or []) - sum(cell_labels or [])
+            == independent_partition_reference["test_negative_support"],
+            f"{variant}: negative support differs from independent source investigation",
+        )
         progress = read_json(zf.read("variant_progress.json"), "variant_progress.json")
         require(
             progress.get("status") == "complete"
@@ -657,6 +760,13 @@ def audit_cell(
                 ),
             },
             "partitions": partitions,
+            "independent_partition_reference": {
+                "source_investigation_run_id": 48144220917,
+                "source_investigation_artifact_id": 16207807777,
+                "source_investigation_artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+                "cell_partition_hashes_matched": True,
+                "expected_cell": independent_partition_reference,
+            },
             "test_n": len(cell_ids or []),
             "test_positive_support": sum(cell_labels or []),
             "test_negative_support": 4500 - sum(cell_labels or []),
@@ -727,6 +837,12 @@ def main() -> None:
         required=True,
         help="JSON array: path, artifact_id, artifact_name, expected_zip_sha256, expected_variant",
     )
+    parser.add_argument(
+        "--expected-partitions-json",
+        type=pathlib.Path,
+        default=pathlib.Path("config/classical_unseen_expected_partition_provenance.json"),
+        help="Independent nine-cell partition reference from the source-integrity investigation.",
+    )
     parser.add_argument("--source-archive-dir", type=pathlib.Path, default=None)
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument(
@@ -740,6 +856,12 @@ def main() -> None:
     args = parser.parse_args()
     entries = read_json(args.artifacts_json.read_bytes(), str(args.artifacts_json))
     require(isinstance(entries, list), "--artifacts-json must contain a list")
+    expected_source = read_json(
+        args.expected_partitions_json.read_bytes(), str(args.expected_partitions_json)
+    )
+    require(isinstance(expected_source, dict), "expected partition reference must be an object")
+    validate_expected_partition_reference(expected_source)
+    expected_source_sha256 = sha256_file(args.expected_partitions_json)
     audits = []
     failures = []
     for entry in entries:
@@ -751,6 +873,7 @@ def main() -> None:
                     entry["artifact_name"],
                     entry["expected_zip_sha256"],
                     entry["expected_variant"],
+                    expected_source,
                     args.source_archive_dir,
                 )
             )
@@ -778,6 +901,8 @@ def main() -> None:
         "verified_cell_count": len(audits),
         "missing_variants": missing,
         "failures": failures,
+        "expected_partition_reference_sha256": expected_source_sha256,
+        "expected_partition_reference_source_artifact": expected_source["source_investigation"],
         "audits": audits,
     }
     if audits:
