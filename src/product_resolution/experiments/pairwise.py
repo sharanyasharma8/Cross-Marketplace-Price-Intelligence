@@ -634,9 +634,7 @@ def run_pairwise_experiment(
     # keeps the integrity contract non-circular: finalize/hash the report first, then
     # write a manifest that authenticates those exact report bytes.
     serializable["reproducibility_manifest"] = str(manifest_path)
-    report_bytes = (json.dumps(serializable, indent=2, allow_nan=False) + "\n").encode(
-        "utf-8"
-    )
+    report_bytes = (json.dumps(serializable, indent=2, allow_nan=False) + "\n").encode("utf-8")
     output.write_bytes(report_bytes)
     report_sha256 = hashlib.sha256(report_bytes).hexdigest()
 

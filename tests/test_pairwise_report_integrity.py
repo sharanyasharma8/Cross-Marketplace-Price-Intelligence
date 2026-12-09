@@ -59,9 +59,7 @@ def _rows(split: str) -> list[PairwiseExample]:
             description="Wireless product",
             price="101.00",
             price_currency="USD",
-            product_entity_id=(
-                f"{split}-entity-{index}" if label else f"{split}-negative-{index}"
-            ),
+            product_entity_id=(f"{split}-entity-{index}" if label else f"{split}-negative-{index}"),
         )
         rows.append(
             PairwiseExample(
