@@ -145,6 +145,7 @@ def _pair(split: str, index: int, label: int) -> PairwiseExample:
 def _checkpoint_reuse_case() -> tuple[dict[str, object], dict[str, object], dict[str, object]]:
     requested_model = {
         **_model_config().to_dict(),
+        "model_checkpoint": "distilbert-base-uncased",
         "revision": WDC_PRODUCTS_DISTILBERT_REVISION,
     }
     saved_training = TrainingConfig(
