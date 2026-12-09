@@ -134,10 +134,7 @@ def test_pairwise_experiment_rejects_seen_evaluation_before_scoring(tmp_path: Pa
     seen_config = BenchmarkConfig("pairwise", 80, "small", "seen")
 
     def mark_seen(rows):
-        return [
-            replace(row, metadata=replace(row.metadata, config=seen_config))
-            for row in rows
-        ]
+        return [replace(row, metadata=replace(row.metadata, config=seen_config)) for row in rows]
 
     class NeverScore:
         def score_pairs(self, pairs):
