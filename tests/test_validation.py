@@ -322,7 +322,6 @@ def test_pairwise_seen_evaluation_is_rejected_even_with_validation_entities() ->
     assert any("requires evaluation='unseen'" in error for error in errors)
 
 
-
 def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
     first = pair("a#b", "a", "b")
     reversed_row = PairwiseExample("b#a", first.right, first.left, 1, False, first.metadata, {})
