@@ -8,13 +8,13 @@ import pytest
 
 from scripts.audit_classical_cell_artifacts import (
     AuditError,
+    binary,
     check_threshold,
+    check_zip_names,
+    finite,
     metrics_from_predictions,
     read_json,
     unique_object,
-    finite,
-    binary,
-    check_zip_names,
 )
 
 
