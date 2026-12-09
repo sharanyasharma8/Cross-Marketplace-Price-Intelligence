@@ -379,8 +379,6 @@ def test_pipeline_adds_only_automatic_matches_to_final_graph():
     assert result["entity_ids"]["rejected"] != result["entity_ids"]["query"]
 
 
-
-
 @pytest.mark.parametrize(
     ("field", "first_value", "second_value"),
     (
