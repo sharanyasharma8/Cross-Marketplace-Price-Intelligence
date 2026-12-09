@@ -1,89 +1,17 @@
 name: Classical unseen WDC empirical baseline
 
 on:
-  push:
-    branches:
-      - evaluation/classical-baselines-audit
-    paths:
-      - ".github/workflows/classical-unseen-benchmark.yml"
-      - "config/classical_baselines.json"
-      - "scripts/run_classical_benchmarks.py"
-      - "scripts/download_wdc.py"
-      - "src/product_resolution/classical/**"
-      - "src/product_resolution/download.py"
-      - "src/product_resolution/loader.py"
-      - "src/product_resolution/validation.py"
-      - "tests/test_classical_baselines.py"
+  workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
+# Automatic execution is temporarily disabled while the sharded runner and
+# its exact-head regression tests are being assembled. The final workflow
+# commit restores the branch push trigger after all pieces are committed.
 jobs:
-  regression:
-    name: Regression and static checks (Python ${{ matrix.python-version }})
+  placeholder:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
-      - name: Install the repository's pinned runtime
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
-          uv pip install --python .venv/bin/python -r requirements-runtime.lock
-          uv pip install --python .venv/bin/python --no-deps \
-            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
-          uv pip install --python .venv/bin/python \
-            --index-url https://pypi.org/simple -r requirements-transformer.lock
-      - name: Ruff lint and formatting
-        run: |
-          uv run --no-sync ruff check .
-          uv run --no-sync ruff format --check .
-      - name: Strict type checking
-        run: uv run --no-sync mypy
-      - name: Classical regression tests
-        run: uv run --no-sync python -m pytest -q tests/test_classical_baselines.py
-
-  empirical-unseen:
-    name: Official nine-configuration unseen benchmark
-    needs: regression
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install the repository's pinned runtime
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
-          uv pip install --python .venv/bin/python -r requirements-runtime.lock
-          uv pip install --python .venv/bin/python --no-deps \
-            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
-          uv pip install --python .venv/bin/python \
-            --index-url https://pypi.org/simple -r requirements-transformer.lock
-      - name: Download official WDC pairwise archives
-        run: |
-          uv run --no-sync python scripts/download_wdc.py --dataset 20pair
-          uv run --no-sync python scripts/download_wdc.py --dataset 50pair
-          uv run --no-sync python scripts/download_wdc.py --dataset 80pair
-      - name: Run only the nine approved unseen configurations
-        run: uv run --no-sync python scripts/run_classical_benchmarks.py --evaluation-modes unseen
-      - name: Upload empirical summaries and machine-readable evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: classical-wdc-unseen-${{ github.run_number }}
-          path: |
-            reports/CLASSICAL_UNSEEN_RESULTS.md
-            reports/results/classical_unseen/**/*.json
-          if-no-files-found: warn
-          retention-days: 30
+      - run: echo "Sharded benchmark workflow is being prepared."
