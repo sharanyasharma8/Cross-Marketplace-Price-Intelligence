@@ -9,16 +9,26 @@ import pytest
 from scipy.sparse import issparse
 
 from product_resolution.classical import runner as classical_runner
-from product_resolution.classical.evaluation import binary_metrics, select_threshold
-from product_resolution.classical.exact import exact_match_predictions
+from product_resolution.classical.evaluation import (
+    binary_metrics,
+    representative_errors,
+    select_threshold,
+)
+from product_resolution.classical.exact import RULE_NAMES, exact_match_predictions
 from product_resolution.classical.models import fit_random_forest, fit_xgboost
 from product_resolution.classical.normalization import numeric_specs
 from product_resolution.classical.provenance import verify_approved_unseen_provenance
 from product_resolution.classical.runner import (
+    SEEDS,
     benchmark_configs,
     run_benchmark_matrix,
     run_variant,
     select_benchmark_configs,
+)
+from product_resolution.classical.shards import (
+    aggregate_shards,
+    verify_cell_directory,
+    write_cell_manifest,
 )
 from product_resolution.classical.structured import (
     FEATURE_NAMES,
@@ -413,12 +423,36 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
         model_config=model_config,
     )
     variant_dir = tmp_path / "20_small_seen"
-    assert set(result["models"]) == {"tfidf", "magellan_random_forest", "xgboost"}
+    assert set(result["models"]) == {
+        "word_tfidf",
+        "character_tfidf",
+        "magellan_random_forest",
+        "xgboost",
+    }
     assert (variant_dir / "dataset_provenance.json").exists()
     assert (variant_dir / "exact_match" / "brand" / "predictions.jsonl").exists()
-    assert (variant_dir / "tfidf" / "seed_42" / "model.joblib").exists()
-    assert (variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png").exists()
-    with (variant_dir / "tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
+    assert (
+        variant_dir / "exact_match" / "brand" / "representative_errors_for_manual_review.json"
+    ).exists()
+    assert (variant_dir / "word_tfidf" / "seed_42" / "model.joblib").exists()
+    assert (variant_dir / "character_tfidf" / "seed_42" / "model.joblib").exists()
+    assert (
+        variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png"
+    ).exists()
+    for model_name in result["models"]:
+        run = result["models"][model_name]["runs"][0]
+        assert run["timing"]["fit_seconds_including_validation_selection"] >= 0
+        assert run["timing"]["test_inference_seconds"] >= 0
+        assert run["test_milliseconds_per_pair"] >= 0
+        assert run["test_pairs_per_second"] is None or run["test_pairs_per_second"] >= 0
+        assert (
+            variant_dir
+            / model_name
+            / "seed_42"
+            / "representative_errors_for_manual_review.json"
+        ).exists()
+        assert (variant_dir / model_name / "seed_42" / "timing.json").exists()
+    with (variant_dir / "word_tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
         assert len([json.loads(line) for line in stream]) == len(test)
 
     # An identical completed variant is reused; different run inputs are not
@@ -692,6 +726,10 @@ def test_matrix_runner_defaults_to_and_preserves_only_the_approved_unseen_scope(
                 "roc_auc",
                 "false_positive_rate",
                 "false_negative_rate",
+                "fit_seconds",
+                "inference_seconds",
+                "test_milliseconds_per_pair",
+                "test_pairs_per_second",
             )
         }
         model_result = {
@@ -708,7 +746,8 @@ def test_matrix_runner_defaults_to_and_preserves_only_the_approved_unseen_scope(
         return {
             "exact_match": {},
             "models": {
-                "tfidf": model_result,
+                "word_tfidf": model_result,
+                "character_tfidf": model_result,
                 "magellan_random_forest": model_result,
                 "xgboost": model_result,
             },
