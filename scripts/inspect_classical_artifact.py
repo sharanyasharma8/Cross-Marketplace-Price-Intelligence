@@ -10,7 +10,7 @@ from typing import Any
 from product_resolution.classical.exact import RULE_NAMES
 from product_resolution.classical.shards import (
     EXPECTED_ARCHIVES,
-    _metric_errors,
+    metric_errors,
     verify_cell_directory,
 )
 
@@ -86,12 +86,12 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         reasons.append("exact-match result set is incomplete")
     for rule, entry in exact.items():
         reasons.extend(
-            _metric_errors(
+            metric_errors(
                 entry.get("validation"), f"{variant} exact:{rule} validation"
             )
         )
         reasons.extend(
-            _metric_errors(entry.get("test"), f"{variant} exact:{rule} test")
+            metric_errors(entry.get("test"), f"{variant} exact:{rule} test")
         )
         for filename in (
             "predictions.jsonl",
@@ -122,13 +122,13 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         for run in runs:
             seed = run.get("seed")
             reasons.extend(
-                _metric_errors(
+                metric_errors(
                     run.get("validation"),
                     f"{variant} {model_name} seed {seed} validation",
                 )
             )
             reasons.extend(
-                _metric_errors(
+                metric_errors(
                     run.get("test"), f"{variant} {model_name} seed {seed} test"
                 )
             )
