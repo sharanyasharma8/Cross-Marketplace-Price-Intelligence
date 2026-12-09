@@ -100,7 +100,13 @@ Dense retrieval uses the separate Transformer bi-encoder interface. It is only a
 
 ## WDC Products Transformer training and pairwise evaluation
 
-Create a JSON manifest containing the paths for one official benchmark configuration:
+The checked-in `config/pairwise_manifest.json` pins the approved `80pair / small / unseen` configuration. First download and extract the official archive:
+
+```bash
+uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+```
+
+The checked-in manifest is:
 
 ```json
 {
