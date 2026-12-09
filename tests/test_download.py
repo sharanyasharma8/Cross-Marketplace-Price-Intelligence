@@ -430,9 +430,7 @@ def test_archive_rejects_casefold_and_unicode_normalization_collisions(
 ) -> None:
     archive_path = _write_archive(tmp_path, members)
 
-    with pytest.raises(
-        ValueError, match="Duplicate or colliding|Portable path collision"
-    ):
+    with pytest.raises(ValueError, match="Duplicate or colliding|Portable path collision"):
         extract_archive(archive_path, tmp_path / "extract")
 
 
