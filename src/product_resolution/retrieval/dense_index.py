@@ -51,12 +51,17 @@ class DenseIndex:
 
         unique, unique_ids = unique_records(records)
         keep: list[int] = []
-        seen: set[str] = set()
+        first_position: dict[str, int] = {}
         for index, record in enumerate(records):
             record_id = offer_id(record)
-            if record_id not in seen:
+            previous = first_position.get(record_id)
+            if previous is None:
+                first_position[record_id] = index
                 keep.append(index)
-                seen.add(record_id)
+            elif not np.array_equal(vectors[previous], vectors[index]):
+                raise ValueError(
+                    f"Duplicate offer ID {record_id!r} has conflicting dense embeddings."
+                )
         if not unique:
             raise ValueError("Cannot build a dense index from an empty catalogue.")
         self.records = unique

@@ -13,10 +13,14 @@ on:
       - src/product_resolution/price_intelligence/**
       - src/product_resolution/retrieval/**
       - configs/models/transformer_wdc_80_small.json
+      - src/product_resolution/validation.py
+      - src/product_resolution/loader.py
+      - src/product_resolution/models/**
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   pairwise-resolution:
@@ -55,11 +59,22 @@ jobs:
               task="pairwise",
               corner_case_percent=80,
               development_size="small",
-              evaluation="seen",
+              evaluation="unseen",
           )
           data_dir = Path("data/raw/wdc-products/extracted")
+          from product_resolution.loader import file_sha256
+
           manifest = {
-              split: str(find_split_file(data_dir, config, split))
+              "evaluation": "unseen",
+              **{
+                  split: str(find_split_file(data_dir, config, split))
+                  for split in ("train", "validation", "test")
+              },
+          }
+          if "rnd100un" not in Path(manifest["test"]).name.lower():
+              raise SystemExit("Refusing to write a pairwise manifest that is not the unseen rnd100un partition.")
+          manifest["source_sha256"] = {
+              split: file_sha256(Path(manifest[split]))
               for split in ("train", "validation", "test")
           }
           output = Path("data/wdc_products_80_small_pairwise_manifest.json")
@@ -67,17 +82,26 @@ jobs:
           output.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
           print(json.dumps(manifest, indent=2))
           PY
-      - name: Train existing pairwise models, calibrate on validation, and evaluate test once
+      - name: Download verified train/validation-only Transformer checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48116085488 \
+            --repo "$GITHUB_REPOSITORY" \
+            --name transformer-wdc-80-small-48116085488 \
+            --dir artifacts/pretrained
+      - name: Verify checkpoint provenance and run unseen-only calibration and evaluation
         run: |
           uv run --no-sync python scripts/run_pairwise_experiment.py \
             --manifest data/wdc_products_80_small_pairwise_manifest.json \
             --model-config configs/models/transformer_wdc_80_small.json \
             --corner-case-percent 80 \
             --development-size small \
-            --evaluation seen \
+            --evaluation unseen \
             --calibration temperature \
             --seed 42 \
             --artifact-dir artifacts/transformer/wdc_80_small \
+            --checkpoint-root artifacts/pretrained/artifacts/transformer/wdc_80_small \
             --output reports/metrics/wdc_products_pairwise_resolution.json
       - name: Record run, archive, configuration and source provenance
         run: |
@@ -99,6 +123,11 @@ jobs:
           source_paths = [
               "scripts/run_pairwise_experiment.py",
               "src/product_resolution/experiments/pairwise.py",
+              "src/product_resolution/validation.py",
+              "src/product_resolution/loader.py",
+              "src/product_resolution/models/bi_encoder.py",
+              "src/product_resolution/models/pairwise_scorer.py",
+              "src/product_resolution/models/training.py",
               "src/product_resolution/resolution/cluster_metrics.py",
               "src/product_resolution/resolution/clustering.py",
               "src/product_resolution/resolution/constraints.py",
@@ -116,9 +145,14 @@ jobs:
               "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
               "wdc_products_archive": manifest["archives"]["80pair"],
               "model_config_sha256": sha256("configs/models/transformer_wdc_80_small.json"),
+              "pairwise_manifest_sha256": sha256("data/wdc_products_80_small_pairwise_manifest.json"),
               "source_file_sha256": {path: sha256(path) for path in source_paths},
-              "model_training_and_checkpoint_selection": "existing Transformer implementation",
-              "test_policy": "test loaded after train/validation fitting and validation calibration",
+              "model_training_and_checkpoint_selection": "reused verified train/validation-only Transformer checkpoints; checkpoint selection was validation PR-AUC",
+              "evaluation": "unseen",
+              "test_partition": manifest["test"],
+              "test_source_sha256": manifest["source_sha256"]["test"],
+              "test_policy": "test opened once after checkpoint verification; calibration and decision thresholds selected on validation only",
+              "checkpoint_reuse_evidence": report.get("checkpoint_reuse_evidence"),
           }
           report_path.write_text(
               json.dumps(report, indent=2, allow_nan=False) + "\n",

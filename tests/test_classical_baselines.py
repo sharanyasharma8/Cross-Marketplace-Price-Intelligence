@@ -28,7 +28,7 @@ from product_resolution.validation import validate_splits
 
 
 def _config() -> BenchmarkConfig:
-    return BenchmarkConfig("pairwise", 20, "small", "seen")
+    return BenchmarkConfig("pairwise", 20, "small", "unseen")
 
 
 def _offer(
@@ -340,7 +340,7 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
 ) -> None:
     train, validation, test = _splits()
     result = run_variant(_config(), train, validation, test, tmp_path, seeds=(42,))
-    variant_dir = tmp_path / "20_small_seen"
+    variant_dir = tmp_path / "20_small_unseen"
     assert set(result["models"]) == {"tfidf", "magellan_random_forest", "xgboost"}
     assert (variant_dir / "dataset_provenance.json").exists()
     assert (variant_dir / "exact_match" / "brand" / "predictions.jsonl").exists()
@@ -357,14 +357,24 @@ def test_runner_rejects_offer_overlap_across_official_splits() -> None:
         pair_id=f"{train[0].left.offer_id}#{test[0].right.offer_id}",
         left=train[0].left,
     )
-    errors = validate_splits(train, validation, [leaked, *test[1:]], "seen")
+    errors = validate_splits(train, validation, [leaked, *test[1:]], "unseen")
     assert any("train/test offer overlap" in error for error in errors)
 
 
-def test_benchmark_matrix_has_exactly_27_pairwise_variants() -> None:
+def test_benchmark_matrix_has_exactly_9_unseen_pairwise_variants() -> None:
     configs = benchmark_configs()
-    assert len(configs) == 27
+    assert len(configs) == 9
     assert {item.corner_case_percent for item in configs} == {20, 50, 80}
     assert {item.development_size for item in configs} == {"small", "medium", "large"}
-    assert {item.evaluation for item in configs} == {"seen", "half-seen", "unseen"}
+    assert {item.evaluation for item in configs} == {"unseen"}
     assert all(item.task == "pairwise" for item in configs)
+
+
+def test_classical_pairwise_runner_rejects_seen_configuration() -> None:
+    import pytest
+
+    from product_resolution.classical.runner import run_variant
+
+    seen_config = BenchmarkConfig("pairwise", 20, "small", "seen")
+    with pytest.raises(ValueError, match="requires evaluation='unseen'"):
+        run_variant(seen_config, [], [], [], Path("unused"))

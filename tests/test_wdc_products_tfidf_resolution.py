@@ -58,7 +58,7 @@ def _partition(split: str, config: BenchmarkConfig) -> list[PairwiseExample]:
 
 
 def test_existing_tfidf_baseline_runs_pairwise_clustering_and_observed_prices():
-    config = BenchmarkConfig("pairwise", 80, "small", "seen")
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     result = evaluate_tfidf_resolution(
         _partition("train", config),
         _partition("validation", config),

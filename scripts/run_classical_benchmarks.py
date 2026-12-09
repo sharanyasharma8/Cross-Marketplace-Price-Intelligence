@@ -1,4 +1,4 @@
-"""Run the full 27-configuration WDC pairwise classical baseline matrix."""
+"""Run the unseen-only 9-configuration WDC pairwise classical baseline matrix."""
 
 from __future__ import annotations
 

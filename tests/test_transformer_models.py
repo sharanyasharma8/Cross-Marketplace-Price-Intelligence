@@ -107,7 +107,7 @@ def _model_config(batch_size: int = 2) -> TransformerModelConfig:
 
 
 def _pair(split: str, index: int, label: int) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80, "small", "seen")
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     metadata = BenchmarkSplitMetadata(config, split, f"{split}.jsonl", f"{split}-digest")
     left = _offer(
         f"{split}-left-{index}",

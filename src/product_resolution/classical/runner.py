@@ -34,11 +34,11 @@ from product_resolution.validation import raise_for_errors, validate_splits
 SEEDS = (42, 123, 2026)
 CORNER_CASES: tuple[Literal[20, 50, 80], ...] = (20, 50, 80)
 DEVELOPMENT_SIZES: tuple[DevelopmentSize, ...] = ("small", "medium", "large")
-EVALUATIONS: tuple[EvaluationConfig, ...] = ("seen", "half-seen", "unseen")
+EVALUATIONS: tuple[EvaluationConfig, ...] = ("unseen",)
 
 
 def benchmark_configs() -> list[BenchmarkConfig]:
-    """Return the 27 official pairwise benchmark configurations."""
+    """Return the 9 unseen-only official pairwise benchmark configurations."""
     return [
         BenchmarkConfig(
             task="pairwise",
@@ -216,6 +216,8 @@ def run_variant(
     """Train/evaluate all four baseline approaches on one unchanged benchmark variant."""
     if config.task != "pairwise":
         raise ValueError("Classical pairwise baselines require task='pairwise'")
+    if config.evaluation != "unseen":
+        raise ValueError("Classical WDC Products pairwise resolution requires evaluation='unseen'.")
     _validate_split(train, config, "train")
     _validate_split(validation, config, "validation")
     _validate_split(test, config, "test")

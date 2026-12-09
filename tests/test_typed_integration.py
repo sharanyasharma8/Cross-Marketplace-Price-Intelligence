@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from product_resolution.experiments.pairwise import run_pairwise_experiment
@@ -44,7 +45,7 @@ def _pair(
     left_entity: str,
     right_entity: str,
 ) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80, "small", "seen")
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     metadata = BenchmarkSplitMetadata(
         config=config,
         split=split,
@@ -124,6 +125,33 @@ def test_price_aggregation_reads_price_currency_and_keeps_currencies_separate() 
     )
     assert len(rows) == 2
     assert {row["currency"] for row in rows} == {"USD", "INR"}
+
+
+def test_pairwise_experiment_rejects_seen_evaluation_before_scoring(tmp_path: Path) -> None:
+    import pytest
+
+    train, validation, test = _splits()
+    seen_config = BenchmarkConfig("pairwise", 80, "small", "seen")
+
+    def mark_seen(rows):
+        return [
+            replace(row, metadata=replace(row.metadata, config=seen_config))
+            for row in rows
+        ]
+
+    class NeverScore:
+        def score_pairs(self, pairs):
+            raise AssertionError("Unsafe seen evaluation must be rejected before scoring.")
+
+    with pytest.raises(ValueError, match="requires evaluation='unseen'"):
+        run_pairwise_experiment(
+            mark_seen(train),
+            mark_seen(validation),
+            mark_seen(test),
+            NeverScore(),
+            artifact_dir=tmp_path / "artifacts",
+            output_path=tmp_path / "unsafe.json",
+        )
 
 
 def test_pairwise_experiment_runs_calibration_clustering_and_price_outputs(

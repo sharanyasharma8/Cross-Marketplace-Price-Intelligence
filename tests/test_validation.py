@@ -38,7 +38,7 @@ def pair(
     hard: bool = False,
     metadata: BenchmarkSplitMetadata | None = None,
 ) -> PairwiseExample:
-    config = BenchmarkConfig("pairwise", 80)
+    config = BenchmarkConfig("pairwise", 80, evaluation="unseen")
     meta = metadata or BenchmarkSplitMetadata(config, "train", "fixture", None)
     return PairwiseExample(
         pair_id,
@@ -118,11 +118,11 @@ def test_splits_reject_offer_overlap() -> None:
     assert any("offer overlap" in error for error in errors)
 
 
-def test_seen_evaluation_rejects_unseen_entities() -> None:
+def test_pairwise_seen_evaluation_is_rejected() -> None:
     train = [pair("a#b", "a", "b")]
     test = [pair("c#d", "c", "d")]
     errors = validate_evaluation_config(train, test, "seen")
-    assert any("unseen entities" in error for error in errors)
+    assert any("requires evaluation='unseen'" in error for error in errors)
 
 
 def test_unseen_evaluation_accepts_disjoint_entities() -> None:
@@ -131,7 +131,7 @@ def test_unseen_evaluation_accepts_disjoint_entities() -> None:
     assert validate_evaluation_config(train, test, "unseen") == []
 
 
-def test_half_seen_evaluation_checks_entity_fraction() -> None:
+def test_pairwise_half_seen_evaluation_is_rejected() -> None:
     train = [pair("a#b", "a", "b")]
     meta = BenchmarkSplitMetadata(
         BenchmarkConfig("pairwise", 80, evaluation="half-seen"), "test", "test", None
@@ -147,7 +147,8 @@ def test_half_seen_evaluation_checks_entity_fraction() -> None:
             {},
         )
     ]
-    assert validate_evaluation_config(train, test, "half-seen") == []
+    errors = validate_evaluation_config(train, test, "half-seen")
+    assert any("requires evaluation='unseen'" in error for error in errors)
 
 
 def test_multiclass_unseen_flags_match_test_configuration() -> None:
@@ -292,7 +293,7 @@ def test_unseen_flags_must_match_each_offer_entity_in_development() -> None:
     assert any("unseen metadata disagrees" in error for error in errors)
 
 
-def test_seen_evaluation_includes_validation_entities() -> None:
+def test_pairwise_seen_evaluation_is_rejected_even_with_validation_entities() -> None:
     train = [pair("a#b", "a", "b")]
     validation = [
         pair(
@@ -317,4 +318,5 @@ def test_seen_evaluation_includes_validation_entities() -> None:
             {},
         )
     ]
-    assert validate_evaluation_config(train, test, "seen", validation) == []
+    errors = validate_evaluation_config(train, test, "seen", validation)
+    assert any("requires evaluation='unseen'" in error for error in errors)

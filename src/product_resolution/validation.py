@@ -157,6 +157,17 @@ def validate_evaluation_config(
 
     if evaluation not in {"seen", "half-seen", "unseen"}:
         return [f"unknown evaluation configuration: {evaluation}"]
+    if (
+        train
+        and test
+        and isinstance(train[0], PairwiseExample)
+        and isinstance(test[0], PairwiseExample)
+        and evaluation != "unseen"
+    ):
+        return [
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted"
+        ]
     development_offers = _offers(train)
     if validation is not None:
         development_offers.extend(_offers(validation))
@@ -220,6 +231,11 @@ def validate_splits(
     reference_rows = next((rows for _, rows in partitions if rows), [])
     reference_config = reference_rows[0].metadata.config if reference_rows else None
     reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
+    if reference_pairwise and evaluation != "unseen":
+        errors.append(
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted"
+        )
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")

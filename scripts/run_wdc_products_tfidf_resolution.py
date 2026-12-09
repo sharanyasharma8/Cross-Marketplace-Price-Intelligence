@@ -90,10 +90,10 @@ def _validate_pairwise_splits(
     test: list[PairwiseExample],
     benchmark: BenchmarkConfig,
 ) -> dict[str, Any]:
-    """Validate source pairs while auditing allowed seen-evaluation offer reuse.
+    """Validate the unseen-only source pairs and require disjoint offer identifiers.
 
-    WDC Products seen pairwise partitions can reuse individual offer IDs across
-    train/test. Exact pair reuse and conflicting offer snapshots remain forbidden.
+    WDC Products pairwise resolution uses the official unseen partition. Offer IDs,
+    pair IDs, and unordered pairs must be disjoint across train, validation, and test.
     """
     partitions = {
         "train": train,
@@ -101,6 +101,10 @@ def _validate_pairwise_splits(
         "test": test,
     }
     errors: list[str] = []
+    if benchmark.task != "pairwise" or benchmark.evaluation != "unseen":
+        errors.append(
+            "WDC Products pairwise resolution requires task='pairwise' and evaluation='unseen'."
+        )
     for split_name, rows in partitions.items():
         if not rows:
             errors.append(f"{split_name} split is empty")
@@ -144,13 +148,17 @@ def _validate_pairwise_splits(
                 errors.append(
                     f"{left_name}/{right_name} share exact offer pairs: {list(pair_overlap)[:5]}"
                 )
+            if offer_overlap:
+                errors.append(
+                    f"{left_name}/{right_name} share offer IDs in unseen evaluation: "
+                    f"{sorted(offer_overlap)[:5]}"
+                )
 
     raise_for_errors(errors)
     return {
         "offer_pair_overlap_counts": overlaps,
         "offer_id_overlap_policy": (
-            "offer-ID reuse is audited and allowed for the official seen condition; "
-            "exact pair-ID and unordered offer-pair overlap are rejected"
+            "unseen evaluation requires disjoint offer IDs, pair IDs and unordered pairs"
         ),
         "offer_snapshot_consistency": "all repeated offer IDs have identical source attributes",
     }
@@ -348,7 +356,7 @@ def run(
         task="pairwise",
         corner_case_percent=80,
         development_size="small",
-        evaluation="seen",
+        evaluation="unseen",
     )
     archive = data_dir.parent / "80pair.zip"
     if not archive.exists():

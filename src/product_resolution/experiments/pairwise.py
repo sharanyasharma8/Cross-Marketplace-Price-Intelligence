@@ -104,6 +104,23 @@ def run_pairwise_experiment(
     """
     if not train or not validation or not test:
         raise ValueError("Train, validation and test partitions must all be non-empty.")
+    all_rows = [*train, *validation, *test]
+    if any(row.metadata.config.task != "pairwise" for row in all_rows):
+        raise ValueError("Pairwise resolution accepts only pairwise WDC records.")
+    if any(row.metadata.config.evaluation != "unseen" for row in all_rows):
+        raise ValueError(
+            "WDC Products pairwise resolution requires evaluation='unseen'; "
+            "seen and half-seen are not permitted."
+        )
+    config = train[0].metadata.config
+    if any(row.metadata.config != config for row in all_rows):
+        raise ValueError("Train, validation and test must use one identical benchmark configuration.")
+    if any(
+        row.metadata.split != split
+        for split, rows in (("train", train), ("validation", validation), ("test", test))
+        for row in rows
+    ):
+        raise ValueError("Pairwise records carry incorrect split metadata.")
     if calibration_method not in {"temperature", "isotonic"}:
         raise ValueError("calibration_method must be 'temperature' or 'isotonic'.")
     if clustering_method not in {

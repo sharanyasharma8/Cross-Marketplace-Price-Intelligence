@@ -14,7 +14,7 @@ from product_resolution.schema import BenchmarkConfig, BenchmarkSplitMetadata, O
 
 @pytest.fixture
 def config() -> BenchmarkConfig:
-    return BenchmarkConfig("pairwise", 80, "small", "seen")
+    return BenchmarkConfig("pairwise", 80, "small", "unseen")
 
 
 @pytest.fixture

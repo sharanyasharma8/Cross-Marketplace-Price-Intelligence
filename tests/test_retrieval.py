@@ -82,6 +82,17 @@ def test_dense_index_rejects_zero_vectors():
         raise AssertionError("Expected zero-vector validation")
 
 
+def test_dense_index_rejects_conflicting_embeddings_for_duplicate_offer_id():
+    import pytest
+
+    rows = [
+        {"id": "duplicate", "brand": "Acme", "title": "Same product"},
+        {"id": "duplicate", "brand": "Acme", "title": "Same product"},
+    ]
+    with pytest.raises(ValueError, match="conflicting dense embeddings"):
+        DenseIndex(use_faiss=False).fit(rows, [[1.0, 0.0], [0.0, 1.0]])
+
+
 def test_retrieval_metrics_calculate_recall_and_candidate_precision():
     rows = offers()
     retrieved = {

@@ -122,7 +122,7 @@ def test_loader_accepts_json_array(tmp_path: Path, config: BenchmarkConfig) -> N
     [
         ("train_small.jsonl", "train"),
         ("val_small.jsonl", "validation"),
-        ("test_seen.jsonl", "test"),
+        ("test_unseen.jsonl", "test"),
     ],
 )
 def test_find_split_file(tmp_path: Path, config: BenchmarkConfig, name: str, expected: str) -> None:
@@ -144,7 +144,7 @@ def test_find_split_file_rejects_ambiguous_test(tmp_path: Path) -> None:
 def test_load_benchmark_split_resolves_partition(tmp_path: Path) -> None:
     from tests.conftest import write_rows
 
-    config = BenchmarkConfig("pairwise", 80)
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
     folder = tmp_path / config.archive_name
     folder.mkdir()
     write_rows(folder / "train_small.jsonl", [PAIR])
