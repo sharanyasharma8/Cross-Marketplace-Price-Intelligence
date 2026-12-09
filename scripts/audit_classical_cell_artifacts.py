@@ -57,6 +57,11 @@ ARCHIVES = {
     "50pair": "57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d",
     "80pair": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
 }
+ARCHIVE_SIZES = {
+    "20pair": 20_500_888,
+    "50pair": 22_112_083,
+    "80pair": 21_985_075,
+}
 CELLS = {
     f"{corner}_{size}_unseen" for corner in (20, 50, 80) for size in ("small", "medium", "large")
 }
@@ -348,6 +353,10 @@ def validate_expected_partition_reference(expected_source: dict[str, Any]) -> No
         require(
             pins[archive_name].get("sha256") == digest,
             f"{archive_name}: expected partition reference archive pin differs from auditor pin",
+        )
+        require(
+            pins[archive_name].get("size_bytes") == ARCHIVE_SIZES[archive_name],
+            f"{archive_name}: expected partition reference archive size differs from auditor pin",
         )
 
 
