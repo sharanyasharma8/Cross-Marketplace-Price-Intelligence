@@ -73,11 +73,11 @@ def serialize_features(
         ("title", features.title),
         ("description", features.description),
     )
-    serialized_fields = [
-        f"[COL] {name} [VAL] {clean_text(value)}"
-        for name, value in fields
-        if clean_text(value)
-    ]
+    serialized_fields: list[str] = []
+    for name, value in fields:
+        cleaned = clean_text(value)
+        if cleaned:
+            serialized_fields.append(f"[COL] {name} [VAL] {cleaned}")
     return " ".join(serialized_fields)
 
 
