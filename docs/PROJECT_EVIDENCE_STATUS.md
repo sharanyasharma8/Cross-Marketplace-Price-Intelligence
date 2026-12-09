@@ -65,18 +65,29 @@ The initial Ruff formatting failure on `tests/test_leakage.py` is not a live blo
 
 ## PR #8 — retrieval, resolution and price intelligence
 
-[PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) remains **open** and ready for rebase review on `account2/retrieval-resolution-hardening-v2`.
+[PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) remains **open** on `account2/retrieval-resolution-hardening-v2`.
 
-- Current head: `1ab9da356914ec751ed4cf3c34894859a5d1f46e`.
-- The latest commit adds a deterministic BM25 tie-breaking and conflicting duplicate-ID regression in `tests/test_retrieval.py`; it does not alter the model/evaluation implementation.
-- Compared with the immediately preceding integration head `b7b224b56d8d411e665b9c23442b8f3fe318793f`, the branch is diverged: 120 commits ahead, 102 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. It still requires rebase/reconciliation before integration.
-- Latest exact-head CI [run 48290050761](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290050761) has passed Ruff lint/format, mypy and lightweight tests on both Python 3.11 and 3.12; the FAISS-vs-NumPy exactness job also passed. At the time of this snapshot GitHub was still completing the overall run/cleanup, so this record does not promote its run conclusion beyond the reported job results.
-- Exact-head CI on the immediately preceding implementation head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac` [run 48289422895](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422895) completed successfully on Python 3.11 and 3.12.
-- The official WDC Products pairwise evaluation [run 48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) is **in progress on the predecessor head `ea4f373...`**, not on the current PR head. The archive was downloaded, the split manifest generated and the train/validation-only Transformer checkpoints downloaded. Checkpoint verification and unseen-only calibration/evaluation are still running; no metric is yet verified. The later `1ab9da3...` change is confined to a retrieval regression test, but any empirical claim must still cite the exact run head and its artifact provenance.
+- Current head: `1ebfc0e3ab06e4cf641b5536f012b3407aa5eb16`.
+- The latest changes add explicit unseen-only guards to Transformer training: the training script requires `evaluation="unseen"`, the model training-data validator requires pairwise/unseen metadata, and a regression test rejects seen partitions.
+- Compared with integration head `f9d9fb50644fee661f06d02193b696ca30328241`, the branch is diverged: 122 commits ahead, 104 behind, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`. Rebase/reconciliation is still required.
+- Exact-head CI [run 48290985477](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290985477) passed on Python 3.11 and 3.12, including Ruff lint/format, mypy, all lightweight tests and FAISS-vs-NumPy retrieval exactness.
 
-The earlier fixture failures from the superseded `19c9fca61aec03877b39fddebe862c7eec063ab5` head are no longer current.
+### Completed official-data run — 80pair / small / unseen
 
-**Rebase requirement:** preserve Account 2's newer retrieval, blocking, resolution, clustering and price-intelligence implementations. Rebase onto the current integration branch, then rerun exact-head CI. Review the in-progress unseen-only evaluation and its source/checkpoint hashes before making any empirical claim. Do not weaken the production unseen guard or replace the derived-query-disjoint interpretation of WDC Block results.
+The official WDC Products pairwise run [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) completed successfully on code head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac` and uploaded evidence artifact [16276876453](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999/artifacts/16276876453). The artifact ZIP SHA-256 is `3b4071696c3e58feb7d7c3e263244d6e49b30b8111e5b9c4f7d2fd4320ccb32e`; the report JSON SHA-256 is `c629821b1287b4de5a19f45c13b6b223458516cfd799e0733167dec442b6223e`.
+
+- Configuration: 80pair / small / unseen; 2,500 train pairs, 2,500 validation pairs and 4,500 held-out test pairs; TransformerPairwiseScorer, identity feature profile, seed 42.
+- The report confirms official archive SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`, train SHA `1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6`, validation SHA `892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8`, and unseen test SHA `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297`.
+- Temperature calibration and decision thresholds were chosen on validation. Test calibration metrics were Brier score 0.2015, log loss 0.5743 and expected calibration error 0.309.
+- Test selective pairwise precision, recall and F1 were all 0. The policy recorded zero automatic matches, 1,861 manual-review pairs and 2,639 rejects, with reported decision coverage 0.5864. The match threshold was 1.0.
+- Clustering produced 1,000 predicted clusters for 500 true entities. B-cubed precision was 1.0, recall 0.5 and F1 0.6667; pairwise precision, recall and F1 were all 0. This is an over-segmentation outcome, not a successful resolution benchmark.
+- Checkpoints were reused from workflow 48116085488 / artifact 16198399535. Their historical training metadata carried the label `seen`; the checkpoint-reuse evidence records matching train/validation hashes, validation PR-AUC selection, and `test_loaded_during_training=false`. The unseen evaluation run independently verified and opened the unseen test only after checkpoint verification. Retain this historical-label caveat alongside the explicit newer unseen-only training guards.
+
+This is one completed eligible unseen configuration, not completion of the nine-cell unseen matrix. Do not generalize it to all WDC Products settings. The successful workflow status means the run and evidence generation completed; it does **not** mean model performance was acceptable.
+
+The previous offline fixture failure on the superseded `19c9fca...` head and Ruff formatting failure on `228d48...` are no longer current. The latest `1ebfc0e...` exact-head CI is green.
+
+**Rebase requirement:** preserve Account 2's current retrieval, blocking, resolution, clustering and price-intelligence modules. Rebase onto this integration branch, rerun exact-head CI, and retain the poor 80pair/small/unseen outcome and checkpoint historical-label caveat. Do not weaken the unseen guard or describe the one-cell run as full-matrix completion.
 
 ## PR #9 — Transformer training and comparison
 
