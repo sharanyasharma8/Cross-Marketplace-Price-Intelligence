@@ -127,6 +127,25 @@ def test_duplicate_offer_id_with_conflicting_retrieval_text_is_rejected():
         TfidfIndex().fit(rows)
 
 
+def test_bm25_ties_are_broken_by_offer_id_and_duplicate_ids_rejected():
+    import pytest
+
+    query = {"id": "query", "brand": "Acme", "title": "Wireless headphones"}
+    rows = [
+        {"id": "z-offer", "brand": "Acme", "title": "Wireless headphones"},
+        {"id": "a-offer", "brand": "Acme", "title": "Wireless headphones"},
+    ]
+    found = BM25Index().fit(rows).search(query, k=1)
+    assert [row["offer_id"] for row in found] == ["a-offer"]
+
+    conflicting = [
+        {"id": "duplicate", "brand": "Acme", "title": "Model A"},
+        {"id": "duplicate", "brand": "Acme", "title": "Model B"},
+    ]
+    with pytest.raises(ValueError, match="conflicting retrieval features"):
+        BM25Index().fit(conflicting)
+
+
 def test_tfidf_ties_at_top_k_are_broken_by_offer_id():
     query = {"id": "query", "brand": "Acme", "title": "Wireless headphones"}
     rows = [
