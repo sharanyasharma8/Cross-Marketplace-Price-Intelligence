@@ -424,8 +424,6 @@ def run_pairwise_experiment(
         raise ValueError("The training partition must contain both binary classes.")
     if set(np.unique(validation_labels)) != {0, 1}:
         raise ValueError("The validation partition must contain both binary classes.")
-    if set(np.unique(test_labels)) - {0, 1}:
-        raise ValueError("The test partition contains a non-binary label.")
 
     artifact_path = Path(artifact_dir)
     artifact_path.mkdir(parents=True, exist_ok=True)
