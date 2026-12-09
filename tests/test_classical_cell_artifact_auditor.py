@@ -152,9 +152,7 @@ def test_rejects_partition_provenance_different_from_independent_reference(
         "archive_pins": {"20pair": {"sha256": archive_sha, "size_bytes": 1234}},
     }
     actual_archive = {"name": "20pair", "sha256": archive_sha, "size_bytes": 1234}
-    actual_partitions = {
-        split: dict(item) for split, item in expected_cell["partitions"].items()
-    }
+    actual_partitions = {split: dict(item) for split, item in expected_cell["partitions"].items()}
     actual_partitions["train"][field] = value
     with pytest.raises(AuditError, match=message):
         verify_expected_partition_provenance(
