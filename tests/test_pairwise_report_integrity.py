@@ -270,4 +270,3 @@ def test_wdc_workflow_provenance_precedes_report_and_no_later_write() -> None:
     assert "--run-provenance data/wdc_products_80_small_run_provenance.json" in workflow
     assert "report_path.write_text(" not in workflow
     assert 'report["run_provenance"]' not in workflow
-

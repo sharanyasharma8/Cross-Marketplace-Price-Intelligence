@@ -232,9 +232,7 @@ def main() -> None:
 
     run_provenance: dict[str, Any] | None = None
     if args.run_provenance is not None:
-        loaded_run_provenance = json.loads(
-            args.run_provenance.read_text(encoding="utf-8")
-        )
+        loaded_run_provenance = json.loads(args.run_provenance.read_text(encoding="utf-8"))
         if not isinstance(loaded_run_provenance, dict):
             parser.error("--run-provenance must contain a JSON object.")
         run_provenance = loaded_run_provenance
