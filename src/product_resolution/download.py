@@ -210,7 +210,7 @@ def _validated_archive_member_name(filename: str) -> tuple[str, bool]:
             ord(character) < 32 or character in invalid_windows_characters for character in part
         ):
             raise ValueError(f"Non-portable path in archive: {filename!r}")
-        device_stem = part.split(".", maxsplit=1)[0].upper()
+        device_stem = part.split(".", maxsplit=1)[0].rstrip(" .").upper()
         if device_stem in reserved_devices or re.fullmatch(r"(?:COM|LPT)[1-9]", device_stem):
             raise ValueError(f"Reserved device name in archive: {filename!r}")
 
@@ -225,6 +225,7 @@ def _validated_archive_members(
     members: list[tuple[zipfile.ZipInfo, str, bool]] = []
     seen_names: set[str] = set()
     path_kinds: dict[str, bool] = {}
+    path_spellings: dict[str, str] = {}
 
     for info in archive.infolist():
         name, is_directory = _validated_archive_member_name(info.filename)
@@ -249,10 +250,20 @@ def _validated_archive_members(
 
         parts = name.split("/")
         for index in range(1, len(parts)):
-            parent = unicodedata.normalize("NFC", "/".join(parts[:index])).casefold()
+            parent_name = "/".join(parts[:index])
+            parent = unicodedata.normalize("NFC", parent_name).casefold()
+            previous_spelling = path_spellings.get(parent)
+            if previous_spelling is not None and previous_spelling != parent_name:
+                raise ValueError(f"Portable path collision in archive: {info.filename!r}")
+            path_spellings[parent] = parent_name
             if path_kinds.get(parent) is False:
                 raise ValueError(f"File/directory path conflict in archive: {info.filename!r}")
             path_kinds[parent] = True
+
+        previous_spelling = path_spellings.get(portable_name)
+        if previous_spelling is not None and previous_spelling != name:
+            raise ValueError(f"Portable path collision in archive: {info.filename!r}")
+        path_spellings[portable_name] = name
 
         existing_kind = path_kinds.get(portable_name)
         if is_directory:
