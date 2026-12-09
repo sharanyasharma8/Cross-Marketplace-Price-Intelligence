@@ -1,7 +1,7 @@
 # Integration sequence and dependency report
 
 **Shared branch:** `integration/end-to-end-v1`.  
-**Pre-documentation-refresh head:** `3cd0351fc98627040ee987e0033c9d2d8badd761`, the merge commit for PR #12.  
+**Foundation merge commit:** `3cd0351fc98627040ee987e0033c9d2d8badd761` (PR #12). **Current integration snapshot before this evidence refresh:** `c7d6f4ff46f033da8c45122417387620d4333466`; exact-head push and PR CI [48291832199](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291832199) and [48291843881](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291843881) passed.  
 **Final integration PR:** #2, open and draft, targeting `main`. No direct merge to `main`.
 
 ## Completed foundation
@@ -20,13 +20,12 @@ The merged public model-facing schema is exactly `OfferFeatures(brand, title, de
 
 ### 3. PR #8 — retrieval, resolution and price intelligence — next
 
-Current branch `account2/retrieval-resolution-hardening-v2`, head `1ebfc0e3ab06e4cf641b5536f012b3407aa5eb16`; 122 commits ahead and 104 behind integration head `f9d9fb50644fee661f06d02193b696ca30328241`, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+Current branch `account2/retrieval-resolution-hardening-v2`, head `1ebfc0e3ab06e4cf641b5536f012b3407aa5eb16`; 122 commits ahead and 106 behind integration snapshot `c7d6f4ff46f033da8c45122417387620d4333466`, merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
 
-- Latest exact-head CI [48290985477](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290985477) passed on Python 3.11/3.12, including Ruff lint/format, mypy, tests and FAISS parity.
-- Latest code adds explicit unseen-only Transformer training guards. Preserve these checks during rebase.
-- Official WDC Products run [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) completed on predecessor head `ea4f373...`, one 80pair/small/unseen configuration. It verified the archive, split hashes and reused train/validation-only checkpoints before opening the unseen test. Artifact [16276876453](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999/artifacts/16276876453) preserves the report. Results are poor: test selective pairwise P/R/F1=0, 0 automatic matches, 1,861 review, 2,639 rejects, 1,000 predicted clusters for 500 true entities, B-cubed F1 0.6667, pairwise F1 0. The report's checkpoint source had historical training label `seen`, but its manifest records the same train/validation hashes and `test_loaded_during_training=false`; keep this caveat with the evidence.
-- The run is not all nine unseen configurations. Keep all claims limited to this cell and preserve exact report/archive/checkpoint hashes.
-- Rebase and rerun exact-head CI without weakening the unseen guard. WDC Block results remain derived query-disjoint.
+- Exact-head CI [48290985477](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290985477) passed Python 3.11/3.12: Ruff, formatting, mypy, lightweight tests and FAISS parity.
+- Current implementation explicitly enforces unseen-only training for Transformer models. Preserve it.
+- Official unseen 80pair/small run [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) completed on predecessor SHA `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. Artifact [16276876453](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999/artifacts/16276876453) has ZIP/report SHA-256 values in the evidence ledger. Metrics are poor: test selective P/R/F1=0, zero auto-matches, 1,861 review, 2,639 rejects, 1,000 clusters for 500 entities, B-cubed F1 .6667, pairwise F1 0. Preserve historical checkpoint-label `seen` caveat with `test_loaded_during_training=false` and verified train/validation hashes.
+- This is one cell, not the nine-cell matrix. Rebase and rerun exact-head CI without weakening the unseen guard. WDC Block remains derived query-disjoint.
 
 ### 4. PR #9 — Transformer implementation and comparison — after PR #8
 
@@ -39,12 +38,11 @@ Current branch `integration/account-4-transformer-workflow`, head `fbccbbec7ce6a
 
 ### 5. PR #10 — classical baseline integration — after PR #9
 
-Current branch `evaluation/classical-baselines-audit`, head `a8fe2e214504b34808cbc6f6ced866a09e9bc947`; 109 commits ahead and 105 behind integration head `5e52a0a1cf7ffb19048b402a36aa34c0b156cc45`, merge base `e9d243e...`.
+Current branch `evaluation/classical-baselines-audit`, head `48f98111814156afd970c16333fa89bbcba517a1`; 112 commits ahead and 106 behind integration snapshot `c7d6f4ff46f033da8c45122417387620d4333466`, merge base `e9d243e...`.
 
-- Preserve the current resumable runner, sharding, artifact inspection and unseen-only selector. Do not replace it with older PR #3/#12 snapshots.
-- Exact-head CI [48291446028](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291446028) passes Ruff lint/format and strict mypy on Python 3.11/3.12. Three lightweight tests fail (134 pass): invalid labels are not rejected before integer conversion; tampering-test fixture predictions violate required row counts; incomplete-shard test expects one complete cell but the validator correctly reports none.
-- Current empirical workflow [48291445980](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980) fails regression/static tests before any cell is launched. Its aggregate artifact [16277521431](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48291445980/artifacts/16277521431) reports 0/9 eligible unseen variants complete. All 18 seen/half-seen variants remain blocked; no classical scorecard is verified.
-- Fix the regression tests without weakening integrity checks, rebase, rerun exact-head CI and complete the nine eligible unseen variants before reporting empirical results.
+- Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11/3.12 with Ruff lint/format, strict mypy and lightweight tests.
+- Current official unseen-only empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) passed its static/regression jobs and launched all nine eligible cells. Three were running and six queued at snapshot time; the overall workflow had not completed aggregation. No metrics or scorecard are yet verified.
+- Preserve current resumable runner, sharding, artifact inspection and unseen-only selection. Rebase this branch while retaining its latest code. Keep all nine result claims tied to this run SHA and validate complete hashes before publishing a scorecard. All 18 seen/half-seen cells stay blocked.
 
 ### 6. PR #2 — final consolidated verification
 
