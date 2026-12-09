@@ -305,6 +305,54 @@ def test_detached_manifest_rejects_report_bytes_changed_after_finalization(tmp_p
         verify_report_manifest(report_path, manifest_path)
 
 
+def test_detached_manifest_rejects_incorrect_recorded_report_digest(
+    tmp_path: Path,
+) -> None:
+    report_path = tmp_path / "report.json"
+    report_bytes = b'{"immutable": true}\\n'
+    report_path.write_bytes(report_bytes)
+    manifest_path = tmp_path / "manifest.json"
+    manifest = {
+        "hash_algorithm": "sha256",
+        "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    assert verify_report_manifest(report_path, manifest_path)["report_sha256"]
+    manifest["report_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="does not match"):
+        verify_report_manifest(report_path, manifest_path)
+
+
+def test_integrity_index_rejects_manifest_bytes_changed_after_indexing(
+    tmp_path: Path,
+) -> None:
+    report_path = tmp_path / "report.json"
+    report_path.write_bytes(b"immutable report bytes\\n")
+    manifest_path = tmp_path / "manifest.json"
+    manifest = {
+        "hash_algorithm": "sha256",
+        "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    index_path = tmp_path / "index.json"
+    index = {
+        "index_format_version": 1,
+        "hash_algorithm": "sha256",
+        "report_path": str(report_path),
+        "report_sha256": manifest["report_sha256"],
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+    }
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+
+    manifest["post_finalization_mutation"] = True
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid manifest_sha256"):
+        verify_reproducibility_index(index_path, report_path, manifest_path)
+
+
 @pytest.mark.parametrize("corrupt_field", ("report_sha256", "manifest_sha256", "report_path"))
 def test_integrity_index_rejects_incorrect_digest_or_path(
     tmp_path: Path,
