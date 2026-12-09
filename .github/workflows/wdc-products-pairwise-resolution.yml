@@ -131,21 +131,23 @@ jobs:
               "configs/models/transformer_wdc_80_small.json",
               "data/wdc_products_80_small_pairwise_manifest.json",
           ]
-          manifest = json.loads(
+          archive_manifest = json.loads(
               Path("data/raw/wdc-products/download_manifest.json").read_text(encoding="utf-8")
           )
+          split_manifest_path = Path("data/wdc_products_80_small_pairwise_manifest.json")
+          split_manifest = json.loads(split_manifest_path.read_text(encoding="utf-8"))
           report["run_provenance"] = {
               "git_commit_sha": os.environ.get("GITHUB_SHA"),
               "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
               "github_actions_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-              "wdc_products_archive": manifest["archives"]["80pair"],
+              "wdc_products_archive": archive_manifest["archives"]["80pair"],
               "model_config_sha256": sha256("configs/models/transformer_wdc_80_small.json"),
-              "pairwise_manifest_sha256": sha256("data/wdc_products_80_small_pairwise_manifest.json"),
+              "pairwise_manifest_sha256": sha256(split_manifest_path),
               "source_file_sha256": {path: sha256(path) for path in source_paths},
               "model_training_and_checkpoint_selection": "reused verified train/validation-only Transformer checkpoints; checkpoint selection was validation PR-AUC",
               "evaluation": "unseen",
-              "test_partition": manifest["test"],
-              "test_source_sha256": manifest["source_sha256"]["test"],
+              "test_partition": split_manifest["test"],
+              "split_source_sha256": split_manifest["source_sha256"],
               "test_policy": "test opened once after checkpoint verification; calibration and decision thresholds selected on validation only",
               "checkpoint_reuse_evidence": report.get("checkpoint_reuse_evidence"),
           }
