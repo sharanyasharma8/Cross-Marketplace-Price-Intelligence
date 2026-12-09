@@ -1,0 +1,97 @@
+{
+  "record_type": "historical_wdc_products_pairwise_report_hash_reconciliation",
+  "record_version": 1,
+  "record_date": "2026-12-09",
+  "status": "historical_unreconciled_excluded_from_reproducibility_verified_acceptance",
+  "scope": "report_only_no_training_or_held_out_test_access",
+  "repository": "sharanyasharma8/Cross-Marketplace-Price-Intelligence",
+  "source_workflow": {
+    "run_id": 48295418480,
+    "run_url": "https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480",
+    "commit_sha": "626c936d837cea4ef05d191d9cbce31b4f8baeea",
+    "branch": "account2/retrieval-resolution-hardening-v2",
+    "event": "push",
+    "conclusion": "success"
+  },
+  "original_artifact": {
+    "artifact_id": 16286186693,
+    "artifact_name": "wdc-products-pairwise-resolution-evidence",
+    "size_bytes": 1501240,
+    "downloaded_zip_sha256": "7aeee17d8dc0a3c8f72453b9490a2c3706401e7f2ef92e2c5342504266b6bd0c",
+    "preserved_without_replacement": true
+  },
+  "original_report": {
+    "path": "reports/metrics/wdc_products_pairwise_resolution.json",
+    "size_bytes": 11205203,
+    "actual_sha256": "9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5",
+    "original_manifest_recorded_sha256": "4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a",
+    "digest_matches_original_manifest": false,
+    "embedded_original_manifest_sha256": "5635cce7928a237ba9e5579051e6d21885a59a5189ca0a0b2b81eefa9ea20098",
+    "report_preserved_without_replacement": true
+  },
+  "original_manifest": {
+    "path": "artifacts/transformer/wdc_80_small/evaluation/reproducibility_manifest.json",
+    "size_bytes": 3641,
+    "actual_sha256": "5635cce7928a237ba9e5579051e6d21885a59a5189ca0a0b2b81eefa9ea20098",
+    "original_contents_preserved": true,
+    "report_sha256_field_unchanged": true
+  },
+  "sidecar_checks": {
+    "calibrator": {
+      "path": "artifacts/transformer/wdc_80_small/evaluation/calibrator.json",
+      "actual_sha256": "6763f8d719e60f6d37e56f225b5d3a5184f9a89f05e98922a0c2b305fde1fa08",
+      "matches_original_manifest": true
+    },
+    "decision_policy": {
+      "path": "artifacts/transformer/wdc_80_small/evaluation/decision_policy.json",
+      "actual_sha256": "6fbbdb703fd72f6254df4ca21342f4f8b410b7c9bc97708ef035fa7cbc4f1c0d",
+      "matches_original_manifest": true
+    }
+  },
+  "checkpoint_provenance": {
+    "source_workflow_run_id": 48116085488,
+    "source_artifact_id": 16198399535,
+    "source_artifact_zip_sha256": "eca59dc85378d7676a96fc1d6d0c1c6f95e0c9dfbc461a8830b2687a02da717b",
+    "training_run_summary_sha256": "2d09cca1510cb34a5c273638755cf0e5b5b6867bb6c447f763c246bda5be7007",
+    "resolved_backbone_revision": "12040accade4e8a0f71eabdb258fecc2e7e948be",
+    "requested_revision_in_legacy_checkpoint": null,
+    "approved_legacy_exception": "resolved commit metadata is present, but is accepted by current reuse code only after every pinned checkpoint file hash and the training summary hash verify",
+    "bi_encoder_model_state_sha256": "d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7",
+    "pairwise_scorer_model_state_sha256": "a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb",
+    "bi_encoder_checkpoint_metadata_sha256": "bb912e62019f4fb20f67d75203562205d38bc32667bdb26cc9040abf07856e9d",
+    "pairwise_scorer_checkpoint_metadata_sha256": "43e3a8f73c60561ce06e912ca512ce63c60e4c36518df5fedb83ad59da241c91",
+    "backbone_config_sha256": "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6",
+    "tokenizer_file_hashes_match_original_manifest": true,
+    "train_validation_hashes_match_approved_unseen_sources": true,
+    "historical_training_evaluation_label": "seen",
+    "test_loaded_during_historical_training": false
+  },
+  "provenance_assessment": {
+    "independently_verified": [
+      "GitHub Actions run identity, run commit and successful run conclusion",
+      "downloaded original WDC evaluation artifact size and ZIP SHA-256",
+      "actual original report bytes and SHA-256",
+      "actual original manifest bytes and SHA-256",
+      "calibrator and decision-policy sidecar bytes and their matching original manifest digests",
+      "source checkpoint artifact and checkpoint component digests recorded in the original artifact evidence"
+    ],
+    "not_independently_recomputed": [
+      "WDC archive bytes and official train, validation and test partition files were not reopened as part of this report-only audit",
+      "JSON-embedded run provenance and source-code SHA-256 claims remain claims recorded by the historical workflow artifact, not a signed attestation"
+    ],
+    "interpretation": "Historical provenance is partially corroborated, but the report-to-manifest byte-integrity contract fails. The preserved artifact cannot be promoted to reproducibility-verified acceptance."
+  },
+  "disposition": {
+    "classification": "historical_unreconciled_evidence",
+    "reproducibility_verified_acceptance": false,
+    "original_report_replaced": false,
+    "original_manifest_replaced": false,
+    "artifact_reuploaded_or_rewritten": false,
+    "training_repeated": false,
+    "calibration_refit": false,
+    "thresholds_retuned": false,
+    "held_out_test_reopened_for_reconciliation": false,
+    "held_out_test_rescored": false,
+    "reason": "The final report bytes do not match the report_sha256 recorded in the original detached manifest. The reconciled actual digest is recorded here for audit visibility only; it does not repair or replace the original evidence."
+  }
+}
