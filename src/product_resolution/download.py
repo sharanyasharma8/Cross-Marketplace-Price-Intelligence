@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import stat
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -283,29 +284,65 @@ def _validated_archive_members(
     return members
 
 
+def _expected_archive_directories(
+    members: list[tuple[zipfile.ZipInfo, str, bool]],
+) -> list[str]:
+    """Return explicit and implicit directory names required by archive members."""
+
+    directories = {name for _, name, is_directory in members if is_directory}
+    for _, name, _ in members:
+        parts = name.split("/")
+        directories.update("/".join(parts[:index]) for index in range(1, len(parts)))
+    return sorted(directories)
+
+
 def _cached_extraction_matches(
     marker_path: Path,
     target_dir: Path,
     archive_sha256: str,
     expected_files: list[str],
+    expected_directories: list[str],
 ) -> bool:
-    """Check the complete marker schema and every cached file before reuse."""
+    """Check the marker, exact tree inventory and every cached file before reuse."""
+
+    if target_dir.is_symlink() or marker_path.is_symlink() or not marker_path.is_file():
+        return False
 
     try:
         with marker_path.open("r", encoding="utf-8") as file:
-            state = json.load(file)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            state = json.load(
+                file,
+                object_pairs_hook=_unique_manifest_object,
+                parse_constant=_reject_manifest_constant,
+            )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return False
 
-    if not isinstance(state, dict) or state.get("archive_sha256") != archive_sha256:
+    required_keys = {
+        "schema_version",
+        "archive_sha256",
+        "files",
+        "directories",
+        "file_sha256",
+    }
+    if (
+        not isinstance(state, dict)
+        or set(state) != required_keys
+        or state.get("schema_version") != 2
+        or state.get("archive_sha256") != archive_sha256
+    ):
         return False
 
     names = state.get("files")
+    directories = state.get("directories")
     hashes = state.get("file_sha256")
     if (
         not isinstance(names, list)
         or any(not isinstance(name, str) for name in names)
         or names != expected_files
+        or not isinstance(directories, list)
+        or any(not isinstance(name, str) for name in directories)
+        or directories != expected_directories
         or not isinstance(hashes, dict)
         or set(hashes) != set(names)
     ):
@@ -313,6 +350,24 @@ def _cached_extraction_matches(
 
     try:
         root = target_dir.resolve(strict=True)
+        actual_files: set[str] = set()
+        actual_directories: set[str] = set()
+        for path in target_dir.rglob("*"):
+            if path.is_symlink():
+                return False
+            relative_name = path.relative_to(target_dir).as_posix()
+            if relative_name == ".extracted.json":
+                continue
+            if path.is_dir():
+                actual_directories.add(relative_name)
+            elif path.is_file():
+                actual_files.add(relative_name)
+            else:
+                return False
+
+        if actual_files != set(names) or actual_directories != set(directories):
+            return False
+
         for name in names:
             normalized, is_directory = _validated_archive_member_name(name)
             expected_hash = hashes[name]
@@ -341,26 +396,33 @@ def _cached_extraction_matches(
 
 
 def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
-    """Safely extract a ZIP after validating every path and entry type.
+    """Safely extract a ZIP and only reuse a complete, hash-verified cache.
 
-    A cached extraction is reused only when its marker enumerates the complete
-    archive file set and every extracted file still matches its recorded digest.
+    The marker is created atomically beside the extraction directory, never in
+    the archive member namespace. Cache reuse requires an exact tree inventory
+    and a SHA-256 digest for every extracted file.
     """
 
     digest = sha256_file(archive_path)
     target_dir = output_dir / archive_path.stem
     marker = target_dir / ".extracted.json"
     extraction_started = False
+    temporary_marker: Path | None = None
 
     try:
         with zipfile.ZipFile(archive_path) as archive:
             members = _validated_archive_members(archive)
             expected_files = [name for _, name, is_directory in members if not is_directory]
+            expected_directories = _expected_archive_directories(members)
 
             if (
                 not target_dir.is_symlink()
+                and target_dir.is_dir()
+                and not marker.is_symlink()
                 and marker.is_file()
-                and _cached_extraction_matches(marker, target_dir, digest, expected_files)
+                and _cached_extraction_matches(
+                    marker, target_dir, digest, expected_files, expected_directories
+                )
             ):
                 return [target_dir.joinpath(*name.split("/")) for name in expected_files]
 
@@ -369,7 +431,7 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
                 raise ValueError(f"Corrupt member {broken!r} in {archive_path}")
 
             output_dir.mkdir(parents=True, exist_ok=True)
-            if target_dir.is_symlink():
+            if target_dir.is_symlink() or (target_dir.exists() and not target_dir.is_dir()):
                 target_dir.unlink()
             elif target_dir.exists():
                 shutil.rmtree(target_dir)
@@ -388,12 +450,19 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
         file_hashes = {
             name: sha256_file(target_dir.joinpath(*name.split("/"))) for name in expected_files
         }
-        temporary_marker = marker.with_suffix(".tmp")
-        with temporary_marker.open("w", encoding="utf-8") as file:
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{target_dir.name}.extracted-",
+            suffix=".tmp",
+            dir=output_dir,
+        )
+        temporary_marker = Path(temporary_name)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
             json.dump(
                 {
+                    "schema_version": 2,
                     "archive_sha256": digest,
                     "files": expected_files,
+                    "directories": expected_directories,
                     "file_sha256": file_hashes,
                 },
                 file,
@@ -401,14 +470,20 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
                 sort_keys=True,
             )
             file.write("\n")
-        temporary_marker.replace(marker)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_marker, marker)
+        temporary_marker = None
     except Exception:
         if extraction_started:
             if target_dir.is_symlink():
                 target_dir.unlink(missing_ok=True)
-            else:
+            elif target_dir.exists():
                 shutil.rmtree(target_dir, ignore_errors=True)
         raise
+    finally:
+        if temporary_marker is not None:
+            temporary_marker.unlink(missing_ok=True)
 
     return [target_dir.joinpath(*name.split("/")) for name in expected_files]
 

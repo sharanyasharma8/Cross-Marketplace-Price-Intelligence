@@ -374,3 +374,146 @@ def test_extract_archive_rebuilds_cache_when_marker_omits_archive_members(
 
     assert [path.name for path in restored] == ["train.jsonl", "validation.jsonl"]
     assert [path.read_bytes() for path in restored] == [b"train", b"validation"]
+
+
+
+def test_archive_member_named_extracted_tmp_is_preserved_and_cache_is_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(".extracted.tmp", b"legitimate archive data")
+
+    output_dir = tmp_path / "extract"
+    extracted = extract_archive(archive_path, output_dir)
+    assert [path.name for path in extracted] == [".extracted.tmp"]
+    assert extracted[0].read_bytes() == b"legitimate archive data"
+
+    def unexpected_crc_check(_self) -> None:
+        raise AssertionError("A complete verified extraction should be reused from cache.")
+
+    monkeypatch.setattr(zipfile.ZipFile, "testzip", unexpected_crc_check)
+    cached = extract_archive(archive_path, output_dir)
+
+    assert cached == extracted
+    assert cached[0].read_bytes() == b"legitimate archive data"
+    assert (output_dir / "20pair" / ".extracted.json").is_file()
+    assert list(output_dir.glob(".20pair.extracted-*.tmp")) == []
+
+
+@pytest.mark.parametrize(
+    "members",
+    [
+        [(".extracted.tmp/", b"", None), (".extracted.tmp", b"file", None)],
+        [(".extracted.tmp", b"file", None), (".extracted.tmp/child.txt", b"child", None)],
+        [(".extracted.tmp/child.txt", b"child", None), (".extracted.tmp", b"file", None)],
+    ],
+)
+def test_archive_rejects_file_directory_collision_at_extracted_tmp(
+    tmp_path: Path, members: list[tuple[str, bytes, int | None]]
+) -> None:
+    archive_path = _write_archive(tmp_path, members)
+
+    with pytest.raises(ValueError, match="File/directory path conflict"):
+        extract_archive(archive_path, tmp_path / "extract")
+
+
+@pytest.mark.parametrize(
+    "members",
+    [
+        [(".extracted.tmp", b"first", None), (".EXTRACTED.TMP", b"second", None)],
+        [("café/item.txt", b"first", None), ("cafe\u0301/item.txt", b"second", None)],
+    ],
+)
+def test_archive_rejects_casefold_and_unicode_normalization_collisions(
+    tmp_path: Path, members: list[tuple[str, bytes, int | None]]
+) -> None:
+    archive_path = _write_archive(tmp_path, members)
+
+    with pytest.raises(
+        ValueError, match="Duplicate or colliding|Portable path collision"
+    ):
+        extract_archive(archive_path, tmp_path / "extract")
+
+
+def test_cache_rebuilds_when_unexpected_file_is_present(tmp_path: Path) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"expected")
+
+    output_dir = tmp_path / "extract"
+    extracted = extract_archive(archive_path, output_dir)
+    unexpected = output_dir / "20pair" / "unexpected.txt"
+    unexpected.write_bytes(b"not in archive")
+
+    rebuilt = extract_archive(archive_path, output_dir)
+
+    assert rebuilt == extracted
+    assert rebuilt[0].read_bytes() == b"expected"
+    assert not unexpected.exists()
+
+
+def test_cache_rebuilds_when_marker_has_duplicate_json_keys(tmp_path: Path) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"expected")
+
+    extracted = extract_archive(archive_path, tmp_path / "extract")
+    marker_path = extracted[0].parent / ".extracted.json"
+    marker_path.write_text(
+        '{"schema_version":2,"archive_sha256":"bad",'
+        '"archive_sha256":"also-bad","files":[],"directories":[],'
+        '"file_sha256":{}}',
+        encoding="utf-8",
+    )
+
+    rebuilt = extract_archive(archive_path, tmp_path / "extract")
+
+    assert rebuilt[0].read_bytes() == b"expected"
+
+
+def test_cache_rebuilds_when_extraction_contains_symlink(tmp_path: Path) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("train.jsonl", b"expected")
+
+    output_dir = tmp_path / "extract"
+    extracted = extract_archive(archive_path, output_dir)
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"outside")
+    link = extracted[0].parent / "unexpected-link"
+    link.symlink_to(outside)
+
+    rebuilt = extract_archive(archive_path, output_dir)
+
+    assert rebuilt[0].read_bytes() == b"expected"
+    assert outside.read_bytes() == b"outside"
+    assert not link.exists()
+
+
+def test_failed_partial_extraction_removes_incomplete_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive_path = tmp_path / "20pair.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("first.txt", b"first")
+        archive.writestr("second.txt", b"second")
+
+    output_dir = tmp_path / "extract"
+    original_copy = download.shutil.copyfileobj
+    calls = 0
+
+    def fail_on_second_copy(source, destination, length=0):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated interrupted extraction")
+        return original_copy(source, destination, length)
+
+    monkeypatch.setattr(download.shutil, "copyfileobj", fail_on_second_copy)
+
+    with pytest.raises(OSError, match="simulated interrupted"):
+        extract_archive(archive_path, output_dir)
+
+    assert not (output_dir / "20pair").exists()
+    assert list(output_dir.glob(".20pair.extracted-*.tmp")) == []
