@@ -251,7 +251,7 @@ def test_detached_manifest_rejects_report_bytes_changed_after_finalization(tmp_p
         verify_report_manifest(report_path, manifest_path)
 
 
-def test_wdc_workflow_provenance_precedes_final_report_and_never_rewrites() -> None:
+def test_wdc_workflow_provenance_precedes_report_and_no_later_write() -> None:
     workflow_path = (
         Path(__file__).resolve().parents[1]
         / ".github"
