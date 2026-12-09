@@ -9,8 +9,8 @@ import os
 import re
 import shutil
 import stat
-import unicodedata
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import zipfile
@@ -208,7 +208,9 @@ def _validated_archive_member_name(filename: str) -> tuple[str, bool]:
     for part in parts:
         if (
             part.endswith((".", " "))
-            or any(ord(character) < 32 or character in invalid_windows_characters for character in part)
+            or any(
+                ord(character) < 32 or character in invalid_windows_characters for character in part
+            )
         ):
             raise ValueError(f"Non-portable path in archive: {filename!r}")
         device_stem = part.split(".", maxsplit=1)[0].upper()
