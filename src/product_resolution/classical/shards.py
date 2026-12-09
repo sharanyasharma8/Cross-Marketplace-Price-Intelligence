@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from product_resolution.classical.exact import RULE_NAMES
 from product_resolution.classical.runner import (
@@ -19,7 +19,7 @@ from product_resolution.classical.runner import (
     run_variant,
     select_benchmark_configs,
 )
-from product_resolution.schema import BenchmarkConfig
+from product_resolution.schema import BenchmarkConfig, SplitName
 from product_resolution.validation import raise_for_errors, validate_splits
 
 EXPECTED_MODELS = {
@@ -59,7 +59,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _json_file_matches(path: Path, expected: Any) -> bool:
     try:
-        return json.loads(path.read_text(encoding="utf-8")) == expected
+        return bool(json.loads(path.read_text(encoding="utf-8")) == expected)
     except (OSError, json.JSONDecodeError):
         return False
 
@@ -327,7 +327,7 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
             prediction_rows = _prediction_file_count(model_dir / "predictions.jsonl")
             if prediction_rows != expected_rows:
                 missing.append(str(model_dir / "predictions.jsonl") + " (row count mismatch)")
-            required = (
+            model_required = (
                 "model.joblib",
                 "predictions.jsonl",
                 "metrics.json",
@@ -344,7 +344,7 @@ def _required_cell_outputs(cell_dir: Path, result: dict[str, Any]) -> list[str]:
             )
             missing.extend(
                 str(model_dir / filename)
-                for filename in required
+                for filename in model_required
                 if not (model_dir / filename).is_file()
             )
             if (
@@ -503,7 +503,7 @@ def run_benchmark_cell(
         ("validation", validation),
         ("test", test),
     ):
-        _validate_split(rows, config, split_name)
+        _validate_split(rows, config, cast(SplitName, split_name))
     raise_for_errors(validate_splits(train, validation, test, "unseen"))
 
     observed = _source_metadata(train, validation, test)
@@ -578,8 +578,8 @@ def aggregate_shards(
     for manifest_path in sorted(shard_root.glob("*/cell_manifest.json")):
         cell_dir = manifest_path.parent
         try:
-            manifest = _read_json(manifest_path)
-            variant = str(manifest.get("variant", cell_dir.name))
+            cell_manifest = _read_json(manifest_path)
+            variant = str(cell_manifest.get("variant", cell_dir.name))
         except (OSError, json.JSONDecodeError, ValueError):
             invalid[cell_dir.name] = ["cell manifest cannot be read"]
             continue

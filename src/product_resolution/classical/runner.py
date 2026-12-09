@@ -1019,7 +1019,7 @@ def run_variant(
                 c_values,
                 word_ngram_range,
                 character_ngram_range,
-                feature_mode=feature_mode,
+                feature_mode=cast(Literal["word", "character"], feature_mode),
                 class_weight=tfidf_settings.get("class_weight", "balanced"),
             )
             fitted_models.append((model_name, tfidf_model, seed, time.perf_counter() - fit_started))

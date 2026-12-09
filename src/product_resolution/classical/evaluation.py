@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 from sklearn.metrics import (
@@ -25,6 +25,13 @@ from product_resolution.classical.normalization import (
 )
 from product_resolution.classical.structured import original_values
 from product_resolution.schema import PairwiseExample
+
+class RepresentativeErrors(TypedDict):
+    selection_policy: str
+    human_review_required: bool
+    highest_confidence_false_positives: list[dict[str, Any]]
+    lowest_score_false_negatives: list[dict[str, Any]]
+
 
 
 def _validated_arrays(labels: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -162,7 +169,7 @@ def error_examples(
 
 def representative_errors(
     errors: list[dict[str, Any]], limit_per_type: int = 10
-) -> dict[str, list[dict[str, Any]]]:
+) -> RepresentativeErrors:
     """Select bounded high-confidence examples for human review, not adjudication."""
     if limit_per_type < 0:
         raise ValueError("limit_per_type must be non-negative")
