@@ -485,11 +485,7 @@ def _summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
         ("test_milliseconds_per_pair", "test_milliseconds_per_pair"),
         ("test_pairs_per_second", "test_pairs_per_second"),
     ):
-        values = [
-            float(run[run_key])
-            for run in runs
-            if run.get(run_key) is not None
-        ]
+        values = [float(run[run_key]) for run in runs if run.get(run_key) is not None]
         summary[timing_name] = {
             "mean": float(np.mean(values)) if values else None,
             "std": float(np.std(values, ddof=1)) if len(values) > 1 else (0.0 if values else None),
@@ -678,9 +674,7 @@ def _render_comparison_report(
         for model_name, model_result in result["models"].items():
             summary = model_result["summary"]
             timing_cells = [
-                _format_metric(
-                    summary[key]["mean"], summary[key]["std"]
-                )
+                _format_metric(summary[key]["mean"], summary[key]["std"])
                 for key in (
                     "fit_seconds",
                     "inference_seconds",
@@ -1032,9 +1026,7 @@ def run_variant(
                 feature_mode=feature_mode,
                 class_weight=tfidf_settings.get("class_weight", "balanced"),
             )
-            fitted_models.append(
-                (model_name, tfidf_model, seed, time.perf_counter() - fit_started)
-            )
+            fitted_models.append((model_name, tfidf_model, seed, time.perf_counter() - fit_started))
 
         rf_settings = model_config.get("random_forest", {})
         rf_candidates = tuple(rf_settings["candidates"]) if "candidates" in rf_settings else None

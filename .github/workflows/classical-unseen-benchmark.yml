@@ -96,7 +96,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: reports/results/classical_unseen_shards/${{ matrix.variant }}
-          key: classical-unseen-cell-${{ matrix.variant }}-${{ hashFiles('config/classical_baselines.json', 'src/product_resolution/classical/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py', 'src/product_resolution/download.py', 'src/product_resolution/loader.py', 'src/product_resolution/validation.py') }}
+          key: classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}
+          restore-keys: |
+            classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}-
 
       - name: Download and verify the official WDC archives
         run: |
@@ -114,7 +116,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: reports/results/classical_unseen_shards/${{ matrix.variant }}
-          key: classical-unseen-cell-${{ matrix.variant }}-${{ hashFiles('config/classical_baselines.json', 'src/product_resolution/classical/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py', 'src/product_resolution/download.py', 'src/product_resolution/loader.py', 'src/product_resolution/validation.py') }}
+          key: classical-unseen-cell-v2-${{ matrix.variant }}-${{ hashFiles('uv.lock', 'requirements-runtime.lock', 'config/classical_baselines.json', 'src/product_resolution/**', 'scripts/run_classical_benchmark_cell.py', 'scripts/download_wdc.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload complete cell evidence
         if: always()

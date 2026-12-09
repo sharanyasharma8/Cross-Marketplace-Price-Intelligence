@@ -42,16 +42,12 @@ def main() -> None:
         for item in configs
     }
     if args.variant not in by_name:
-        parser.error(
-            f"--variant must be one of the nine approved unseen cells: {sorted(by_name)}"
-        )
+        parser.error(f"--variant must be one of the nine approved unseen cells: {sorted(by_name)}")
 
     config = by_name[args.variant]
     archive_evidence = verify_approved_unseen_provenance(args.data_dir, configs)
 
-    def load_split(
-        selected_config: BenchmarkConfig, split: SplitName
-    ) -> list[PairwiseExample]:
+    def load_split(selected_config: BenchmarkConfig, split: SplitName) -> list[PairwiseExample]:
         rows = load_benchmark_split(args.data_dir, selected_config, split)
         if not all(isinstance(row, PairwiseExample) for row in rows):
             raise TypeError(f"Expected pairwise records for {selected_config}, split={split}")

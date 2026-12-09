@@ -73,9 +73,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
             "source_sha256", []
         ):
             reasons.append(f"{split_name} partition SHA-256 is missing or inconsistent")
-        if not partition.get("path") or partition.get("path") not in source.get(
-            "source_files", []
-        ):
+        if not partition.get("path") or partition.get("path") not in source.get("source_files", []):
             reasons.append(f"{split_name} partition path is missing or inconsistent")
         if int(partition.get("rows", -1)) != int(source.get("rows", -2)):
             reasons.append(f"{split_name} partition row count is inconsistent")
@@ -84,14 +82,8 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
     if set(exact) != set(RULE_NAMES):
         reasons.append("exact-match result set is incomplete")
     for rule, entry in exact.items():
-        reasons.extend(
-            metric_errors(
-                entry.get("validation"), f"{variant} exact:{rule} validation"
-            )
-        )
-        reasons.extend(
-            metric_errors(entry.get("test"), f"{variant} exact:{rule} test")
-        )
+        reasons.extend(metric_errors(entry.get("validation"), f"{variant} exact:{rule} validation"))
+        reasons.extend(metric_errors(entry.get("test"), f"{variant} exact:{rule} test"))
         for filename in (
             "predictions.jsonl",
             "metrics.json",
@@ -126,11 +118,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
                     f"{variant} {model_name} seed {seed} validation",
                 )
             )
-            reasons.extend(
-                metric_errors(
-                    run.get("test"), f"{variant} {model_name} seed {seed} test"
-                )
-            )
+            reasons.extend(metric_errors(run.get("test"), f"{variant} {model_name} seed {seed} test"))
             if not isinstance(run.get("error_examples"), list):
                 reasons.append(f"{model_name} seed {seed} error examples are missing")
             model_dir = cell_dir / model_name / f"seed_{seed}"
@@ -177,10 +165,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         "models": sorted(models),
         "archive_name": archive_name,
         "archive_sha256": archive.get("sha256"),
-        "partition_sha256": {
-            name: partitions.get(name, {}).get("sha256")
-            for name in ("train", "validation", "test")
-        },
+        "partition_sha256": {name: partitions.get(name, {}).get("sha256") for name in ("train", "validation", "test")},
         "error_example_counts": {
             name: {
                 "false_positive": sum(

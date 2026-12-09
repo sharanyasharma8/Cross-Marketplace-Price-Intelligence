@@ -14,13 +14,6 @@ on:
         description: Completed empirical workflow run ID to inspect
         required: true
         type: string
-  push:
-    branches:
-      - evaluation/classical-baselines-audit
-    paths:
-      - ".github/workflows/classical-artifact-review.yml"
-      - "scripts/inspect_classical_artifact.py"
-      - "src/product_resolution/classical/shards.py"
 
 permissions:
   actions: read
@@ -36,7 +29,7 @@ jobs:
         with:
           ref: evaluation/classical-baselines-audit
 
-      - name: Resolve completed run ID
+      - name: Resolve and validate completed run ID
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,27 +46,42 @@ jobs:
             workflow_dispatch)
               run_id="$INPUT_RUN_ID"
               ;;
-            push)
-              # One-time bootstrap audit of the exact previously cancelled run
-              # and artifact requested for this review. Later runs are handled
-              # by workflow_run, and arbitrary historical runs use dispatch.
-              run_id="48143529296"
-              ;;
             *)
               echo "Unsupported review event: $EVENT_NAME" >&2
               exit 2
               ;;
           esac
           test -n "$run_id"
-          gh api "repos/$GH_REPOSITORY/actions/runs/$run_id"             --jq '{id: .id, status: .status, conclusion: .conclusion, head_sha: .head_sha, head_branch: .head_branch}'
+          run_json="$(gh api "repos/$GH_REPOSITORY/actions/runs/$run_id")"
+          status="$(jq -r '.status // ""' <<<"$run_json")"
+          workflow_name="$(jq -r '.name // ""' <<<"$run_json")"
+          head_branch="$(jq -r '.head_branch // ""' <<<"$run_json")"
+          head_sha="$(jq -r '.head_sha // ""' <<<"$run_json")"
+          if [[ "$status" != "completed" ]]; then
+            echo "Run $run_id is not completed (status=$status)" >&2
+            exit 2
+          fi
+          if [[ "$workflow_name" != "Classical unseen WDC empirical baseline" ]]; then
+            echo "Run $run_id belongs to unexpected workflow: $workflow_name" >&2
+            exit 2
+          fi
+          if [[ "$head_branch" != "evaluation/classical-baselines-audit" ]]; then
+            echo "Run $run_id belongs to unexpected branch: $head_branch" >&2
+            exit 2
+          fi
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Reviewed source run $run_id at $head_sha"
 
       - name: Download all artifacts from the completed run
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh run download "${{ steps.target.outputs.run_id }}"             --repo ${{ github.repository }}             --dir artifact-review
+          gh run download "${{ steps.target.outputs.run_id }}" \
+            --repo "$GH_REPOSITORY" \
+            --dir artifact-review
           find artifact-review -maxdepth 4 -type f -print | sort | head -n 250
 
       - name: Install audit runtime
@@ -85,7 +93,10 @@ jobs:
         env:
           PYTHONPATH: src
         run: |
-          python scripts/inspect_classical_artifact.py             --artifact-root artifact-review             --run-id "${{ steps.target.outputs.run_id }}"             --output artifact-audit/classical-artifact-audit.json
+          python scripts/inspect_classical_artifact.py \
+            --artifact-root artifact-review \
+            --run-id "${{ steps.target.outputs.run_id }}" \
+            --output artifact-audit/classical-artifact-audit.json
 
       - name: Upload audit disposition
         if: always()

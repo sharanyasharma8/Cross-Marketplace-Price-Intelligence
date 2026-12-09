@@ -437,21 +437,14 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
     ).exists()
     assert (variant_dir / "word_tfidf" / "seed_42" / "model.joblib").exists()
     assert (variant_dir / "character_tfidf" / "seed_42" / "model.joblib").exists()
-    assert (
-        variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png"
-    ).exists()
+    assert (variant_dir / "xgboost" / "seed_42" / "precision_recall_curve.png").exists()
     for model_name in result["models"]:
         run = result["models"][model_name]["runs"][0]
         assert run["timing"]["fit_seconds_including_validation_selection"] >= 0
         assert run["timing"]["test_inference_seconds"] >= 0
         assert run["test_milliseconds_per_pair"] >= 0
         assert run["test_pairs_per_second"] is None or run["test_pairs_per_second"] >= 0
-        assert (
-            variant_dir
-            / model_name
-            / "seed_42"
-            / "representative_errors_for_manual_review.json"
-        ).exists()
+        assert (variant_dir / model_name / "seed_42" / "representative_errors_for_manual_review.json").exists()
         assert (variant_dir / model_name / "seed_42" / "timing.json").exists()
     with (variant_dir / "word_tfidf" / "seed_42" / "predictions.jsonl").open() as stream:
         assert len([json.loads(line) for line in stream]) == len(test)
@@ -1005,9 +998,7 @@ def _write_shard_fixture(cell_dir: Path) -> None:
 
     result = _shard_contract_result()
     cell_dir.mkdir(parents=True, exist_ok=True)
-    (cell_dir / "variant_results.json").write_text(
-        json.dumps(result, indent=2), encoding="utf-8"
-    )
+    (cell_dir / "variant_results.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (cell_dir / "variant_progress.json").write_text(
         json.dumps(
             {

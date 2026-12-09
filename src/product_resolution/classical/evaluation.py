@@ -160,7 +160,6 @@ def error_examples(
     return results
 
 
-
 def representative_errors(
     errors: list[dict[str, Any]], limit_per_type: int = 10
 ) -> dict[str, list[dict[str, Any]]]:

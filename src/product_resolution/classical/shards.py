@@ -36,9 +36,9 @@ EXPECTED_ARCHIVES = {
 
 
 def _canonical_sha256(value: Any) -> str:
-    encoded = json.dumps(
-        value, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -176,10 +176,7 @@ def validate_variant_result(
     source_hashes = implementation.get("source_file_sha256", {})
     if not isinstance(source_hashes, dict) or not source_hashes:
         errors.append("implementation source-file provenance is missing")
-    elif any(
-        not isinstance(digest, str) or len(digest) != 64
-        for digest in source_hashes.values()
-    ):
+    elif any(not isinstance(digest, str) or len(digest) != 64 for digest in source_hashes.values()):
         errors.append("implementation source-file provenance contains invalid SHA-256 values")
     if not implementation.get("package_versions"):
         errors.append("implementation dependency versions are missing")
@@ -435,9 +432,7 @@ def verify_cell_directory(
     except (OSError, json.JSONDecodeError, ValueError) as error:
         return False, [f"cell JSON cannot be read: {error}"], None
     if manifest.get("schema_version") != 1 or manifest.get("status") != "complete":
-        errors.append(
-            "cell manifest schema/status is not complete"
-        )
+        errors.append("cell manifest schema/status is not complete")
     expected_signature = manifest.get("artifact_signature")
     signature_payload = {
         key: value
@@ -445,9 +440,7 @@ def verify_cell_directory(
         if key != "artifact_signature"
     }
     if expected_signature != _canonical_sha256(signature_payload):
-        errors.append(
-            "cell manifest signature is invalid"
-        )
+        errors.append("cell manifest signature is invalid")
     if result.get("run_signature") != manifest.get("run_signature"):
         errors.append("cell and variant run signatures differ")
     if manifest.get("variant") != _variant_name_from_result(result):
@@ -664,9 +657,7 @@ def aggregate_shards(
             "xgboost_results.json",
         ):
             (output_root / stale_name).unlink(missing_ok=True)
-        (report_path or output_root / "CLASSICAL_UNSEEN_RESULTS.md").unlink(
-            missing_ok=True
-        )
+        (report_path or output_root / "CLASSICAL_UNSEEN_RESULTS.md").unlink(missing_ok=True)
         return manifest
 
     aggregate_names = {
