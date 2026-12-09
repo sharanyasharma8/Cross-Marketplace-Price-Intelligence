@@ -54,9 +54,10 @@ jobs:
               run_id="$INPUT_RUN_ID"
               ;;
             push)
-              # The new workflow version is invoked by this commit. Resolve the
-              # latest already-completed empirical run immediately; never poll.
-              run_id="$(gh api "repos/$GH_REPOSITORY/actions/workflows/classical-unseen-benchmark.yml/runs?branch=evaluation/classical-baselines-audit&status=completed&per_page=20" --jq '.workflow_runs[0].id')"
+              # One-time bootstrap audit of the exact previously cancelled run
+              # and artifact requested for this review. Later runs are handled
+              # by workflow_run, and arbitrary historical runs use dispatch.
+              run_id="48143529296"
               ;;
             *)
               echo "Unsupported review event: $EVENT_NAME" >&2
