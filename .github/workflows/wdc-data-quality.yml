@@ -1,0 +1,105 @@
+name: WDC data quality
+
+on:
+  push:
+    branches:
+      - integration/account1-data-quality
+    paths:
+      - .github/workflows/wdc-data-quality.yml
+      - scripts/download_wdc.py
+      - scripts/profile_wdc.py
+      - src/product_resolution/**
+      - docs/DATA_CONTRACT.md
+  workflow_dispatch:
+    inputs:
+      task:
+        description: WDC benchmark task
+        type: choice
+        required: true
+        default: pairwise
+        options:
+          - pairwise
+          - multiclass
+      corner_case_percent:
+        description: WDC corner-case percentage
+        type: choice
+        required: true
+        default: "80"
+        options:
+          - "20"
+          - "50"
+          - "80"
+      development_size:
+        description: Development partition size
+        type: choice
+        required: true
+        default: small
+        options:
+          - small
+          - medium
+          - large
+      evaluation:
+        description: Test evaluation population
+        type: choice
+        required: true
+        default: unseen
+        options:
+          - seen
+          - half-seen
+          - unseen
+
+permissions:
+  contents: read
+
+jobs:
+  data-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WDC_TASK: ${{ github.event.inputs.task || 'pairwise' }}
+      WDC_CORNER_CASE_PERCENT: ${{ github.event.inputs.corner_case_percent || '80' }}
+      WDC_DEVELOPMENT_SIZE: ${{ github.event.inputs.development_size || 'small' }}
+      WDC_EVALUATION: ${{ github.event.inputs.evaluation || 'unseen' }}
+      REPORT_DIR: reports/data-quality/wdc-${{ github.event.inputs.corner_case_percent || '80' }}-${{ github.event.inputs.task || 'pairwise' }}-${{ github.event.inputs.development_size || 'small' }}-${{ github.event.inputs.evaluation || 'unseen' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install project
+        run: uv sync --locked --no-dev
+
+      - name: Download official WDC archive
+        run: |
+          if [ "$WDC_TASK" = "multiclass" ]; then
+            task_suffix="multi"
+          else
+            task_suffix="pair"
+          fi
+          uv run --no-sync python scripts/download_wdc.py \
+            --dataset "${WDC_CORNER_CASE_PERCENT}${task_suffix}" \
+            --data-dir data/raw/wdc-products
+
+      - name: Validate and profile all official partitions
+        run: |
+          uv run --no-sync python scripts/profile_wdc.py \
+            --data-dir data/raw/wdc-products/extracted \
+            --task "$WDC_TASK" \
+            --corner-case-percent "$WDC_CORNER_CASE_PERCENT" \
+            --development-size "$WDC_DEVELOPMENT_SIZE" \
+            --evaluation "$WDC_EVALUATION" \
+            --output-dir "$REPORT_DIR"
+
+      - name: Upload data-quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-data-quality-report-${{ github.run_number }}
+          path: reports/data-quality/
+          if-no-files-found: warn
+          retention-days: 14

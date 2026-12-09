@@ -107,15 +107,21 @@ def validate_split_overlap(
     train: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     other: Sequence[PairwiseExample] | Sequence[MulticlassExample],
     other_name: str,
+    train_name: str = "train",
 ) -> list[str]:
-    """Check offer, pair-ID, and unordered pair disjointness across two splits."""
+    """Check offer/pair disjointness; same product entities may span splits.
+
+    WDC seen and half-seen evaluations deliberately share entity IDs between
+    development and test. Only repeated offer IDs, pair IDs, or unordered pairs
+    are leakage checks here; evaluation mode validates the entity-membership ratio.
+    """
 
     errors: list[str] = []
     train_ids = {offer.offer_id for offer in _offers(train)}
     other_ids = {offer.offer_id for offer in _offers(other)}
     overlap = train_ids & other_ids
     if overlap:
-        errors.append(f"train/{other_name} offer overlap: {sorted(overlap)[:5]}")
+        errors.append(f"{train_name}/{other_name} offer overlap: {sorted(overlap)[:5]}")
     if (
         train
         and other
@@ -126,7 +132,7 @@ def validate_split_overlap(
         other_pairs = {row.pair_id for row in other if isinstance(row, PairwiseExample)}
         shared = train_pairs & other_pairs
         if shared:
-            errors.append(f"train/{other_name} pair_id overlap: {sorted(shared)[:5]}")
+            errors.append(f"{train_name}/{other_name} pair_id overlap: {sorted(shared)[:5]}")
         train_keys = {
             tuple(sorted((row.left.offer_id, row.right.offer_id)))
             for row in train
@@ -138,7 +144,9 @@ def validate_split_overlap(
             if isinstance(row, PairwiseExample)
         }
         if train_keys & other_keys:
-            errors.append(f"train/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}")
+            errors.append(
+                f"{train_name}/{other_name} pair overlap: {list(train_keys & other_keys)[:5]}"
+            )
     return errors
 
 
@@ -220,6 +228,7 @@ def validate_splits(
     reference_rows = next((rows for _, rows in partitions if rows), [])
     reference_config = reference_rows[0].metadata.config if reference_rows else None
     reference_pairwise = isinstance(reference_rows[0], PairwiseExample) if reference_rows else None
+    expected_task = "pairwise" if reference_pairwise else "multiclass" if reference_rows else None
     for expected_split, rows in partitions:
         if not rows:
             errors.append(f"{expected_split} split is empty")
@@ -231,6 +240,16 @@ def validate_splits(
                 errors.append(f"{expected_split} split mixes pairwise and multiclass records")
             if reference_config is not None and row.metadata.config != reference_config:
                 errors.append(f"{expected_split} split uses a different benchmark configuration")
+            if expected_task is not None and row.metadata.config.task != expected_task:
+                errors.append(
+                    f"{expected_split} row configuration task is {row.metadata.config.task}, "
+                    f"expected {expected_task}"
+                )
+            if (
+                not isinstance(row.metadata.source_file, str)
+                or not row.metadata.source_file.strip()
+            ):
+                errors.append(f"{expected_split} row has an empty source file")
             if row.metadata.split != expected_split:
                 errors.append(
                     f"row metadata split is {row.metadata.split}, expected {expected_split}"
@@ -245,7 +264,7 @@ def validate_splits(
             errors.extend(f"{expected_split}: {error}" for error in validate_multiclass(multi_rows))
     errors.extend(validate_split_overlap(train, validation, "validation"))
     errors.extend(validate_split_overlap(train, test, "test"))
-    errors.extend(validate_split_overlap(validation, test, "test"))
+    errors.extend(validate_split_overlap(validation, test, "test", train_name="validation"))
     errors.extend(validate_evaluation_config(train, test, evaluation, validation))
     return errors
 

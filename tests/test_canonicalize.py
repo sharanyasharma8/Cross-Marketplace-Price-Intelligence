@@ -58,3 +58,14 @@ def test_identity_offer_features_have_no_price_or_currency_attributes() -> None:
     features = offer_to_features(offer)
     assert not hasattr(features, "price")
     assert not hasattr(features, "price_currency")
+
+
+def test_clean_text_does_not_leak_after_mismatched_hidden_tag() -> None:
+    value = "<script>secret</style>still secret</script>visible"
+    cleaned = clean_text(value)
+    assert "secret" not in cleaned
+    assert "visible" in cleaned
+
+
+def test_clean_text_preserves_markup_written_as_html_entities() -> None:
+    assert clean_text("&lt;b&gt;Phone&lt;/b&gt;") == "<b>Phone</b>"

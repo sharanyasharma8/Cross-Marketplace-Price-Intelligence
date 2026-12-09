@@ -31,6 +31,23 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate object keys instead of silently keeping the final value."""
+
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    """Reject non-standard NaN and Infinity tokens accepted by Python's JSON parser."""
+
+    raise ValueError(f"Non-standard JSON numeric constant: {value}")
+
+
 def _read_rows(file: TextIO, path: Path) -> list[dict[str, Any]]:
     first = ""
     while not first:
@@ -41,14 +58,18 @@ def _read_rows(file: TextIO, path: Path) -> list[dict[str, Any]]:
             first = char
     file.seek(0)
     if first == "[":
-        data = json.load(file)
+        data = json.load(
+            file, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant
+        )
         if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
             raise ValueError(f"Expected a JSON array of objects: {path}")
         return data
     rows: list[dict[str, Any]] = []
     for number, line in enumerate(file, start=1):
         if line.strip():
-            row = json.loads(line)
+            row = json.loads(
+                line, object_pairs_hook=_unique_json_object, parse_constant=_reject_json_constant
+            )
             if not isinstance(row, dict):
                 raise ValueError(f"Expected a JSON object at {path}:{number}")
             rows.append(row)
@@ -75,23 +96,29 @@ def _as_text(value: Any) -> str | None:
     return None if value is None else str(value)
 
 
+def _as_identifier(value: Any, name: str, path: Path, index: int) -> str:
+    """Preserve string/integer identifiers while rejecting null, blank and boolean IDs."""
+
+    if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).strip():
+        raise ValueError(f"{name} must be a non-empty string or integer in {path}, row {index}")
+    return str(value)
+
+
 def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     names = tuple(f"{name}{suffix}" for name in ("id", *OFFER_FIELDS))
     _required(row, names, path, index)
-    offer_id = row[f"id{suffix}"]
-    entity_id = row[f"cluster_id{suffix}"]
-    if offer_id is None or entity_id is None:
-        raise ValueError(f"Offer id and cluster_id cannot be null in {path}, row {index}")
+    offer_id = _as_identifier(row[f"id{suffix}"], f"id{suffix}", path, index)
+    entity_id = _as_identifier(row[f"cluster_id{suffix}"], f"cluster_id{suffix}", path, index)
     offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
     raw = {key[: -len(suffix)] if suffix else key: row[key] for key in offer_keys}
     return Offer(
-        offer_id=str(offer_id),
+        offer_id=offer_id,
         brand=_as_text(row[f"brand{suffix}"]),
         title=_as_text(row[f"title{suffix}"]),
         description=_as_text(row[f"description{suffix}"]),
         price=_as_text(row[f"price{suffix}"]),
         price_currency=_as_text(row[f"priceCurrency{suffix}"]),
-        product_entity_id=str(entity_id),
+        product_entity_id=entity_id,
         source_fields=raw,
     )
 
@@ -106,6 +133,7 @@ def load_pairwise(path: Path, config: BenchmarkConfig, split: SplitName) -> list
     examples: list[PairwiseExample] = []
     for index, row in enumerate(rows, start=1):
         _required(row, ("pair_id", "label", "is_hard_negative"), path, index)
+        pair_id = _as_identifier(row["pair_id"], "pair_id", path, index)
         left = _offer(row, "_left", path, index)
         right = _offer(row, "_right", path, index)
         label = row["label"]
@@ -115,7 +143,7 @@ def load_pairwise(path: Path, config: BenchmarkConfig, split: SplitName) -> list
         if not isinstance(hard, bool):
             raise ValueError(f"is_hard_negative must be boolean at {path}, row {index}")
         examples.append(
-            PairwiseExample(str(row["pair_id"]), left, right, int(label), hard, metadata, dict(row))
+            PairwiseExample(pair_id, left, right, int(label), hard, metadata, dict(row))
         )
     return examples
 

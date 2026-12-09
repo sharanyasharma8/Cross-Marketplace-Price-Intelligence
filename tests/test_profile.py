@@ -25,7 +25,11 @@ def test_profile_reports_measured_pairwise_counts() -> None:
     assert result["distinct_offer_count"] == 4
     assert result["positive_count"] == 1
     assert result["negative_count"] == 1
-    assert result["hard_negative_distribution"] == {False: 1, True: 1}
+    assert result["hard_negative_distribution"] == {"false": 1, "true": 1}
+    assert result["negative_sampling_distribution"] == {
+        "hard_negative": 1,
+        "random_negative": 0,
+    }
 
 
 def test_profile_writes_json_and_markdown(tmp_path: Path) -> None:
@@ -71,5 +75,5 @@ def test_multiclass_profile_reports_unseen_distribution() -> None:
     ]
     profile = profile_dataset(rows)
     assert profile["class_distribution"] == {"p1": 1, "p2": 1}
-    assert profile["unseen_distribution"] == {False: 1, True: 1}
+    assert profile["unseen_distribution"] == {"false": 1, "true": 1}
     assert "hard_negative_distribution" not in profile

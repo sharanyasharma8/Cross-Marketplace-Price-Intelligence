@@ -38,11 +38,32 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _unique_manifest_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate JSON keys in the local provenance manifest."""
+
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate manifest key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_manifest_constant(value: str) -> None:
+    """Reject non-standard NaN and Infinity values in the manifest."""
+
+    raise ValueError(f"Non-standard manifest numeric constant: {value}")
+
+
 def _manifest(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"source": "WDC Products", "archives": {}}
     with path.open("r", encoding="utf-8") as file:
-        value = json.load(file)
+        value = json.load(
+            file,
+            object_pairs_hook=_unique_manifest_object,
+            parse_constant=_reject_manifest_constant,
+        )
     if not isinstance(value, dict) or not isinstance(value.get("archives"), dict):
         raise ValueError(f"Invalid dataset download manifest: {path}")
     return value
@@ -82,26 +103,35 @@ def download_archive(
     partial = data_dir / f"{dataset_name}.zip.part"
     manifest_path = data_dir / "download_manifest.json"
     manifest = _manifest(manifest_path)
-    recorded = manifest["archives"].get(dataset_name, {})
+    recorded_value = manifest["archives"].get(dataset_name, {})
+    recorded = recorded_value if isinstance(recorded_value, dict) else {}
 
     if destination.exists() and _valid_zip(destination):
         digest = sha256_file(destination)
-        if recorded.get("sha256") == digest:
-            return destination
-        retrieved_at = (
-            recorded.get("retrieved_at")
-            if recorded.get("sha256") == digest
-            else datetime.fromtimestamp(destination.stat().st_mtime, UTC).isoformat()
+        size_bytes = destination.stat().st_size
+        retrieved_at = recorded.get("retrieved_at")
+        try:
+            if not isinstance(retrieved_at, str):
+                raise ValueError("Missing or invalid retrieval timestamp")
+            timestamp = datetime.fromisoformat(retrieved_at)
+            has_timezone = timestamp.tzinfo is not None
+        except ValueError:
+            has_timezone = False
+        provenance_matches = (
+            recorded.get("url") == url
+            and recorded.get("sha256") == digest
+            and recorded.get("size_bytes") == size_bytes
+            and recorded.get("integrity_check") == "zip_crc_and_local_sha256"
+            and has_timezone
         )
-        manifest["archives"][dataset_name] = {
-            "url": url,
-            "retrieved_at": retrieved_at,
-            "sha256": digest,
-            "size_bytes": destination.stat().st_size,
-            "integrity_check": "zip_crc_and_local_sha256",
-        }
-        _save_manifest(manifest_path, manifest)
-        return destination
+        if provenance_matches:
+            return destination
+        LOGGER.warning(
+            "Existing %s archive has no matching download provenance; replacing it "
+            "with a fresh download from the official source",
+            dataset_name,
+        )
+        destination.unlink()
 
     if destination.exists():
         destination.unlink()
@@ -186,10 +216,22 @@ def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
             broken = archive.testzip()
             if broken:
                 raise ValueError(f"Corrupt member {broken!r} in {archive_path}")
+            seen_members: set[str] = set()
             for info in archive.infolist():
                 member = PurePosixPath(info.filename)
-                if member.is_absolute() or ".." in member.parts:
+                normalized_name = member.as_posix()
+                if (
+                    member.is_absolute()
+                    or ".." in member.parts
+                    or "\\" in info.filename
+                    or (member.parts and member.parts[0].endswith(":"))
+                ):
                     raise ValueError(f"Unsafe path in archive: {info.filename}")
+                if normalized_name in seen_members:
+                    raise ValueError(f"Duplicate member in archive: {info.filename}")
+                seen_members.add(normalized_name)
+                if normalized_name == ".extracted.json":
+                    raise ValueError("Archive member uses the reserved extraction marker name")
                 if info.is_dir():
                     continue
                 destination = target_dir.joinpath(*member.parts)
