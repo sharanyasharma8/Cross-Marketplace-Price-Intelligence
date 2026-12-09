@@ -26,6 +26,7 @@ from product_resolution.classical.runner import (
     select_benchmark_configs,
 )
 from product_resolution.classical.shards import (
+    EXPECTED_ARCHIVES,
     aggregate_shards,
     verify_cell_directory,
     write_cell_manifest,
@@ -807,3 +808,277 @@ def test_approved_archive_provenance_requires_exactly_nine_unseen_configs(
 ) -> None:
     with pytest.raises(ValueError, match="exactly the nine unseen"):
         verify_approved_unseen_provenance(tmp_path / "extracted", benchmark_configs()[:8])
+
+
+def test_independent_tfidf_modes_keep_train_only_vocabularies() -> None:
+    train = [
+        _pair("train", 1, 1),
+        _pair("train", 2, 0, title_right="Different Product 22GB"),
+    ]
+    validation = [
+        _pair(
+            "validation",
+            3,
+            1,
+            title_left="Zebroid Rare Term",
+            title_right="Zebroid Rare Term",
+        )
+    ]
+    word_builder = TfidfFeatureBuilder.create(feature_mode="word").fit(train)
+    character_builder = TfidfFeatureBuilder.create(feature_mode="character").fit(train)
+
+    assert set(word_builder.vectorizers) == {
+        "brand_word",
+        "title_word",
+        "description_word",
+    }
+    assert set(character_builder.vectorizers) == {
+        "brand_character",
+        "title_character",
+        "description_character",
+    }
+    assert all(name.endswith("_word_tfidf_cosine") for name in word_builder.feature_names)
+    assert all(
+        name.endswith("_character_tfidf_cosine")
+        for name in character_builder.feature_names
+    )
+    assert "zebroid" not in word_builder.vectorizers["title_word"].vocabulary_
+    assert "zebroid" not in character_builder.vectorizers["title_character"].vocabulary_
+    assert word_builder.transform(validation).shape == (1, 3)
+    assert character_builder.transform(validation).shape == (1, 3)
+
+
+def test_representative_errors_are_bounded_and_ordered_for_review() -> None:
+    errors = [
+        {"error_type": "false_positive", "score": score, "pair_id": str(score)}
+        for score in (0.51, 0.99, 0.75)
+    ] + [
+        {"error_type": "false_negative", "score": score, "pair_id": str(score)}
+        for score in (0.49, 0.01, 0.2)
+    ]
+    selected = representative_errors(errors, limit_per_type=2)
+    assert [
+        item["score"] for item in selected["highest_confidence_false_positives"]
+    ] == [0.99, 0.75]
+    assert [
+        item["score"] for item in selected["lowest_score_false_negatives"]
+    ] == [0.01, 0.2]
+    assert selected["human_review_required"] is True
+    with pytest.raises(ValueError, match="non-negative"):
+        representative_errors(errors, limit_per_type=-1)
+
+
+def _shard_contract_result() -> dict[str, object]:
+    config = select_benchmark_configs(evaluation_modes=("unseen",))[0]
+    variant = (
+        f"{config.corner_case_percent}_{config.development_size}_{config.evaluation}"
+    )
+    metrics = {
+        "n_examples": 4,
+        "positive_support": 2,
+        "negative_support": 2,
+        "predicted_positive": 2,
+        "predicted_negative": 2,
+        "precision": 0.5,
+        "precision_denominator_tp_plus_fp": 2,
+        "recall": 0.5,
+        "recall_denominator_tp_plus_fn": 2,
+        "f1": 0.5,
+        "pr_auc": 0.5,
+        "pr_auc_definition": "average_precision_score",
+        "roc_auc": 0.5,
+        "false_positive_rate": 0.5,
+        "false_positive_rate_denominator_fp_plus_tn": 2,
+        "false_negative_rate": 0.5,
+        "false_negative_rate_denominator_fn_plus_tp": 2,
+        "threshold": 0.5,
+        "confusion_matrix": {"tn": 1, "fp": 1, "fn": 1, "tp": 1},
+    }
+    diagnostics = {
+        "hard_negative": {
+            "count": 1,
+            "false_positives": 1,
+            "false_positive_rate": 1.0,
+        },
+        "random_negative": {
+            "count": 1,
+            "false_positives": 0,
+            "false_positive_rate": 0.0,
+        },
+    }
+    representative = {
+        "human_review_required": True,
+        "highest_confidence_false_positives": [],
+        "lowest_score_false_negatives": [],
+    }
+    exact = {
+        rule: {
+            "validation": metrics,
+            "test": metrics,
+            "error_examples": [],
+            "representative_errors_for_manual_review": representative,
+            "negative_diagnostics": diagnostics,
+        }
+        for rule in RULE_NAMES
+    }
+    model_names = (
+        "word_tfidf",
+        "character_tfidf",
+        "magellan_random_forest",
+        "xgboost",
+    )
+    models = {}
+    for model_name in model_names:
+        models[model_name] = {
+            "runs": [
+                {
+                    "seed": seed,
+                    "validation": metrics,
+                    "test": metrics,
+                    "error_examples": [],
+                    "representative_errors_for_manual_review": representative,
+                    "negative_diagnostics": diagnostics,
+                    "timing": {
+                        "fit_seconds_including_validation_selection": 1.0,
+                        "test_inference_seconds": 0.1,
+                        "test_milliseconds_per_pair": 25.0,
+                        "test_pairs_per_second": 40.0,
+                    },
+                }
+                for seed in SEEDS
+            ]
+        }
+
+    partitions = {}
+    split_sources = {}
+    for split_name in ("train", "validation", "test"):
+        digest = f"{split_name}-partition-sha256"
+        path = f"official/20pair/{variant}_{split_name}.json.gz"
+        partitions[split_name] = {"path": path, "rows": 4, "sha256": digest}
+        split_sources[split_name] = {
+            "source_files": [path],
+            "source_sha256": [digest],
+            "rows": 4,
+        }
+    return {
+        "status": "complete",
+        "run_signature": "a" * 64,
+        "benchmark": config.__dict__,
+        "seeds": list(SEEDS),
+        "model_config": {
+            "feature_policy": {
+                "allowed_identity_fields": ["brand", "title", "description"]
+            }
+        },
+        "dataset_provenance": {
+            "archive": {
+                "name": "20pair",
+                "sha256": EXPECTED_ARCHIVES["20pair"],
+            },
+            "partitions": partitions,
+            "splits": split_sources,
+        },
+        "exact_match": exact,
+        "models": models,
+    }
+
+
+def _write_shard_fixture(cell_dir: Path) -> None:
+    import json
+
+    result = _shard_contract_result()
+    cell_dir.mkdir(parents=True, exist_ok=True)
+    (cell_dir / "variant_results.json").write_text(
+        json.dumps(result, indent=2), encoding="utf-8"
+    )
+    (cell_dir / "variant_progress.json").write_text(
+        json.dumps(
+            {
+                "status": "complete",
+                "run_signature": result["run_signature"],
+                "stage": "complete",
+            }
+        ),
+        encoding="utf-8",
+    )
+    exact_files = (
+        "predictions.jsonl",
+        "metrics.json",
+        "validation_metrics.json",
+        "error_examples.json",
+        "representative_errors_for_manual_review.json",
+        "negative_diagnostics.json",
+        "timing.json",
+        "precision_recall_curve.json",
+        "precision_recall_curve.png",
+        "confusion_matrix.json",
+        "confusion_matrix.png",
+    )
+    for rule in RULE_NAMES:
+        rule_dir = cell_dir / "exact_match" / rule
+        rule_dir.mkdir(parents=True, exist_ok=True)
+        for filename in exact_files:
+            (rule_dir / filename).write_text("fixture", encoding="utf-8")
+    model_files = (
+        "model.joblib",
+        "predictions.jsonl",
+        "metrics.json",
+        "validation_metrics.json",
+        "error_examples.json",
+        "representative_errors_for_manual_review.json",
+        "negative_diagnostics.json",
+        "timing.json",
+        "model_config.json",
+        "precision_recall_curve.json",
+        "precision_recall_curve.png",
+        "confusion_matrix.json",
+        "confusion_matrix.png",
+    )
+    for model_name in result["models"]:
+        for seed in SEEDS:
+            model_dir = cell_dir / model_name / f"seed_{seed}"
+            model_dir.mkdir(parents=True, exist_ok=True)
+            for filename in model_files:
+                (model_dir / filename).write_text("fixture", encoding="utf-8")
+
+
+def test_signed_cell_artifact_detects_tampering(tmp_path: Path) -> None:
+    variant = "20_small_unseen"
+    cell_dir = tmp_path / variant
+    _write_shard_fixture(cell_dir)
+    manifest = write_cell_manifest(cell_dir)
+    assert manifest["variant"] == variant
+    assert manifest["seeds"] == list(SEEDS)
+    valid, reasons, result = verify_cell_directory(cell_dir, variant)
+    assert valid, reasons
+    assert result is not None
+
+    target = cell_dir / "word_tfidf" / "seed_42" / "predictions.jsonl"
+    target.write_text("tampered", encoding="utf-8")
+    valid, reasons, result = verify_cell_directory(cell_dir, variant)
+    assert not valid
+    assert result is None
+    assert any("hash changed" in reason for reason in reasons)
+
+
+def test_shard_aggregator_records_incomplete_cells_without_publishing_report(
+    tmp_path: Path,
+) -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    model_config = json.loads(
+        (project_root / "config" / "classical_baselines.json").read_text(encoding="utf-8")
+    )
+    shard_root = tmp_path / "cells"
+    output_root = tmp_path / "aggregate"
+    _write_shard_fixture(shard_root / "20_small_unseen")
+
+    manifest = aggregate_shards(shard_root, output_root, model_config)
+    assert manifest["status"] == "incomplete"
+    assert manifest["expected_variant_count"] == 9
+    assert manifest["completed_variant_count"] == 1
+    assert manifest["completed_variants"] == ["20_small_unseen"]
+    assert len(manifest["missing_variants"]) == 8
+    assert len(manifest["blocked_variants"]) == 18
+    assert manifest["full_matrix_complete"] is False
+    assert not (output_root / "CLASSICAL_UNSEEN_RESULTS.md").exists()
+    assert not (output_root / "word_tfidf_results.json").exists()
