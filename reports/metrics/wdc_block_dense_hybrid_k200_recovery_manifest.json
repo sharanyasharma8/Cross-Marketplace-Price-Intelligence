@@ -1,0 +1,333 @@
+{
+  "manifest_type": "post_hoc_recovery_audit",
+  "is_original_run_manifest": false,
+  "purpose": "Record the provenance and limitations of the persisted K=200 WDC Block retrieval metrics after the original workflow failed during report generation.",
+  "original_workflow": {
+    "run_id": 48300822777,
+    "run_url": "https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777",
+    "conclusion": "failure",
+    "job": "dense-hybrid",
+    "experiment_commit": "0f17ba157555908b5abb808e3371f1c33ebcb472",
+    "failure_stage": "inline Markdown report generation after the result JSON was written",
+    "exception": "KeyError: 'max_k'",
+    "cause": "The legacy inline renderer accessed selection.max_k, while the persisted selection object contained cutoffs_evaluated but no explicit max_k.",
+    "persisted_before_failure": [
+      "reports/metrics/wdc_block_dense_hybrid_k200.json"
+    ],
+    "retained_by_always_artifact_upload": [
+      "reports/metrics/wdc_block_dense_hybrid_k200.json",
+      "data/raw/wdc_block/wdcproducts80cc20rnd050un_block_s_train_s.zip",
+      "data/raw/wdc_block/wdcproducts80cc20rnd050un_block_s_train_s.manifest.json"
+    ],
+    "not_written_by_original_run": [
+      "reports/metrics/wdc_block_dense_hybrid_k200.md",
+      "reports/metrics/wdc_block_dense_hybrid_k200_manifest.json"
+    ],
+    "interpretation": "The retrieval and metric computation completed and wrote the JSON, but the GitHub Actions run did not succeed. The absent original run manifest is not reconstructed or represented as contemporaneous evidence."
+  },
+  "retained_artifact": {
+    "artifact_id": 16285015934,
+    "name": "wdc-block-dense-hybrid-k200-evidence",
+    "workflow_run_id": 48300822777,
+    "byte_size": 2288127,
+    "sha256": "9c8b09823b56c10814fadd0eb97690049eef11be6d5b96c56b25bd54b62e1d58",
+    "zip_member_crc_verification": "passed_all_members",
+    "result_json": {
+      "path": "reports/metrics/wdc_block_dense_hybrid_k200.json",
+      "byte_size": 873602,
+      "sha256": "9479fd089d09ffb9a534b37d4873da58d05010fe0a8954f84049b9a0e2a7c8dd"
+    },
+    "source_download_manifest": {
+      "path": "data/raw/wdc_block/wdcproducts80cc20rnd050un_block_s_train_s.manifest.json",
+      "byte_size": 455,
+      "sha256": "2019c86ec28f4c3b70a453fb054db1434e157c4c9b952216fbe848b9e66eaea9"
+    }
+  },
+  "source_archive": {
+    "dataset": "WDC Block small",
+    "archive_name": "wdcproducts80cc20rnd050un_block_s_train_s.zip",
+    "canonical_source_url": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip",
+    "byte_size": 2239301,
+    "sha256": "dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88",
+    "manifest_source_verification": "official_download",
+    "archive_member_crc_verification": "passed_all_members",
+    "members": {
+      "table_a": {
+        "path": "wdcproducts80cc20rnd050un_block_s_train_s/tableA.csv",
+        "rows": 5000,
+        "bytes": 2734264,
+        "sha256": "ba95932a5d2c6db6bbf5388dcb38387667e5fccf98817b9b2b711ad38e9c7e87",
+        "crc32": "bac381d1",
+        "columns": [
+          "id",
+          "brand",
+          "title",
+          "description",
+          "price",
+          "cluster_id",
+          "pricecurrency",
+          "page_url"
+        ]
+      },
+      "table_b": {
+        "path": "wdcproducts80cc20rnd050un_block_s_train_s/tableB.csv",
+        "rows": 5000,
+        "bytes": 2690330,
+        "sha256": "572a037dc9ab53863a5549b1938d7e4f820a5254f67e85797ffe55ad7f6facdb",
+        "crc32": "397f4f3f",
+        "columns": [
+          "id",
+          "brand",
+          "title",
+          "description",
+          "price",
+          "cluster_id",
+          "pricecurrency",
+          "page_url"
+        ]
+      },
+      "train": {
+        "path": "wdcproducts80cc20rnd050un_block_s_train_s/train.csv",
+        "rows": 674,
+        "bytes": 25607,
+        "sha256": "7b34bfe7ef0635eb7d25b5480dda18f2b245eab6171a304f9a8ac64e63c0e82c",
+        "crc32": "320bacf8",
+        "columns": [
+          "ltable_id",
+          "rtable_id",
+          "label",
+          "cluster_id_left",
+          "cluster_id_right",
+          "pair_id"
+        ]
+      },
+      "validation": {
+        "path": "wdcproducts80cc20rnd050un_block_s_train_s/valid.csv",
+        "rows": 336,
+        "bytes": 12841,
+        "sha256": "479be1adfb1bdb2f1ff893ec72306d4e5e1f4bd9a460902add806d8981612220",
+        "crc32": "0391a39c",
+        "columns": [
+          "ltable_id",
+          "rtable_id",
+          "label",
+          "cluster_id_left",
+          "cluster_id_right",
+          "pair_id"
+        ]
+      },
+      "test": {
+        "path": "wdcproducts80cc20rnd050un_block_s_train_s/test.csv",
+        "rows": 4500,
+        "bytes": 199228,
+        "sha256": "591ceda2b66c7a87fd7da64bc84e8b4beb1e44d6050b107e9a4ab312aa8d1678",
+        "crc32": "5bc7d00b",
+        "columns": [
+          "ltable_id",
+          "rtable_id",
+          "label",
+          "cluster_id_left",
+          "cluster_id_right",
+          "pair_id"
+        ]
+      }
+    }
+  },
+  "experiment_protocol": {
+    "source_experiment_commit": "0f17ba157555908b5abb808e3371f1c33ebcb472",
+    "table_a_role": "query offers",
+    "table_b_role": "full candidate catalogue",
+    "table_a_records": 5000,
+    "table_b_records": 5000,
+    "predictive_fields_only": [
+      "brand",
+      "title",
+      "description"
+    ],
+    "excluded_predictive_fields": [
+      "offer_id",
+      "id",
+      "product_entity_id",
+      "cluster_id",
+      "label",
+      "pair_id",
+      "price",
+      "pricecurrency",
+      "price_currency",
+      "category",
+      "product_type",
+      "model_number",
+      "specifications",
+      "attributes",
+      "source_fields"
+    ],
+    "id_usage": "A:/B: namespaces for joins, lookup, deterministic filtering and self-match prevention only; Table A and Table B cluster IDs are table-local and are not compared.",
+    "relevance_ground_truth": "Explicit split pair-file labels; pair-file labels are not features and not used to fit retrieval indexes.",
+    "query_partition": {
+      "policy": "sha256_sorted_alternation",
+      "overlap_before_partition": 13,
+      "evaluated_validation_queries": 206,
+      "evaluated_test_queries": 993,
+      "raw_validation_queries": 212,
+      "raw_test_queries": 1000,
+      "validation_pairs": 326,
+      "validation_positive_pairs": 131,
+      "validation_negative_pairs": 195,
+      "test_pairs": 4469,
+      "test_positive_pairs": 497,
+      "test_negative_pairs": 3972,
+      "query_disjoint": true,
+      "same_derived_query_disjoint_population_as_k50": true,
+      "untouched_complete_official_test_holdout": false
+    },
+    "validation_selection": {
+      "validation_target_pair_completeness": 0.995,
+      "max_k": 200,
+      "cutoffs_evaluated": "1..200",
+      "rrf_grid_size": 9,
+      "rrf_constants": [
+        10,
+        30,
+        60
+      ],
+      "lexical_dense_weights": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "objective_order": [
+        "validation pair completeness at K=200 descending",
+        "validation MRR at K=200 descending",
+        "labelled-candidate precision at K=200 descending",
+        "ascending RRF parameter tuple"
+      ],
+      "selected_rrf": {
+        "constant": 10,
+        "lexical_weight": 2,
+        "dense_weight": 1
+      },
+      "selected_k_all_methods": 200,
+      "validation_target_reached": false,
+      "test_used_for_selection": false
+    },
+    "test_ranking": {
+      "generated_once_after_validation_selection_was_frozen": true,
+      "retrieval_passes_per_method": 1,
+      "faiss_numpy_exact_candidate_order_parity_checked": true,
+      "saved_numpy_faiss_metric_curves_identical": true
+    },
+    "metrics": {
+      "pair_completeness": "retrieved positive labelled pairs / all positive labelled pairs in evaluated query population",
+      "mrr": "mean reciprocal rank over all query IDs, with misses contributing zero",
+      "mean_query_recall": "macro mean over queries having at least one positive labelled pair",
+      "labelled_candidate_precision": "positive labelled retrieved candidates / retrieved candidates with explicit labels only",
+      "unlabelled_candidates": "unknown, not negatives; excluded from labelled-candidate precision denominator",
+      "reduction_ratio": "one minus returned candidates divided by query_count times full candidate catalogue size"
+    }
+  },
+  "checkpoint_provenance": {
+    "source_training_run_id": 48116085488,
+    "source_artifact_id": 16198399535,
+    "model_type": "TransformerBiEncoder",
+    "cross_encoder_loaded": false,
+    "train_source_sha256": "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6",
+    "validation_source_sha256": "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8",
+    "checkpoint_selection_metric": "validation_pr_auc",
+    "test_loaded_during_training": false,
+    "weights_sha256": "d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7",
+    "historical_benchmark_evaluation_label_caveat": "seen"
+  },
+  "measured_results_at_k200": {
+    "validation": {
+      "positive_pair_denominator": 131,
+      "mrr_query_denominator": 206,
+      "lexical": {
+        "positive_found": 130,
+        "pair_completeness": 0.9923664122137404,
+        "mrr": 0.09028449264150494,
+        "labelled_precision_numerator": 130,
+        "labelled_precision_denominator": 219
+      },
+      "dense_numpy": {
+        "positive_found": 49,
+        "pair_completeness": 0.37404580152671757,
+        "mrr": 0.03096187180734675,
+        "labelled_precision_numerator": 49,
+        "labelled_precision_denominator": 96
+      },
+      "dense_faiss": {
+        "positive_found": 49,
+        "pair_completeness": 0.37404580152671757,
+        "mrr": 0.03096187180734675,
+        "labelled_precision_numerator": 49,
+        "labelled_precision_denominator": 96
+      },
+      "hybrid": {
+        "positive_found": 130,
+        "pair_completeness": 0.9923664122137404,
+        "mrr": 0.08253973437654094,
+        "labelled_precision_numerator": 130,
+        "labelled_precision_denominator": 217
+      }
+    },
+    "derived_test": {
+      "positive_pair_denominator": 497,
+      "mrr_query_denominator": 993,
+      "labelled_precision_denominator_method_specific": true,
+      "lexical": {
+        "positive_found": 495,
+        "pair_completeness": 0.9959758551307847,
+        "mrr": 0.13891691152447963,
+        "labelled_precision_numerator": 495,
+        "labelled_precision_denominator": 1905
+      },
+      "dense_numpy": {
+        "positive_found": 244,
+        "pair_completeness": 0.4909456740442656,
+        "mrr": 0.04473485195498094,
+        "labelled_precision_numerator": 244,
+        "labelled_precision_denominator": 982
+      },
+      "dense_faiss": {
+        "positive_found": 244,
+        "pair_completeness": 0.4909456740442656,
+        "mrr": 0.04473485195498094,
+        "labelled_precision_numerator": 244,
+        "labelled_precision_denominator": 982
+      },
+      "hybrid": {
+        "positive_found": 495,
+        "pair_completeness": 0.9959758551307847,
+        "mrr": 0.12402312239599565,
+        "labelled_precision_numerator": 495,
+        "labelled_precision_denominator": 1899
+      }
+    },
+    "unlabelled_pairs_treated_as_negative": false,
+    "interpretation": "Hybrid has marginally higher labelled-subset precision than lexical but lower MRR and no demonstrated retrieval advantage."
+  },
+  "report_recovery": {
+    "report_generated_from_saved_json_only": true,
+    "retrieval_rerun": false,
+    "model_loaded": false,
+    "regenerated_report_sha256": "ff29eb0efe3222bca5c517154d3987af865a48923fd15aaca26325550b8c6484",
+    "regenerated_report_git_blob_sha": "e4e0e08ffab9c0b432c4f7897e29c42516925ad1",
+    "report_path": "reports/metrics/wdc_block_dense_hybrid_k200.md"
+  },
+  "current_code_hardening": {
+    "archive_sha256_pinned_in_runner": true,
+    "source_url_and_filename_pinned": true,
+    "byte_size_and_source_manifest_sha_checked": true,
+    "workflow_manual_dispatch_only": true,
+    "original_k200_experiment_not_rerun": true
+  }
+}
