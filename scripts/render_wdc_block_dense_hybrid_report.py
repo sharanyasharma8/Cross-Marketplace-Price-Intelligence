@@ -1,4 +1,5 @@
 """Render the WDC Block dense/hybrid report from saved experiment JSON only."""
+# ruff: noqa: E501  # Long literal Markdown paragraphs are report text, not executable statements.
 from __future__ import annotations
 
 import argparse
@@ -93,7 +94,6 @@ def render_report(result: dict[str, Any]) -> str:
         lines.append(_metric_row(name, validation[name]["by_k"][key], val_positive, max_k))
 
     lexical_validation = validation["lexical_tfidf_word_char"]["by_k"][key]
-    hybrid_validation = validation["hybrid_rrf"]["by_k"][key]
     lines.extend([
         "",
         f"Lexical and hybrid each recovered {int(lexical_validation['positive_labelled_candidates_retrieved'])}/{val_positive} validation positives ({float(lexical_validation['pair_completeness_at_k']):.2%}); both remain below the 99.5% threshold.",
@@ -154,8 +154,16 @@ def render_report_file(input_path: Path, output_path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=Path("reports/metrics/wdc_block_dense_hybrid_k200.json"))
-    parser.add_argument("--output", type=Path, default=Path("reports/metrics/wdc_block_dense_hybrid_k200.md"))
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=Path("reports/metrics/wdc_block_dense_hybrid_k200.json"),
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("reports/metrics/wdc_block_dense_hybrid_k200.md"),
+    )
     args = parser.parse_args()
     render_report_file(args.input, args.output)
     print(f"Recovered report: {args.output}")

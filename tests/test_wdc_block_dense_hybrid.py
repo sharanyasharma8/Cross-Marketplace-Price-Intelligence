@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from scripts.render_wdc_block_dense_hybrid_report import (
+    _selection_max_k,
+    render_report_file,
+)
 from scripts.run_wdc_block_dense_hybrid import (
     _identity_records,
     _selected_k,
     reciprocal_rank_fusion,
-)
-from scripts.render_wdc_block_dense_hybrid_report import (
-    _selection_max_k,
-    render_report_file,
 )
 
 
