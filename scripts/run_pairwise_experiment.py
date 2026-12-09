@@ -127,6 +127,7 @@ def _verify_reusable_checkpoint(
         config.get("task") != "pairwise"
         or config.get("corner_case_percent") != 80
         or config.get("development_size") != "small"
+        or config.get("evaluation") != "seen"
     ):
         raise ValueError("Checkpoint was trained under a different WDC Products configuration.")
     for split_name, expected_hashes in (
