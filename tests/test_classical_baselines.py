@@ -47,7 +47,7 @@ from product_resolution.validation import validate_splits
 
 
 def _config() -> BenchmarkConfig:
-    return BenchmarkConfig("pairwise", 20, "small", "seen")
+    return BenchmarkConfig("pairwise", 20, "small", "unseen")
 
 
 def _offer(
@@ -211,7 +211,20 @@ def _splits() -> tuple[list[PairwiseExample], list[PairwiseExample], list[Pairwi
                 hard_negative=index % 2 == 0,
             )
         )
-    return train, validation, test
+    # Keep test entity membership disjoint from both training and validation.
+    isolated_test = []
+    for row in test:
+        entity = f"test-entity-{row.pair_id.split('#')[0].rsplit('-', 1)[-1]}"
+        left_entity = entity if row.label == 1 else f"{entity}-left"
+        right_entity = entity if row.label == 1 else f"{entity}-right"
+        isolated_test.append(
+            replace(
+                row,
+                left=replace(row.left, product_entity_id=left_entity),
+                right=replace(row.right, product_entity_id=right_entity),
+            )
+        )
+    return train, validation, isolated_test
 
 
 def test_exact_rules_are_deterministic_and_require_nonmissing_values() -> None:
@@ -423,7 +436,7 @@ def test_variant_runner_saves_metrics_predictions_and_reproducible_artifacts(
         seeds=(42,),
         model_config=model_config,
     )
-    variant_dir = tmp_path / "20_small_seen"
+    variant_dir = tmp_path / "20_small_unseen"
     assert set(result["models"]) == {
         "word_tfidf",
         "character_tfidf",
@@ -477,7 +490,7 @@ def test_runner_rejects_offer_overlap_across_official_splits() -> None:
         pair_id=f"{train[0].left.offer_id}#{test[0].right.offer_id}",
         left=train[0].left,
     )
-    errors = validate_splits(train, validation, [leaked, *test[1:]], "seen")
+    errors = validate_splits(train, validation, [leaked, *test[1:]], "unseen")
     assert any("train/test offer overlap" in error for error in errors)
 
 
