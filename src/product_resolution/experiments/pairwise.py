@@ -111,6 +111,32 @@ def verify_report_manifest(
     return manifest
 
 
+def verify_reproducibility_index(
+    index_path: str | Path,
+    report_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, Any]:
+    """Verify the detached index binds the exact report and manifest bytes."""
+    index = json.loads(Path(index_path).read_text(encoding="utf-8"))
+    if (
+        not isinstance(index, dict)
+        or index.get("index_format_version") != 1
+        or index.get("hash_algorithm") != "sha256"
+    ):
+        raise ValueError("The detached reproducibility index has an unsupported format.")
+    manifest = verify_report_manifest(report_path, manifest_path)
+    expected = {
+        "report_path": str(Path(report_path)),
+        "report_sha256": manifest["report_sha256"],
+        "manifest_path": str(Path(manifest_path)),
+        "manifest_sha256": _sha256_file(Path(manifest_path)),
+    }
+    for key, value in expected.items():
+        if index.get(key) != value:
+            raise ValueError(f"Detached reproducibility index has an invalid {key}.")
+    return index
+
+
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(key): _json_safe(item) for key, item in value.items()}
