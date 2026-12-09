@@ -112,7 +112,6 @@ def _verify_reusable_checkpoint(
         )
         if saved_training != training_config.__dict__:
             raise ValueError(f"{model_name} training configuration differs from this run.")
-        summary_model = summary.get("models", {}).get(model_name, {})
         checkpoint_metadata = json.loads(
             (model_dir / "checkpoint_metadata.json").read_text(encoding="utf-8")
         )
