@@ -48,7 +48,7 @@ Passing Ruff, mypy, unit tests, fixture tests or FAISS parity validates implemen
 
 ## P3: Older pull-request disposition
 
-PRs #1, #3 and #5 are already closed unmerged. All changed paths from those PRs are represented in the current integration tree. PR #6's model/config/script/test paths are represented by PR #9; its only unique workflow is migrated by this refresh as manual-dispatch-only. After the refreshed integration CI succeeds, PR #6 can be closed as superseded.
+PRs #1, #3, #5 and #6 are now closed unmerged as superseded. All changed paths from PRs #1, #3 and #5 are represented in the current integration tree. PR #6's model/config/script/test paths are represented by PR #9; its only unique workflow was migrated to integration as manual-dispatch-only in commit e759addeeb7a698c3764d2fe6932dd191b11f235. Exact-head CI [48296981536](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48296981536) passed before PR #6 was closed.
 
 ## Integration order
 

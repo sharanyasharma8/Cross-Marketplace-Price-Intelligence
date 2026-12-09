@@ -16,7 +16,7 @@ A passing offline test suite is not an empirical benchmark result. A report-reco
 - Reviewed branch head: 626c936d837cea4ef05d191d9cbce31b4f8baeea, the PR #9 merge commit.
 - PR #2 is **open and draft**, with integration/end-to-end-v1 as head and main as base. It has not been merged.
 - Main remains at 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main has been performed.
-- PR #7, #12, #8 and #9 are merged into the shared integration branch. PR #10 remains open/draft and is the remaining owned downstream integration.
+- PR #7, #12, #8 and #9 are merged into the shared integration branch. PR #6 is closed unmerged as superseded after its unique manual training workflow was migrated. PR #10 remains open/draft and is the remaining owned downstream integration.
 - The branch CI above is green. The WDC Products evaluation on the same head is still in progress and is not yet an empirical result.
 
 ## PR #7: WDC Products data foundation
@@ -116,7 +116,7 @@ The original Transformer comparison [run 48152872502](https://github.com/sharany
 - PR #1 is closed unmerged. All of its changed paths are represented in the current integration tree through the newer retrieval/resolution and price-intelligence implementation.
 - PR #3 is closed unmerged. All of its changed paths are represented in the current integration tree, including the newer classical implementation. This does not imply classical empirical completion.
 - PR #5 is closed unmerged. All of its changed paths are represented in the current integration tree, including the WDC Block runner and evaluation.
-- PR #6's model/config/script/test paths are represented by the merged Transformer implementation. Its only unique file was .github/workflows/train-transformer.yml; this refresh migrates it to the integration branch as a manual-dispatch-only workflow. It does not automatically start training on pushes. Once this commit's CI passes, PR #6 can be closed as superseded.
+- PR #6's model/config/script/test paths are represented by the merged Transformer implementation. Its only unique file, .github/workflows/train-transformer.yml, was migrated in commit e759addeeb7a698c3764d2fe6932dd191b11f235 as a manual-dispatch-only workflow. It does not automatically start training on pushes. Exact-head CI [48296981536](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48296981536) passed, and PR #6 is now closed unmerged as superseded.
 
 ## Remaining release work
 
