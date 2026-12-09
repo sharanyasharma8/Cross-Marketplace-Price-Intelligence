@@ -84,8 +84,14 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
     if set(exact) != set(RULE_NAMES):
         reasons.append("exact-match result set is incomplete")
     for rule, entry in exact.items():
-        reasons.extend(_metric_errors(entry.get("validation"), f"{variant} exact:{rule} validation"))
-        reasons.extend(_metric_errors(entry.get("test"), f"{variant} exact:{rule} test"))
+        reasons.extend(
+            _metric_errors(
+                entry.get("validation"), f"{variant} exact:{rule} validation"
+            )
+        )
+        reasons.extend(
+            _metric_errors(entry.get("test"), f"{variant} exact:{rule} test")
+        )
         for filename in (
             "predictions.jsonl",
             "metrics.json",
@@ -115,10 +121,15 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         for run in runs:
             seed = run.get("seed")
             reasons.extend(
-                _metric_errors(run.get("validation"), f"{variant} {model_name} seed {seed} validation")
+                _metric_errors(
+                    run.get("validation"),
+                    f"{variant} {model_name} seed {seed} validation",
+                )
             )
             reasons.extend(
-                _metric_errors(run.get("test"), f"{variant} {model_name} seed {seed} test")
+                _metric_errors(
+                    run.get("test"), f"{variant} {model_name} seed {seed} test"
+                )
             )
             if not isinstance(run.get("error_examples"), list):
                 reasons.append(f"{model_name} seed {seed} error examples are missing")
@@ -176,8 +187,15 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         },
         "reasons": reasons,
         "limitations": [
-            "Legacy results predate independent word-only/character-only baselines and runtime telemetry.",
-            "Legacy variant outputs do not include a per-file SHA-256 manifest; file presence and the enclosing Actions ZIP digest can be checked, but internal output bytes cannot be compared with a stored expected digest.",
+            (
+                "Legacy results predate independent word-only/character-only "
+                "baselines and runtime telemetry."
+            ),
+            (
+                "Legacy variant outputs do not include a per-file SHA-256 manifest. "
+                "File presence and the enclosing Actions ZIP digest can be checked, "
+                "but individual output bytes have no stored expected digest."
+            ),
         ],
     }
 
@@ -261,8 +279,15 @@ def inspect_artifact(root: Path, run_id: str) -> dict[str, Any]:
         "full_matrix_expected_variant_count": 27,
         "full_matrix_complete": False,
         "legacy_artifact_limitations": [
-            "The prior hybrid TF-IDF implementation is not comparable to the new independent word/character models.",
-            "A cell is not promoted if result/progress signatures, archive/partition lineage, seed set, metric denominators, errors, or required outputs fail verification.",
+            (
+                "The prior hybrid TF-IDF implementation is not comparable to the "
+                "new independent word/character models."
+            ),
+            (
+                "A cell is not promoted if result/progress signatures, archive/partition "
+                "lineage, seed set, metric denominators, errors, or required outputs "
+                "fail verification."
+            ),
         ],
     }
 
