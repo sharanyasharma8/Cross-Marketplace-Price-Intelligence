@@ -89,6 +89,23 @@ def _directory_hashes(directory: Path) -> dict[str, str]:
     }
 
 
+def verify_report_manifest(
+    report_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, Any]:
+    """Verify the detached manifest's SHA-256 against the exact saved report bytes."""
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("hash_algorithm") != "sha256":
+        raise ValueError("The reproducibility manifest has an unsupported integrity format.")
+    expected_digest = manifest.get("report_sha256")
+    if not isinstance(expected_digest, str) or len(expected_digest) != 64:
+        raise ValueError("The reproducibility manifest does not contain a valid report SHA-256.")
+    actual_digest = _sha256_file(Path(report_path))
+    if actual_digest != expected_digest:
+        raise ValueError("The saved report SHA-256 does not match the detached manifest.")
+    return manifest
+
+
 def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(key): _json_safe(item) for key, item in value.items()}
@@ -331,6 +348,8 @@ def run_pairwise_experiment(
     candidate_k: int = 50,
     checkpoint_dirs: dict[str, str | Path] | None = None,
     training_summary: dict[str, Any] | None = None,
+    training_provenance: dict[str, Any] | None = None,
+    checkpoint_reuse_evidence: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fit calibration/policy on validation, then evaluate pairwise and resolution paths."""
     if not train or not validation or not test:
@@ -558,6 +577,8 @@ def run_pairwise_experiment(
             "candidate_k": candidate_k,
         },
         "training_summary": training_summary,
+        "training_provenance": training_provenance,
+        "checkpoint_reuse_evidence": checkpoint_reuse_evidence,
         "checkpoint_hashes": checkpoint_hashes,
         "calibration": {
             "method": calibration_method,
@@ -607,25 +628,46 @@ def run_pairwise_experiment(
     serializable = _json_safe(result)
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(serializable, indent=2, allow_nan=False), encoding="utf-8")
     manifest_path = artifact_path / "reproducibility_manifest.json"
+
+    # The report contains the detached manifest location, but never its digest. This
+    # keeps the integrity contract non-circular: finalize/hash the report first, then
+    # write a manifest that authenticates those exact report bytes.
+    serializable["reproducibility_manifest"] = str(manifest_path)
+    report_bytes = (json.dumps(serializable, indent=2, allow_nan=False) + "\n").encode(
+        "utf-8"
+    )
+    output.write_bytes(report_bytes)
+    report_sha256 = hashlib.sha256(report_bytes).hexdigest()
+
+    provenance = serializable["provenance"]
     manifest = {
+        "manifest_format_version": 2,
+        "hash_algorithm": "sha256",
         "benchmark": serializable["benchmark"],
         "seed": seed,
-        "train_source_files": serializable["provenance"]["train_source_files"],
-        "validation_source_files": serializable["provenance"]["validation_source_files"],
-        "test_source_files": serializable["provenance"]["test_source_files"],
+        "train_source_files": provenance["train_source_files"],
+        "validation_source_files": provenance["validation_source_files"],
+        "test_source_files": provenance["test_source_files"],
+        "source_sha256": {
+            "train": provenance["train_sha256"],
+            "validation": provenance["validation_sha256"],
+            "test": provenance["test_sha256"],
+        },
+        "training_provenance": serializable["training_provenance"],
+        "checkpoint_reuse_evidence": serializable["checkpoint_reuse_evidence"],
         "checkpoint_hashes": serializable["checkpoint_hashes"],
         "calibrator_sha256": _sha256_file(calibration_path),
         "decision_policy_sha256": _sha256_file(policy_path),
+        "calibration_fit_split": serializable["calibration"]["fit_split"],
+        "threshold_selection_split": serializable["decision_policy"]["fit_split"],
         "report_path": str(output),
-        "report_sha256": _sha256_file(output),
-        "test_used_for_selection": False,
+        "report_sha256": report_sha256,
+        "test_used_for_selection": provenance["test_used_for_selection"],
     }
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    serializable["reproducibility_manifest"] = str(manifest_path)
-    serializable["reproducibility_manifest_sha256"] = _sha256_file(manifest_path)
+    verify_report_manifest(output, manifest_path)
     return cast(dict[str, Any], serializable)

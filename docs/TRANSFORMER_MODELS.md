@@ -147,6 +147,8 @@ The end-to-end experiment writes:
 - `calibrator.json` and `decision_policy.json`, both explicitly marked as validation-fitted.
 - `reproducibility_manifest.json`, containing input split provenance, checkpoint file hashes, calibration/policy hashes and the report hash.
 
+The pairwise report is finalized exactly once after training provenance and checkpoint-reuse evidence have been assembled. Its UTF-8 bytes (including the final newline) are SHA-256 hashed, then the detached manifest is written with that digest and the source, checkpoint, calibrator and decision-policy evidence. The report stores only the manifest path; the manifest does not store its own digest or rewrite the report. `verify_report_manifest(report_path, manifest_path)` independently checks the saved report bytes against the detached digest. This proves byte identity, not that the report's claims, source data, model behaviour or evaluation methodology are scientifically correct.
+
 The exact benchmark, artifact provenance, source hashes and recovery disposition are recorded in [TRANSFORMER_REPRODUCIBILITY.md](TRANSFORMER_REPRODUCIBILITY.md). The completed held-out DistilBERT/RoBERTa comparison is reported in [TRANSFORMER_MODEL_COMPARISON.md](TRANSFORMER_MODEL_COMPARISON.md), with a separately inspectable [artifact audit](TRANSFORMER_ARTIFACT_INSPECTION.md).
 
 Raw datasets and model weights remain outside version control. Keep the JSON reports and manifests with the run artifacts; do not commit large checkpoints or raw archives.

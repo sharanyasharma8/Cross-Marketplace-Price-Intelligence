@@ -9,7 +9,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from product_resolution.experiments.pairwise import run_pairwise_experiment
+from product_resolution.experiments.pairwise import (
+    run_pairwise_experiment,
+    verify_report_manifest,
+)
 from product_resolution.loader import load_pairwise
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import (
@@ -326,11 +329,11 @@ def main() -> None:
             "pairwise_scorer": checkpoint_base / "pairwise_scorer",
         },
         training_summary=training_summary,
+        training_provenance=training_summary,
+        checkpoint_reuse_evidence=checkpoint_reuse,
     )
-    result["training_provenance"] = training_summary
-    result["checkpoint_reuse_evidence"] = checkpoint_reuse
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    manifest_path = Path(result["reproducibility_manifest"])
+    reproducibility_manifest = verify_report_manifest(args.output, manifest_path)
     print(
         json.dumps(
             {
@@ -343,6 +346,8 @@ def main() -> None:
                 "clustering": result["clustering"],
                 "retrieval_resolution": result["retrieval_resolution"],
                 "reproducibility_manifest": result["reproducibility_manifest"],
+                "report_sha256": reproducibility_manifest["report_sha256"],
+                "manifest_sha256": _file_sha256(manifest_path),
             },
             indent=2,
         )

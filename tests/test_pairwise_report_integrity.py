@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from product_resolution.experiments.pairwise import verify_report_manifest
+from product_resolution.models.common import TransformerModelConfig
+from product_resolution.models.training import TrainingConfig
+from product_resolution.schema import (
+    BenchmarkConfig,
+    BenchmarkSplitMetadata,
+    Offer,
+    PairwiseExample,
+)
+from scripts import run_pairwise_experiment as runner
+
+
+class _DeterministicEncoder:
+    def encode_offers(self, offers: list[Offer]) -> np.ndarray:
+        return np.asarray(
+            [[float(index + 1), float((index % 3) + 1)] for index, _ in enumerate(offers)],
+            dtype=float,
+        )
+
+
+class _DeterministicScorer:
+    def score_pairs(self, pairs: list[tuple[object, object]]) -> list[float]:
+        return [5.0 if left.title == right.title else -5.0 for left, right in pairs]
+
+
+def _rows(split: str) -> list[PairwiseExample]:
+    config = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    metadata = BenchmarkSplitMetadata(
+        config,
+        split,
+        f"{split}.jsonl",
+        f"approved-{split}-source-sha256",
+    )
+    rows = []
+    for index in range(4):
+        label = index % 2
+        left = Offer(
+            offer_id=f"{split}-left-{index}",
+            brand="Acme",
+            title=f"Acme Model {index}",
+            description="Wireless product",
+            price="100.00",
+            price_currency="USD",
+            product_entity_id=f"{split}-entity-{index}",
+        )
+        right = Offer(
+            offer_id=f"{split}-right-{index}",
+            brand="Acme",
+            title=f"Acme Model {index}" if label else f"Different Model {index}",
+            description="Wireless product",
+            price="101.00",
+            price_currency="USD",
+            product_entity_id=(
+                f"{split}-entity-{index}" if label else f"{split}-negative-{index}"
+            ),
+        )
+        rows.append(
+            PairwiseExample(
+                pair_id=f"{left.offer_id}#{right.offer_id}",
+                left=left,
+                right=right,
+                label=label,
+                is_hard_negative=label == 0,
+                metadata=metadata,
+            )
+        )
+    return rows
+
+
+def test_pairwise_runner_finalizes_report_before_detached_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    train, validation, test = (_rows(name) for name in ("train", "validation", "test"))
+    input_manifest_path = tmp_path / "inputs.json"
+    input_manifest_path.write_text(
+        json.dumps(
+            {
+                "evaluation": "unseen",
+                "train": "train.jsonl",
+                "validation": "validation.jsonl",
+                "test": "rnd100un-test.jsonl",
+            }
+        ),
+        encoding="utf-8",
+    )
+    model_config_path = tmp_path / "model.json"
+    model_config = TransformerModelConfig(
+        model_checkpoint="offline-test-backbone",
+        max_length=32,
+        embedding_dim=2,
+        batch_size=2,
+        temperature=0.5,
+    )
+    training_config = TrainingConfig(
+        epochs=1,
+        batch_size=2,
+        learning_rate=1e-3,
+        patience=1,
+        seed=23,
+    )
+    model_config_path.write_text(
+        json.dumps(
+            {
+                "dataset": {
+                    "task": "pairwise",
+                    "corner_case_percent": 80,
+                    "development_size": "small",
+                    "evaluation": "unseen",
+                },
+                "model": model_config.to_dict(),
+                "training": training_config.__dict__,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    checkpoint_root = tmp_path / "reused-checkpoints"
+    for model_name in ("bi_encoder", "pairwise_scorer"):
+        model_dir = checkpoint_root / model_name
+        model_dir.mkdir(parents=True)
+        (model_dir / "approved-checkpoint.bin").write_bytes(model_name.encode("utf-8"))
+
+    checkpoint_evidence = {
+        "reused": True,
+        "test_loaded_during_training": False,
+        "train_sha256": ["approved-train-source-sha256"],
+        "validation_sha256": ["approved-validation-source-sha256"],
+        "models": {
+            "bi_encoder": {"weights_sha256": "a" * 64, "test_loaded": False},
+            "pairwise_scorer": {"weights_sha256": "b" * 64, "test_loaded": False},
+        },
+    }
+    encoder = _DeterministicEncoder()
+    scorer = _DeterministicScorer()
+
+    def load_split(_path: Path, _config: BenchmarkConfig, split: str) -> list[PairwiseExample]:
+        return {"train": train, "validation": validation, "test": test}[split]
+
+    monkeypatch.setattr(runner, "setup_logging", lambda: None)
+    monkeypatch.setattr(runner, "_load_split", load_split)
+    monkeypatch.setattr(
+        runner,
+        "_verify_reusable_checkpoint",
+        lambda *_args: checkpoint_evidence,
+    )
+    monkeypatch.setattr(
+        runner.TransformerBiEncoder,
+        "load_pretrained",
+        staticmethod(lambda _path: encoder),
+    )
+    monkeypatch.setattr(
+        runner.TransformerPairwiseScorer,
+        "load_pretrained",
+        staticmethod(lambda _path: scorer),
+    )
+
+    output_path = tmp_path / "reports" / "pairwise-report.json"
+    artifact_dir = tmp_path / "evaluation-artifacts"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "run_pairwise_experiment.py",
+            "--manifest",
+            str(input_manifest_path),
+            "--model-config",
+            str(model_config_path),
+            "--checkpoint-root",
+            str(checkpoint_root),
+            "--artifact-dir",
+            str(artifact_dir),
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    runner.main()
+
+    saved_report_bytes = output_path.read_bytes()
+    report = json.loads(saved_report_bytes)
+    detached_manifest_path = Path(report["reproducibility_manifest"])
+    detached_manifest = verify_report_manifest(output_path, detached_manifest_path)
+
+    assert hashlib.sha256(saved_report_bytes).hexdigest() == detached_manifest["report_sha256"]
+    assert report["training_provenance"] == report["training_summary"]
+    assert report["checkpoint_reuse_evidence"] == checkpoint_evidence
+    assert detached_manifest["training_provenance"] == report["training_provenance"]
+    assert detached_manifest["checkpoint_reuse_evidence"] == checkpoint_evidence
+    assert detached_manifest["source_sha256"] == {
+        "train": ["approved-train-source-sha256"],
+        "validation": ["approved-validation-source-sha256"],
+        "test": ["approved-test-source-sha256"],
+    }
+    assert set(detached_manifest["checkpoint_hashes"]) == {"bi_encoder", "pairwise_scorer"}
+    for model_name in ("bi_encoder", "pairwise_scorer"):
+        assert detached_manifest["checkpoint_hashes"][model_name]["files_sha256"] == {
+            "approved-checkpoint.bin": hashlib.sha256(model_name.encode("utf-8")).hexdigest()
+        }
+    assert report["calibration"]["fit_split"] == "validation"
+    assert report["decision_policy"]["fit_split"] == "validation"
+    assert detached_manifest["calibration_fit_split"] == "validation"
+    assert detached_manifest["threshold_selection_split"] == "validation"
+    assert detached_manifest["test_used_for_selection"] is False
+
+    # The runner must not rewrite the report after pairwise.py has hashed it.
+    assert output_path.read_bytes() == saved_report_bytes
+
+
+def test_detached_manifest_rejects_report_bytes_changed_after_finalization(tmp_path: Path) -> None:
+    report_path = tmp_path / "report.json"
+    report_bytes = b'{"final": true}\n'
+    report_path.write_bytes(report_bytes)
+    manifest_path = tmp_path / "reproducibility_manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "hash_algorithm": "sha256",
+                "report_sha256": hashlib.sha256(report_bytes).hexdigest(),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert verify_report_manifest(report_path, manifest_path)["report_sha256"]
+    report_path.write_bytes(report_bytes + b" ")
+    with pytest.raises(ValueError, match="does not match"):
+        verify_report_manifest(report_path, manifest_path)
