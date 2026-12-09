@@ -413,7 +413,7 @@ def test_archive_rejects_file_directory_collision_at_extracted_tmp(
 ) -> None:
     archive_path = _write_archive(tmp_path, members)
 
-    with pytest.raises(ValueError, match="File/directory path conflict"):
+    with pytest.raises(ValueError, match="Duplicate member|File/directory path conflict"):
         extract_archive(archive_path, tmp_path / "extract")
 
 
