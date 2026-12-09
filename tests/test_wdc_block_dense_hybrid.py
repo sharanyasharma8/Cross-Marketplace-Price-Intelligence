@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+
 import pandas as pd
 import pytest
 from scripts.render_wdc_block_dense_hybrid_report import (
@@ -7,7 +9,10 @@ from scripts.render_wdc_block_dense_hybrid_report import (
     render_report_file,
 )
 from scripts.run_wdc_block_dense_hybrid import (
+    EXPECTED_ARCHIVE,
+    EXPECTED_SOURCE_URL,
     _identity_records,
+    _verify_official_archive,
     _selected_k,
     reciprocal_rank_fusion,
 )
@@ -209,3 +214,28 @@ def test_report_is_regenerated_from_saved_json_without_retrieval(tmp_path) -> No
     assert "Validation metrics at K=3" in report
     assert "Derived-test results" in report
     assert "both remain below the 99.5% threshold" in report
+
+
+def test_official_archive_verification_pins_source_and_bytes(tmp_path, monkeypatch) -> None:
+    import scripts.run_wdc_block_dense_hybrid as benchmark
+
+    archive = tmp_path / EXPECTED_ARCHIVE
+    archive.write_bytes(b"verified official archive fixture")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    monkeypatch.setattr(benchmark, "EXPECTED_ARCHIVE_SHA256", digest)
+    manifest = {
+        "source_url": EXPECTED_SOURCE_URL,
+        "sha256": digest,
+        "archive_size_bytes": archive.stat().st_size,
+    }
+
+    _verify_official_archive(archive, manifest)
+
+    archive.write_bytes(b"changed bytes")
+    with pytest.raises(ValueError, match="pinned SHA-256"):
+        _verify_official_archive(archive, manifest)
+
+    archive.write_bytes(b"verified official archive fixture")
+    wrong_source = {**manifest, "source_url": "https://example.invalid/archive.zip"}
+    with pytest.raises(ValueError, match="canonical source"):
+        _verify_official_archive(archive, wrong_source)
