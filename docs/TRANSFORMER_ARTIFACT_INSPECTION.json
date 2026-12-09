@@ -1,0 +1,80 @@
+{
+  "artifact_id": 16218372871,
+  "artifact_size_bytes": 774446202,
+  "comparison_config_sha256": "1ee5a9b3e04f4bc72f614d466628b910a45febbcefaf69abfcb0decb1cae99c5",
+  "comparison_config_sha256_recorded_in_original_summary": false,
+  "comparison_summary_sha256": "13d1e50af90941e8412fdf3177728a3feaaa3382250dfde6de4496a9bc2406a9",
+  "data": {
+    "archive_crc_verified": true,
+    "archive_sha256": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
+    "archive_size_bytes": 21985075,
+    "comparison_config_sha256_recorded_in_original_summary": false,
+    "config_git_blob_sha1_at_recovery_checkout": "4bb3660dfa530c851f56b49cdd45f1731d55047e",
+    "config_git_blob_sha1_at_source_commit": "4bb3660dfa530c851f56b49cdd45f1731d55047e",
+    "observed_counts": {
+      "test": 4500,
+      "test_negative": 4000,
+      "test_positive": 500,
+      "train": 2500,
+      "validation": 2500
+    },
+    "partition_sha256": {
+      "test": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+      "train": "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6",
+      "validation": "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8"
+    },
+    "split_validation_passed": true
+  },
+  "experiment_run_id": 48152872502,
+  "inspection_report_sha256": "35a2d2dfbdc52a212735b87312d536a76d7de2c747ec5c801e9a02623fbccccd",
+  "models": {
+    "distilbert": {
+      "checkpoint_manifest_sha256": "2873e30a85e73e3b68c88b39ef18dacba3e4f3e5ec5c143da05d0bedb6738dcd",
+      "manifest_files_verified": 14,
+      "model_state_sha256": "a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb",
+      "strict_local_checkpoint_reload_recorded": true,
+      "test_rows": 4500,
+      "tokenizer_class": "DistilBertTokenizer",
+      "tokenizer_files_verified": 4,
+      "training_config_match": true,
+      "validation_calibration": "temperature_scaling; validation-only",
+      "validation_rows": 2500
+    },
+    "roberta": {
+      "checkpoint_manifest_sha256": "d50c8e2661bc71e84d9c5bad1c06976d821ff64db05ec863c401836d8e207b5c",
+      "manifest_files_verified": 14,
+      "model_state_sha256": "cf61ae926493592dbed183f894e3900b1a2ebef8d3fa23bf1939b38b0bcb6bfe",
+      "strict_local_checkpoint_reload_recorded": true,
+      "test_rows": 4500,
+      "tokenizer_class": "RobertaTokenizerFast",
+      "tokenizer_files_verified": 5,
+      "training_config_match": true,
+      "validation_calibration": "temperature_scaling; validation-only",
+      "validation_rows": 2500
+    }
+  },
+  "paired_bootstrap": {
+    "scope": "paired test-row sampling uncertainty only",
+    "seed": 2026,
+    "valid_repetitions": 1000
+  },
+  "predictions": {
+    "both_model_probabilities_present_and_finite": true,
+    "labels_and_hard_negative_flags_match_source": true,
+    "pair_ids_and_order_match_approved_unseen_test": true,
+    "rows": 4500,
+    "test_pair_predictions_sha256": "59ae85230e60a7e670f78a84181b5698d79a81b23b463dc9ed7867207c99ad27",
+    "test_pair_predictions_sha256_recorded_in_original_summary": false,
+    "unique_pair_ids": 4500
+  },
+  "recovery_mode": "report_only_no_training_no_test_scoring",
+  "report_sha256": "2fd38129fa27f4f7359275e1a19aa81b83b66237536cf20cc6742e3fa8cfa2fa",
+  "runtime": {
+    "numpy_version": "2.3.5",
+    "python_version": "3.11.18",
+    "torch_version": "2.6.0+cpu",
+    "transformers_version": "4.48.3"
+  },
+  "source_commit": "8d8a50f08329b6eee7532ba25ebd20f076ea34a1",
+  "status": "verified"
+}

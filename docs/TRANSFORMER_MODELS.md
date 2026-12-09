@@ -1,19 +1,32 @@
 # Transformer model layer
 
-This package provides the Transformer encoders and scorer used by the integrated retrieval and resolution pipeline.
+This package provides the Transformer bi-encoder and pairwise cross-encoder used by the integrated retrieval and resolution workflow.
 
 ## Model interfaces
 
-- `TransformerBiEncoder.encode_offers(offers) -> np.ndarray` returns one finite, L2-normalized float32 vector per offer in input order. It can be passed directly as the dense-index encoder.
-- `TransformerPairwiseScorer.score_pairs(pairs) -> list[float]` accepts pairs of `OfferFeatures` and returns one finite raw binary matching logit per pair in input order.
+- `TransformerBiEncoder.encode_offers(offers) -> np.ndarray` returns one finite, L2-normalized float32 embedding per offer in input order. It batches long catalogues and can be passed directly to `build_embedding_index`.
+- `TransformerPairwiseScorer.score_pairs(pairs) -> list[float]` accepts pairs of `OfferFeatures` and returns finite raw binary match logits in input order. This is the interface consumed by `rerank_candidates`.
 
-Both models use the configured Hugging Face Transformer backbone and masked mean pooling. The bi-encoder uses a learned projection head and shared-weight offer encodings. The pairwise scorer tokenizes the two identity texts as a sequence pair and applies a binary classification head.
+Both models load the configurable Hugging Face backbone and immutable revision in TransformerModelConfig. The supported controlled-comparison backbones are distilbert-base-uncased and FacebookAI/roberta-base. The bi-encoder uses a learned projection head and shared model weights to encode each offer; the cross-encoder tokenizes each pair as a sequence pair and applies the same masked-mean pooling and binary classification head. The tokenizer supplies architecture-native pair special tokens (including RoBERTa's double separator).
 
-## Leakage boundary
+Inference switches the model to evaluation mode, uses `torch.inference_mode()`, processes batches, validates outputs and restores the model's prior training/evaluation state. Encodings are returned on CPU as normalized NumPy arrays; scorer results are returned as Python floats. Token tensors are moved to the model's current device.
 
-Both encoders operate only on the identity fields in `OfferFeatures`: brand, title and description. The type itself has no fields for prices, currency, identifiers, entity IDs, labels, pair IDs, hard-negative flags, unseen flags, split metadata or arbitrary source fields.
+## Identity and leakage boundary
 
-Pair labels are used only as training targets. The trainer accepts train and validation examples; it has no test-partition parameter. The integrated CLI opens the held-out test partition only after training and checkpoint selection are complete.
+Offer text is generated from the allow-listed brand, title and description fields only. The cross-encoder consumes `OfferFeatures`; the bi-encoder converts typed offers to the same identity representation before formatting text.
+
+Offer IDs, entity IDs, pair IDs, labels, hard-negative flags, unseen flags, split metadata, price, currency and arbitrary source fields are not rendered into model text. Empty identity data maps to a fixed safe placeholder.
+
+## Training protocol
+
+The public training entry point is `train_transformer_models(train, validation, output_dir, ...)`. It deliberately has no test argument.
+
+1. The train partition supplies gradient updates and the positive-class weight. The positive weight is increased only when positives are the minority class and the imbalance ratio reaches the configured threshold.
+2. The validation partition supplies early stopping and checkpoint selection. The selection metric is validation PR-AUC.
+3. The best validation epoch is restored and saved for each model.
+4. The training API records `test_split_loaded: false`; it never opens or evaluates a test partition.
+
+Training seeds Python, NumPy and PyTorch, sets deterministic backend options where supported, records the device and runtime versions, and saves the complete training and validation provenance. GPU kernels can still vary across hardware, drivers and library versions; those details are recorded rather than claiming bitwise reproducibility across all platforms.
 
 ## Install
 
@@ -23,7 +36,7 @@ The base development environment is installed from the checked-in `uv.lock`:
 uv sync --locked --extra dev --extra monitoring
 ```
 
-Install the pinned classical runtime, CPU PyTorch wheel and remaining Transformer dependencies separately:
+Install the pinned classical runtime and Transformer CPU runtime using the same source separation used by integration CI:
 
 ```bash
 uv pip install --python .venv/bin/python -r requirements-runtime.lock
@@ -33,78 +46,121 @@ uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
   -r requirements-transformer.lock
 ```
 
-The separate PyTorch CPU index avoids unsafe cross-index resolution for the complete requirements set.
+The pretrained checkpoint defaults to `distilbert-base-uncased`. Set an immutable `revision` in the model configuration for controlled external model resolution. Training records the resolved Hub commit when the source configuration provides it.
 
-## Train and evaluate
+## Train the WDC 80pair-small models
 
-The current WDC Products source-integrity gate approves only unseen-mode configurations for empirical scoring. The model config defaults to 80pair/small/unseen.
-
-Acquire the official pairwise archive:
+Acquire and extract the official pairwise archive:
 
 ```bash
 uv run --no-sync python scripts/download_wdc.py --dataset 80pair
 ```
 
-Resolve the exact official train, validation and unseen test member paths, then write them to a JSON manifest:
-
-```json
-{
-  "train": "PATH_TO_OFFICIAL_TRAIN_PARTITION",
-  "validation": "PATH_TO_OFFICIAL_VALIDATION_PARTITION",
-  "test": "PATH_TO_OFFICIAL_UNSEEN_TEST_PARTITION"
-}
-```
-
-Run the integrated pairwise workflow:
-
-```bash
-uv run --no-sync python scripts/run_pairwise_experiment.py \
-  --manifest configs/pairwise_manifest.json \
-  --model-config configs/models/transformer_wdc_80_small.json \
-  --corner-case-percent 80 \
-  --development-size small \
-  --evaluation unseen \
-  --calibration temperature \
-  --seed 2026
-```
-
-The CLI loads and validates train and validation, trains the bi-encoder and pairwise scorer, selects checkpoints on validation, reloads the scorer and only then opens the unseen test partition. Calibration and match/reject thresholds are selected using validation predictions.
-
-The standalone training command only loads train and validation:
+Train both models. This command loads train and validation only:
 
 ```bash
 uv run --no-sync python scripts/train_transformer_models.py \
   --config configs/models/transformer_wdc_80_small.json
 ```
 
-## Checkpoints and evidence
+The model configuration and training configuration are recorded in the run report. Batch size, learning rate, sequence length, number of epochs, patience, seed, model checkpoint and revision can be overridden using the command-line options shown by `--help`.
 
-Artifacts are written below `artifacts/transformer/wdc_80_small/`:
+## Train, reload, calibrate and evaluate
 
-- `bi_encoder/`: weights, tokenizer, backbone config, model config, training config, provenance and training history.
-- `pairwise_scorer/`: corresponding pairwise checkpoint artifacts.
-- `training_run_summary.json`: checkpoint identifiers, best epochs, runtime, validation metrics, train/validation provenance and `test_split_loaded: false`.
+**Approved workflow:** Pairwise product resolution is restricted to the integrity-passed `80pair-small-unseen` configuration. Seen and half-seen pairwise configurations are blocked because the official source partitions contain cross-split offer/pair reuse. The Transformer bi-encoder and pairwise cross-encoder use the identity-only brand/title/description contract.
 
-Use `TransformerBiEncoder.load_pretrained(path)` and `TransformerPairwiseScorer.load_pretrained(path)` for inference. Fresh-process reload and checkpoint-hash checks are covered by offline tests.
+Create a JSON manifest pointing to the official train, validation and test partitions for the same WDC configuration:
 
-A prior workflow completed Transformer training on an earlier branch, but it is training/validation evidence only. A completed training workflow does not establish held-out test performance. Its checkpoint must be hash-verified and checked for compatibility before reuse. No final WDC Products test metric or DistilBERT-versus-RoBERTa conclusion is currently claimed in this branch.
-
-## Retrieval integration
-
-```python
-from product_resolution.models import (
-    TransformerBiEncoder,
-    TransformerPairwiseScorer,
-)
-from product_resolution.retrieval.embedding_index import build_embedding_index
-from product_resolution.retrieval.reranker import rerank_candidates
-
-encoder = TransformerBiEncoder.load_pretrained("artifacts/transformer/wdc_80_small/bi_encoder")
-scorer = TransformerPairwiseScorer.load_pretrained(
-    "artifacts/transformer/wdc_80_small/pairwise_scorer"
-)
-dense_index = build_embedding_index(catalogue, encoder)
-ranked = rerank_candidates(query_offer, candidates, scorer)
+```json
+{
+  "evaluation": "unseen",
+  "train": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+  "validation": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+  "test": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz"
+}
 ```
 
-The bi-encoder and cross-encoder should be evaluated as distinct roles. Do not add a second backbone or stacked architecture without controlled validation evidence that justifies the additional model cost.
+Run the complete experiment:
+
+```bash
+uv run --no-sync python scripts/run_pairwise_experiment.py \
+  --manifest config/pairwise_manifest.json \
+  --model-config configs/models/transformer_wdc_80_small.json \
+  --corner-case-percent 80 \
+  --development-size small \
+  --evaluation unseen \
+  --calibration temperature \
+  --candidate-k 50 \
+  --seed 2026
+```
+
+The runner follows this order:
+
+1. Load and validate train and validation only.
+2. Train the bi-encoder and cross-encoder; choose checkpoints using validation PR-AUC.
+3. Save both checkpoints and reload both from their local directories. Local reload does not require Hub access.
+4. Open the test partition only after both checkpoint-selection processes have finished.
+5. Fit temperature scaling or isotonic calibration and select match/reject thresholds on validation predictions only.
+6. Evaluate the official test pairs once with the frozen pair scorer, calibrator and thresholds.
+7. Run dense retrieval on the test pair population, use the cross-encoder reranker, apply the same frozen validation policy, and construct accepted match edges.
+8. Evaluate resolved test entities and aggregate observed prices by entity and currency.
+
+The retrieval experiment uses the left side of the official WDC pairwise test records as queries and the right side as the candidate catalogue. Its positive-pair recall and retrieved-pair metrics are reported as a pairwise-test retrieval experiment. This does not replace or claim to be the separate WDC Block benchmark.
+
+## Checkpoints and integrity
+
+Each model checkpoint contains:
+
+- `model_state.pt`: CPU state dictionary.
+- `tokenizer/`: locally saved tokenizer files.
+- `backbone_config/`: the architecture configuration required to reconstruct the backbone without downloading pretrained weights.
+- `transformer_config.json`: model input and architecture settings.
+- `checkpoint_manifest.json`: checkpoint format version, model class and SHA-256 hashes for all model, tokenizer, configuration, training and provenance sidecars written during training. The manifest is refreshed after those sidecars are complete.
+
+`load_pretrained(path)` reconstructs the backbone from the local config, reloads the tokenizer from the local directory, verifies each manifest hash, then loads the state dictionary strictly. Missing, corrupted or incompatible files raise explicit errors. An optional injected backbone/tokenizer path remains available for tiny offline tests.
+
+## Reports and provenance
+
+Training writes:
+
+- `training_run_summary.json`: benchmark config, runtime, training config, checkpoint selection results and validation metrics.
+- `reproducibility_report.json`: training summary with execution settings and checkpoint manifest hashes.
+- Per-model `training_history.json`, `training_config.json`, `dataset_provenance.json` and `checkpoint_metadata.json`.
+
+The end-to-end experiment writes:
+
+- A pairwise evaluation JSON report with direct test metrics, calibration metrics, selective decisions, error examples, clustering and price results.
+- `calibrator.json` and `decision_policy.json`, both explicitly marked as validation-fitted.
+- `reproducibility_manifest.json`, containing input split provenance, checkpoint file hashes, calibration/policy hashes and the report hash.
+
+The exact benchmark, artifact provenance, source hashes and recovery disposition are recorded in [TRANSFORMER_REPRODUCIBILITY.md](TRANSFORMER_REPRODUCIBILITY.md). The completed held-out DistilBERT/RoBERTa comparison is reported in [TRANSFORMER_MODEL_COMPARISON.md](TRANSFORMER_MODEL_COMPARISON.md), with a separately inspectable [artifact audit](TRANSFORMER_ARTIFACT_INSPECTION.md).
+
+Raw datasets and model weights remain outside version control. Keep the JSON reports and manifests with the run artifacts; do not commit large checkpoints or raw archives.
+
+## Offline tests
+
+Ordinary CI must not download pretrained model weights. The tests cover tiny local tokenizers/backbones, masked pooling, batching, deterministic inference, identity-feature isolation, training/validation separation, checkpoint corruption detection, incompatible/missing checkpoint failures and actual fresh-process reload using a tiny locally instantiated DistilBERT architecture and tokenizer. The local model uses randomly initialized tiny weights and is a software test fixture, not a benchmark result.
+
+## Limitations
+
+A successful offline test suite establishes implementation and interface correctness, not model quality on WDC. Separately, the controlled WDC 80pair-small-unseen DistilBERT/RoBERTa cross-encoder experiment has completed and its uploaded evidence artifact has passed a report-only provenance audit. The empirical report records the one-seed test metrics, validation-fitted policies, checkpoint hashes, runtime, engineering costs and limits. Do not treat the offline fixtures as a substitute for those benchmark results, and do not generalise the one-seed comparison beyond its stated scope.
+
+
+## Controlled DistilBERT / RoBERTa comparison
+
+The matched experiment is configured in configs/models/transformer_cross_encoder_comparison.json and run by:
+
+    uv run --no-sync python scripts/run_transformer_model_comparison.py \
+      --config configs/models/transformer_cross_encoder_comparison.json \
+      --archive data/raw/wdc-products/80pair.zip \
+      --data-dir data/raw/wdc-products/extracted/80pair \
+      --distilbert-checkpoint artifacts/reused-distilbert/artifacts/transformer/wdc_80_small/pairwise_scorer \
+      --output-dir artifacts/transformer-comparison \
+      --report docs/TRANSFORMER_MODEL_COMPARISON.md
+
+Only WDC 80pair-small-unseen is permitted. The runner verifies exact archive and train/validation/test SHA-256 values against Account 1's approved integrity evidence. It reuses the verified DistilBERT cross-encoder checkpoint and fine-tunes the RoBERTa cross-encoder using the same pairwise scorer and training controls. It fits temperature scaling and cost-based match/reject thresholds on validation for each model, freezes both policies, then opens the unseen test partition.
+
+The comparison writes test metrics, calibration, confusion matrices, decision proportions, risk-coverage, hard/random-negative diagnostics, error pairs, checkpoint hashes and engineering costs. It does not evaluate or claim the separate WDC Block benchmark. The existing DistilBERT bi-encoder remains the dense retrieval model; no hybrid is selected from held-out test results.
+
+The prior DistilBERT artifact lacks the checkpoint manifest referenced by its metadata. The comparison workflow strictly reloads the checkpoint, creates a new local SHA-256 manifest over the reused files and provenance sidecar, and verifies it through a second reload. See TRANSFORMER_REPRODUCIBILITY.md for the original artifact and dataset provenance disposition, and TRANSFORMER_MODEL_COMPARISON.md for the empirical comparison report.
+

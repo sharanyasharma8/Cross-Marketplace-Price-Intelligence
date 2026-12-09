@@ -76,7 +76,7 @@ class TransformerPairwiseScorer(TransformerModule):
         self.eval()
         scores: list[float] = []
         try:
-            with torch.no_grad():
+            with torch.inference_mode():
                 for start in range(0, len(rows), self.model_config.batch_size):
                     logits = self.score_pair_tensors(
                         rows[start : start + self.model_config.batch_size]
