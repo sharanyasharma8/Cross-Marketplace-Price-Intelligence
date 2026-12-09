@@ -1,29 +1,31 @@
 # Integration sequence and dependency report
 
-**Shared base:** integration/end-to-end-v1. **Final integration owner:** Account 1. No work in this sequence merges directly to main.
+**Shared integration base:** `integration/end-to-end-v1` (`e9d243e15a922ba1fae25c403f17dbf093811482`). **Final integration owner:** Account 1. No PR in this sequence merges directly to `main`.
 
-## Required sequence
+## Required integration sequence
 
-1. **PR #7 — data foundation.** Integrate official archive provenance, strict loader and split-integrity checks, all 27 source-integrity reports, focused unseen acceptance and the nine-approved / 18-blocked disposition. Preserve original source records.
-2. **PR #12 — shared contracts and safeguards.** Reconcile its schema and leakage tests on top of PR #7. Keep OfferFeatures to brand/title/description only, remove price/currency feature profiles, make unseen the safe default and reject seen/half-seen WDC Products pairwise empirical scoring. Preserve PR #7's enhanced data-quality scripts and evidence.
-3. **PR #8 — retrieval and entity resolution.** Rebase on the shared contract. Its current retrieval helper already builds model text from brand/title/description only; preserve the newer retrieval, indexing, rule-blocking, clustering, price-aggregation and provenance implementations. Align its schema to the new three-field OfferFeatures contract. Keep WDC Block interpretation tied to the derived query-disjoint query population.
-4. **PR #9 — Transformer integration.** Rebase after PR #8 and run exact-head CI. Fix and rerun the DistilBERT/RoBERTa comparison report generation (the failed run called torch.__version() instead of reading the torch.__version__ attribute). Do not claim a comparison winner until report and provenance artifacts are present and inspected.
-5. **PR #10 — classical integration.** Rebase after shared safeguards while retaining the newer resumable runner and its existing select_benchmark_configs guard, which already defaults to and accepts only unseen. Preserve feature manifests, split/provenance records and artifact recovery logic. Run only the nine eligible configurations and inspect current-head artifacts before reporting metrics.
-6. **PR #2 — final integration verification.** Reconcile the complete branch, remove stale or contradictory examples and verify complete offline CI plus the source-data, WDC Block, Transformer and classical evidence referenced by the integrated documentation. Account 1 makes the final readiness decision and performs any final PR #2 integration to main.
+1. **PR #7 — data foundation.** Integrate official archive provenance, strict loader/split integrity, the complete 27-cell source investigation, focused unseen acceptance and the nine-approved / 18-blocked disposition. Keep original source records unchanged. PR #7 is open, ready for review and exact-head CI passed on `b18b299d0521baa6dfc359f34ebcc07fbae9ebe1` (run `48151317498`).
+2. **PR #12 — shared contract and safeguards.** Integrate the reconciliation branch based on PR #7 and its identity-only schema hardening. `OfferFeatures` contains only brand/title/description; empirical WDC Products pairwise selection is unseen-only; the full 27-cell source-integrity matrix remains documented but 18 cells stay blocked. Code head `0da4aef5b33a1790a44a64125efecf935e864333` passed exact-head CI run `48284339508` on Python 3.11 and 3.12 (Ruff lint/format, mypy, 156 tests each). PR #12 is open/draft at the time of this snapshot.
+3. **PR #8 — retrieval and entity resolution.** Rebase after the shared contract is integrated. Preserve the current retrieval helper, indexing, clustering, rule-blocking and observed-price logic. Its current model-text helper already uses brand/title/description only; align the public OfferFeatures type to the strict schema without overwriting the newer Account 2 modules. Then rerun exact-head CI, WDC Block and any WDC Products checks under unseen-only.
+4. **PR #9 — Transformer integration.** Rebase after PR #8. Preserve the current training/checkpoint and comparison artifact controls. Current latest CI fails Ruff formatting in three files (`48283788823`). The report-recovery workflow (`48283789212`) fetched the prior artifact but rejects it because the stored comparison configuration SHA-256 does not match the current configuration. Reconcile exact config provenance, fix formatting, and rerun exact-head CI/recovery. There is no verified DistilBERT/RoBERTa report or backbone winner yet.
+5. **PR #10 — classical integration.** Rebase while preserving the newer resumable runner, artifact inspector, shard provenance, feature manifest and existing unseen-only `select_benchmark_configs()` guard. Current latest CI fails import sorting (`I001`) in `scripts/inspect_classical_artifact.py` and `src/product_resolution/classical/shards.py` (`48283974927`). The completed artifact inspection (`48283890962`) reports 0/9 fully verifiable cells, three internally complete result JSONs but missing required per-seed artifacts, and a producer matrix manifest still marked `running`. Fix imports, rerun exact-head CI, and do not claim empirical completion until all nine unseen cells have complete, provenance-matched outputs.
+6. **PR #2 — final integration verification.** After PRs #7, #12, #8, #9 and #10 are reconciled on `integration/end-to-end-v1`, verify the full offline suite and every referenced empirical artifact against its exact source commit and dataset lineage. Refresh the project evidence status and release documentation. Account 1 retains final integration and merge ownership.
 
 ## Rebase and acceptance conditions
 
-Each downstream PR must be refreshed onto the latest integration/end-to-end-v1 after the preceding step. A green earlier-head CI does not validate the rebased head. Require exact-head CI for every PR, then the relevant empirical workflow and reviewed report/artifact where an empirical result is claimed.
-
-The 27 WDC Products cells remain a source-integrity design matrix. Only its nine unseen cells are approved for model scoring. Seen and half-seen cells can be profiled to document upstream defects; they must remain blocked from performance evaluation.
+- Rebase each downstream branch only after its upstream contract dependency is accepted on `integration/end-to-end-v1`.
+- A passing CI run on an old head does not validate a rebased head. Require an exact-head run for every PR after its rebase.
+- Keep source-integrity profiling separate from empirical model scoring. Only the nine WDC Products unseen configurations may be scored; seen/half-seen remain blocked.
+- Keep WDC Block results labelled as derived query-disjoint; do not present them as untouched official test performance or claim the 99.5% validation target was met.
+- Keep offline tests, artifact inspection, and empirical benchmark completion as separate evidence categories.
 
 ## Older PR dispositions
 
-- **PR #1:** retrieval/resolution replacement is present in PR #8 with evolved code and tests; eligible to close as superseded.
-- **PR #3:** classical baseline replacement is present in PR #10 with evolved code and tests; eligible to close as superseded. The empirical benchmark remains incomplete separately.
-- **PR #5:** WDC Block runner/data/tests are present in PR #8 with newer implementation and a passing current WDC Block workflow; eligible to close as superseded.
-- **PR #6:** keep open until its unique train-transformer workflow is explicitly migrated or retired. PR #9 currently has CI and model-comparison workflows but no equivalent standalone train-only workflow.
+- **PR #1:** closed as superseded by PR #8; its evolved retrieval/resolution paths and tests are present in the newer implementation.
+- **PR #3:** closed as superseded by PR #10; its evolved classical implementation is present. Its empirical benchmark is still incomplete separately.
+- **PR #5:** closed as superseded by PR #8; the WDC Block implementation is present and its workflow passed, with the derived query-disjoint caveat preserved.
+- **PR #6:** remains open/draft because `.github/workflows/train-transformer.yml` is still unique relative to PR #9's current workflows. Close it only after that train-only workflow is explicitly migrated or retired.
 
-## Out-of-scope
+## Explicit boundaries
 
-Do not merge a workstream into main directly, do not train new models as part of the integration audit, do not change reported empirical metrics, do not score blocked WDC Products cells, and do not infer empirical performance from offline tests.
+Do not merge any workstream directly to `main`; do not retrain models or change empirical metrics as part of integration; do not score blocked WDC Products cells; do not infer empirical performance from offline tests; do not promote incomplete or provenance-mismatched artifacts into results.
