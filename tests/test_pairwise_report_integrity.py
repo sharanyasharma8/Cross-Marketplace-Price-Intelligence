@@ -8,7 +8,11 @@ import numpy as np
 import pytest
 from scripts import run_pairwise_experiment as runner
 
-from product_resolution.experiments.pairwise import verify_report_manifest
+import product_resolution.experiments.pairwise as pairwise_experiments
+from product_resolution.experiments.pairwise import (
+    verify_reproducibility_index,
+    verify_report_manifest,
+)
 from product_resolution.models.common import TransformerModelConfig
 from product_resolution.models.training import TrainingConfig
 from product_resolution.schema import (
@@ -153,9 +157,33 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
     encoder = _DeterministicEncoder()
     scorer = _DeterministicScorer()
 
+    events: list[str] = []
+    original_temperature_fit = pairwise_experiments.TemperatureScaler.fit
+    original_select_thresholds = pairwise_experiments.select_thresholds
+
+    def track_temperature_fit(
+        calibrator: pairwise_experiments.TemperatureScaler,
+        logits: np.ndarray,
+        labels: np.ndarray,
+    ) -> pairwise_experiments.TemperatureScaler:
+        events.append("calibration_fit")
+        return original_temperature_fit(calibrator, logits, labels)
+
+    def track_threshold_selection(*args: object, **kwargs: object) -> dict[str, object]:
+        selected = original_select_thresholds(*args, **kwargs)
+        events.append("thresholds_frozen")
+        return selected
+
     def load_split(_path: Path, _config: BenchmarkConfig, split: str) -> list[PairwiseExample]:
+        if split == "test":
+            assert events == ["calibration_fit", "thresholds_frozen"]
+            assert (tmp_path / "evaluation-artifacts" / "evaluation" / "calibrator.json").is_file()
+            assert (tmp_path / "evaluation-artifacts" / "evaluation" / "decision_policy.json").is_file()
+            events.append("test_opened")
         return {"train": train, "validation": validation, "test": test}[split]
 
+    monkeypatch.setattr(pairwise_experiments.TemperatureScaler, "fit", track_temperature_fit)
+    monkeypatch.setattr(pairwise_experiments, "select_thresholds", track_threshold_selection)
     monkeypatch.setattr(runner, "setup_logging", lambda: None)
     monkeypatch.setattr(runner, "_load_split", load_split)
     monkeypatch.setattr(
@@ -196,22 +224,26 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
     )
 
     runner.main()
+    assert events == ["calibration_fit", "thresholds_frozen", "test_opened"]
 
     saved_report_bytes = output_path.read_bytes()
     report = json.loads(saved_report_bytes)
     detached_manifest_path = Path(report["reproducibility_manifest"])
     detached_manifest = verify_report_manifest(output_path, detached_manifest_path)
     integrity_index_path = artifact_dir / "evaluation" / "reproducibility_index.json"
-    integrity_index = json.loads(integrity_index_path.read_text(encoding="utf-8"))
+    integrity_index = verify_reproducibility_index(
+        integrity_index_path,
+        output_path,
+        detached_manifest_path,
+    )
     calibration_path = artifact_dir / "evaluation" / "calibrator.json"
     policy_path = artifact_dir / "evaluation" / "decision_policy.json"
 
     assert hashlib.sha256(saved_report_bytes).hexdigest() == detached_manifest["report_sha256"]
     assert integrity_index["report_sha256"] == detached_manifest["report_sha256"]
-    assert (
-        integrity_index["manifest_sha256"]
-        == hashlib.sha256(detached_manifest_path.read_bytes()).hexdigest()
-    )
+    assert integrity_index["manifest_sha256"] == hashlib.sha256(
+        detached_manifest_path.read_bytes()
+    ).hexdigest()
     assert integrity_index["report_path"] == str(output_path)
     assert integrity_index["manifest_path"] == str(detached_manifest_path)
     assert (
@@ -270,6 +302,37 @@ def test_detached_manifest_rejects_report_bytes_changed_after_finalization(tmp_p
         verify_report_manifest(report_path, manifest_path)
 
 
+@pytest.mark.parametrize("corrupt_field", ("report_sha256", "manifest_sha256", "report_path"))
+def test_integrity_index_rejects_incorrect_digest_or_path(
+    tmp_path: Path,
+    corrupt_field: str,
+) -> None:
+    report_path = tmp_path / "report.json"
+    report_path.write_bytes(b'{"stable": true}\\n')
+    manifest_path = tmp_path / "manifest.json"
+    manifest = {
+        "hash_algorithm": "sha256",
+        "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+    }
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    index_path = tmp_path / "index.json"
+    index = {
+        "index_format_version": 1,
+        "hash_algorithm": "sha256",
+        "report_path": str(report_path),
+        "report_sha256": manifest["report_sha256"],
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+    }
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+
+    assert verify_reproducibility_index(index_path, report_path, manifest_path) == index
+    index[corrupt_field] = "0" * 64 if corrupt_field.endswith("sha256") else "wrong-report.json"
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid"):
+        verify_reproducibility_index(index_path, report_path, manifest_path)
+
+
 def test_wdc_workflow_provenance_precedes_report_and_no_later_write() -> None:
     workflow_path = (
         Path(__file__).resolve().parents[1]
@@ -287,5 +350,7 @@ def test_wdc_workflow_provenance_precedes_report_and_no_later_write() -> None:
     )
     assert provenance_step < runner_step
     assert "--run-provenance data/wdc_products_80_small_run_provenance.json" in workflow
+    assert '"test": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"' in workflow
+    assert 'file_sha256(Path(manifest["test"]))' not in workflow
     assert "report_path.write_text(" not in workflow
     assert 'report["run_provenance"]' not in workflow
