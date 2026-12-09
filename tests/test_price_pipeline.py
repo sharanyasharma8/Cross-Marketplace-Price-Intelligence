@@ -1,3 +1,5 @@
+import pytest
+
 from product_resolution.pipeline import run_resolution_pipeline
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.retrieval.dense_index import DenseIndex
@@ -375,3 +377,65 @@ def test_pipeline_adds_only_automatic_matches_to_final_graph():
     assert result["entity_ids"]["query"] == result["entity_ids"]["accepted"]
     assert result["entity_ids"]["review"] != result["entity_ids"]["query"]
     assert result["entity_ids"]["rejected"] != result["entity_ids"]["query"]
+
+
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("priceCurrency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+    ),
+)
+def test_pipeline_rejects_conflicting_price_snapshot_for_duplicate_offer_id(
+    field, first_value, second_value
+):
+    queries = [
+        {"id": "query-a", "brand": "Acme", "title": "Acme Phone"},
+        {"id": "query-b", "brand": "Acme", "title": "Acme Tablet"},
+    ]
+
+    class ConflictingPriceRetriever:
+        def search(self, query, k=10):
+            snapshot = {
+                "id": "shared-candidate",
+                "brand": "Acme",
+                "title": "Acme Shared Product",
+                "description": "Same identity snapshot",
+                "price": "100",
+                "priceCurrency": "USD",
+                "seller": "Store A",
+            }
+            snapshot[field] = (
+                first_value if query["id"] == "query-a" else second_value
+            )
+            return [{"offer_id": "shared-candidate", "score": 1.0, "offer": snapshot}][:k]
+
+    class AcceptScorer:
+        def score_pairs(self, pairs):
+            return [5.0 for _ in pairs]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            queries,
+            ConflictingPriceRetriever(),
+            AcceptScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
+        )
+
+
+def test_pipeline_rejects_connected_components_before_price_aggregation():
+    query = {"id": "query", "brand": "Acme", "title": "Acme Phone"}
+    with pytest.raises(ValueError, match="connected_components ignores"):
+        run_resolution_pipeline(
+            [query],
+            SimpleRetriever([]),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            clustering_method="connected_components",
+        )
