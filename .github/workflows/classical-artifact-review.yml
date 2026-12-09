@@ -1,56 +1,96 @@
 name: Inspect classical unseen benchmark artifact
 
 on:
+  workflow_run:
+    workflows:
+      - Classical unseen WDC empirical baseline
+    types:
+      - completed
+    branches:
+      - evaluation/classical-baselines-audit
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed empirical workflow run ID to inspect
+        required: true
+        type: string
   push:
     branches:
       - evaluation/classical-baselines-audit
     paths:
       - ".github/workflows/classical-artifact-review.yml"
+      - "scripts/inspect_classical_artifact.py"
+      - "src/product_resolution/classical/shards.py"
 
 permissions:
   actions: read
   contents: read
 
 jobs:
-  inspect-approved-artifact:
-    name: Inspect the nine-cell results and representative errors
+  inspect-completed-artifact:
+    name: Inspect completed empirical run (no polling)
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Wait for the existing empirical run artifact
+        with:
+          ref: evaluation/classical-baselines-audit
+
+      - name: Resolve completed run ID
+        id: target
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
         run: |
           set -euo pipefail
-          artifact_id=""
-          for attempt in $(seq 1 720); do
-            artifact_id="$(gh api "repos/$GH_REPOSITORY/actions/runs/48143529296/artifacts" \
-              --jq '.artifacts[]? | select(.name == "classical-wdc-unseen-16" and .expired == false) | .id' \
-              | head -n 1 || true)"
-            if [ -n "$artifact_id" ]; then
-              echo "Found empirical artifact ID: $artifact_id"
-              break
-            fi
-            sleep 20
-          done
-          test -n "$artifact_id"
-          echo "CLASSICAL_ARTIFACT_ID=$artifact_id" >> "$GITHUB_ENV"
-      - name: Download the existing nine-configuration results
+          case "$EVENT_NAME" in
+            workflow_run)
+              run_id="$EVENT_RUN_ID"
+              ;;
+            workflow_dispatch)
+              run_id="$INPUT_RUN_ID"
+              ;;
+            push)
+              # The new workflow version is invoked by this commit. Resolve the
+              # latest already-completed empirical run immediately; never poll.
+              run_id="$(gh api "repos/$GH_REPOSITORY/actions/workflows/classical-unseen-benchmark.yml/runs?branch=evaluation/classical-baselines-audit&status=completed&per_page=20" --jq '.workflow_runs[0].id')"
+              ;;
+            *)
+              echo "Unsupported review event: $EVENT_NAME" >&2
+              exit 2
+              ;;
+          esac
+          test -n "$run_id"
+          gh api "repos/$GH_REPOSITORY/actions/runs/$run_id"             --jq '{id: .id, status: .status, conclusion: .conclusion, head_sha: .head_sha, head_branch: .head_branch}'
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download all artifacts from the completed run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 48143529296 \
-            --repo ${{ github.repository }} \
-            --name classical-wdc-unseen-16 \
-            --dir classical-unseen-review
-      - name: Print metrics, provenance and held-out review pairs
-        run: |
           set -euo pipefail
-          report="$(find classical-unseen-review -type f -name 'CLASSICAL_UNSEEN_RESULTS.md' -print -quit)"
-          test -n "$report"
-          echo "=== CLASSICAL_UNSEEN_RESULTS.md ==="
-          cat "$report"
-          echo "=== MACHINE-READABLE ARTIFACT FILES ==="
-          find classical-unseen-review -type f -name '*.json' -print | sort
+          gh run download "${{ steps.target.outputs.run_id }}"             --repo ${{ github.repository }}             --dir artifact-review
+          find artifact-review -maxdepth 4 -type f -print | sort | head -n 250
+
+      - name: Install audit runtime
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy scipy scikit-learn matplotlib joblib xgboost
+
+      - name: Verify cells, signatures, provenance, metrics and outputs
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/inspect_classical_artifact.py             --artifact-root artifact-review             --run-id "${{ steps.target.outputs.run_id }}"             --output artifact-audit/classical-artifact-audit.json
+
+      - name: Upload audit disposition
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: classical-artifact-audit-${{ steps.target.outputs.run_id }}
+          path: artifact-audit/
+          if-no-files-found: warn
+          retention-days: 90
