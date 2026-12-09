@@ -160,9 +160,7 @@ def error_examples(
     return results
 
 
-def representative_errors(
-    errors: list[dict[str, Any]], limit_per_type: int = 10
-) -> dict[str, Any]:
+def representative_errors(errors: list[dict[str, Any]], limit_per_type: int = 10) -> dict[str, Any]:
     """Select bounded high-confidence examples for human review, not adjudication."""
     if limit_per_type < 0:
         raise ValueError("limit_per_type must be non-negative")
