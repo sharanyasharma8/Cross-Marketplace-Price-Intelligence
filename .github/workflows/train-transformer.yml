@@ -29,7 +29,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: transformer-wdc-80-small-\${{ github.run_id }}
+          name: transformer-wdc-80-small-${{ github.run_id }}
           path: |
             artifacts/transformer/wdc_80_small/
             data/raw/wdc-products/download_manifest.json
