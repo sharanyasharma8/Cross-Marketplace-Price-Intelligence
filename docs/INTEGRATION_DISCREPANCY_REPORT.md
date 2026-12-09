@@ -12,27 +12,25 @@ The official investigation inspected 27/27 pairwise configurations. Nine unseen 
 
 **Disposition:** retain the complete 27-cell integrity design, approve only the nine unseen cells for model scoring, and continue blocking the other 18. Do not filter, rewrite, regenerate or reassign the original source rows.
 
-## P1 — PR #8 CI green; completed unseen benchmark exposes poor resolution performance
+## P1 — PR #8 rebased near integration; Ruff formatting still fails
 
-PR #8 is open at `1ebfc0e3ab06e4cf641b5536f012b3407aa5eb16`. Compared with integration snapshot `c7d6f4ff46f033da8c45122417387620d4333466`, it is 122 commits ahead and 106 behind; merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+PR #8 current head is `3f27a6225ebb78f0b7ada49360343a368f779f1f`. Its reconciliation commit `abd6413...` merged the shared integration line into the Account 2 branch. It is now 126 commits ahead and only 2 behind integration snapshot `326acc5...`, with merge base `c7d6f4...`.
 
-Exact-head CI [48290985477](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48290985477) passed on Python 3.11/3.12, including lint, formatting, type checks, offline tests and FAISS parity. The implementation now has explicit unseen-only Transformer training checks.
+Current exact-head push/PR CI [48293145319](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48293145319) / [48293157009](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48293157009) fails Ruff formatting in `src/product_resolution/validation.py` and `tests/test_validation.py`; Ruff lint and FAISS parity passed, while mypy/tests were skipped. Earlier five E501 errors at the preceding merge head were reduced; two files remain to format.
 
-The official WDC Products 80pair/small/unseen run [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) completed on predecessor code head `ea4f3732875205582aa1a5fe9ace97d2d3b84cac`. Artifact [16276876453](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999/artifacts/16276876453): ZIP digest `3b4071696c3e58feb7d7c3e263244d6e49b30b8111e5b9c4f7d2fd4320ccb32e`, report digest `c629821b1287b4de5a19f45c13b6b223458516cfd799e0733167dec442b6223e`. On 4,500 unseen test pairs, selective pairwise P/R/F1 were all 0; there were 0 auto-matches, 1,861 review pairs, 2,639 rejects. It yielded 1,000 predicted clusters for 500 true entities; B-cubed F1 0.6667 but pairwise F1 0. This is an unsuccessful resolution outcome, not a successful model benchmark. The checkpoint manifest has a historical `seen` label, but records matching train/validation hashes and `test_loaded_during_training=false`; report this caveat accurately.
+Two WDC Products unseen-only evaluations are in progress on predecessor code heads `abd6413...` and `d2bcfc9...` (runs [48292826420](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292826420) and [48292996003](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292996003)). No completed report from these runs is verified yet.
 
-Only one unseen configuration has been completed. Do not extrapolate to nine-cell completion. Rebase this PR without overwriting Account 2's latest retrieval/resolution implementation, preserve unseen-only guards, and rerun exact-head CI.
+An earlier completed 80pair/small/unseen evaluation [48289422999](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48289422999) on `ea4f373...` had all test selective P/R/F1=0, zero auto-matches, 1,861 manual-review pairs, 2,639 rejects, 1,000 predicted clusters for 500 true entities, B-cubed F1 0.6667 and pairwise F1 0. The historical checkpoint `seen` label is qualified by matching train/validation hashes and `test_loaded_during_training=false`. This is poor performance and a single cell, not nine-cell completion.
 
-## P1 — PR #10 latest CI green; nine-cell unseen evaluation in progress
+**Action:** finish Ruff formatting on the two shared validation files; rerun CI; inspect ongoing unseen run artifacts against their exact SHA. Do not weaken source overlap validation or Account 2's newer model safeguards.
 
-PR #10 is open/draft at `48f98111814156afd970c16333fa89bbcba517a1`. Relative to integration snapshot `c7d6f4ff46f033da8c45122417387620d4333466`, it is 112 commits ahead and 106 behind; merge base `e9d243e15a922ba1fae25c403f17dbf093811482`.
+## P1 — PR #10 CI green; nine unseen classical cells running
 
-Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11 and 3.12: Ruff lint, formatting, strict mypy and all lightweight tests. The signed-cell fixture and incomplete-shard test repairs from this head resolved the two CI test failures seen on `e4a0e50...`.
+PR #10 current head `48f98111814156afd970c16333fa89bbcba517a1` is 112 commits ahead and 108 behind integration snapshot `326acc5...`, merge base `e9d243e...`.
 
-The current unseen-only empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) passed its static/regression stage on both Python versions and launched all nine eligible unseen-cell jobs. Three cells were running and six queued at snapshot time; the workflow had not yet completed or produced an aggregate scorecard. Do not claim empirical completion or metrics before the full artifact verification stage succeeds.
+Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed Ruff lint/format, strict mypy and lightweight tests on Python 3.11/3.12. Current unseen-only empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) passed both static/regression checks and launched nine unseen-cell jobs. Three were running and six queued at last check; no completed metrics or aggregate report are available yet. Prior aggregate gates at 0/9 are historical and must not be misrepresented as the current run result.
 
-The preceding completed aggregate workflows on earlier heads failed before full scoring and recorded 0/9 eligible unseen variants; all 18 seen/half-seen variants remained blocked. Those historical results are not the result of the current in-progress run.
-
-**Action:** preserve the resumable/provenance-aware runner and artifact validation, rebase without replacing newer modules, then inspect the current nine-cell run's exact head, artifact hashes and final aggregation. The 18 seen/half-seen modes remain blocked.
+Preserve current resumable runner and provenance-aware artifact validation. Rebase after PR #9. The 18 seen/half-seen cells remain excluded; only report current metrics after all nine unseen artifacts verify.
 
 ## P1 — PR #9 recovered report, integration rebase still needed
 
