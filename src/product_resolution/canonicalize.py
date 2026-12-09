@@ -73,11 +73,7 @@ def serialize_features(
         ("title", features.title),
         ("description", features.description),
     )
-    return " ".join(
-        f"[COL] {name} [VAL] {clean_text(value)}"
-        for name, value in fields
-        if clean_text(value)
-    )
+    return " ".join(f"[COL] {name} [VAL] {clean_text(value)}" for name, value in fields if clean_text(value))
 
 
 def serialize_pair(
