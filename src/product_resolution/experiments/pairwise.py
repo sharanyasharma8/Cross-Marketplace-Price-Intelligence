@@ -26,6 +26,7 @@ from product_resolution.resolution.clustering import (
 )
 from product_resolution.retrieval.common import get_value, identity_features, offer_id
 from product_resolution.schema import OfferFeatures, PairwiseExample
+from product_resolution.validation import raise_for_errors, validate_splits
 
 FeaturePair = tuple[OfferFeatures, OfferFeatures]
 
@@ -123,6 +124,7 @@ def run_pairwise_experiment(
         for row in rows
     ):
         raise ValueError("Pairwise records carry incorrect split metadata.")
+    raise_for_errors(validate_splits(train, validation, test, "unseen"))
     if calibration_method not in {"temperature", "isotonic"}:
         raise ValueError("calibration_method must be 'temperature' or 'isotonic'.")
     if clustering_method not in {
