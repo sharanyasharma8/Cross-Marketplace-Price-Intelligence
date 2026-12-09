@@ -47,11 +47,17 @@ Derived-test population: 4,469 labelled pairs (497 positive, 3,972 negative) acr
 Lexical and hybrid each recovered 495/497 derived-test positives (99.60%); dense recovered 244/497 (49.09%). This derived-test completeness does not establish that validation met its target and is not a new official holdout.
 Lexical MRR was 0.1389, compared with 0.1240 for hybrid. Labelled-candidate precision was 25.98% lexical and 26.07% hybrid: a marginal hybrid advantage that does not offset lower MRR. Hybrid does not clearly outperform lexical retrieval.
 
+## Original workflow recovery
+
+The originating [GitHub Actions run](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48300822777) concluded with a failure during its inline Markdown-rendering step: the legacy runner accessed the absent `selection.max_k` field. The K=200 metrics JSON had already been written, and the always-run artifact upload retained that JSON, the official archive and its download manifest. The run stopped before writing its experiment provenance manifest.
+
+This Markdown is a report-only recovery from the retained JSON. It does not load a model, build an index, encode queries or rerun retrieval. The separate `wdc_block_dense_hybrid_k200_recovery_manifest.json` is explicitly post-hoc and records the workflow failure and retained evidence; it is not represented as the missing original run manifest.
+
 ## Population, metric and provenance caveats
 
 - Original source test file: 1,000 queries and 4,500 labelled pairs (500 positive).
 - The 13 query IDs shared between raw validation and test were assigned by SHA-256 sorted alternation, producing 206 validation and 993 derived-test queries. This derived test is query-disjoint from derived validation, but is not the untouched complete official test split; it is the same derived population used by K=50.
-- Pair completeness is pooled positive-pair recovery, not query recall. Mean query recall averages over queries with labelled positives. MRR averages reciprocal rank over all queries, including zero contribution for misses.
+- Pair completeness is pooled positive-pair recovery, not query recall. Mean query recall averages over queries with labelled positives. MRR averages reciprocal rank across all queries, including zero contribution for misses.
 - Labelled-candidate precision counts only retrieved candidates with explicit pair labels. Its denominator differs by method; unlabelled candidates are unknown, not negatives. Labelled share is the fraction of returned candidates with an explicit label.
 - Table B is the 5,000-offer candidate catalogue. Relevance comes from WDC Block pair-file labels; Table A/Table B cluster IDs are table-local and are not compared.
 - Predictive model inputs are brand, title and description only. Offer IDs are lookup/self-match keys. Price, currency, category, specifications, labels and entity IDs are excluded.
