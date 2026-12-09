@@ -93,8 +93,6 @@ def run_resolution_pipeline(
         for row in candidate_rows:
             candidate = row.get("offer") if isinstance(row, Mapping) and "offer" in row else row
             candidate_id = offer_id(candidate)
-            if candidate_id == query_id:
-                continue
             existing = offer_map.get(candidate_id)
             if existing is not None:
                 if _offer_snapshot_signature(existing) != _offer_snapshot_signature(candidate):
@@ -102,7 +100,9 @@ def run_resolution_pipeline(
                         f"Offer ID {candidate_id!r} has conflicting snapshots "
                         "across retrieval results."
                     )
-            else:
+            if candidate_id == query_id:
+                continue
+            if existing is None:
                 offer_map[candidate_id] = candidate
             candidate_offers.append(candidate)
 
