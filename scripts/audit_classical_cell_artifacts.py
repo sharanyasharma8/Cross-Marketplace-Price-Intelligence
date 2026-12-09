@@ -323,7 +323,10 @@ def verify_expected_partition_provenance(
 
 def validate_expected_partition_reference(expected_source: dict[str, Any]) -> None:
     """Validate the independently retained PR #7 partition-reference artifact metadata."""
-    require(expected_source.get("schema_version") == 1, "expected partition reference schema invalid")
+    require(
+        expected_source.get("schema_version") == 1,
+        "expected partition reference schema invalid",
+    )
     source = expected_source.get("source_investigation", {})
     require(
         source.get("workflow_run_id") == 48144220917
@@ -333,7 +336,8 @@ def validate_expected_partition_reference(expected_source: dict[str, Any]) -> No
     require(
         source.get("artifact_id") == 16207807777
         and source.get("artifact_name") == "wdc-pairwise-investigation-40"
-        and source.get("artifact_sha256") == "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc"
+        and source.get("artifact_sha256")
+        == "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc"
         and source.get("artifact_size_bytes") == 21342847
         and source.get("zip_crc") == "passed",
         "expected partition reference source artifact identity or digest is invalid",
@@ -346,9 +350,13 @@ def validate_expected_partition_reference(expected_source: dict[str, Any]) -> No
         "source investigation scope/count disposition is inconsistent",
     )
     cells = expected_source.get("cells", {})
-    require(set(cells) == CELLS, "expected partition reference must cover exactly nine unseen cells")
+    require(
+        set(cells) == CELLS, "expected partition reference must cover exactly nine unseen cells"
+    )
     pins = expected_source.get("archive_pins", {})
-    require(set(pins) == set(ARCHIVES), "expected partition reference archive family set mismatch")
+    require(
+        set(pins) == set(ARCHIVES), "expected partition reference archive family set mismatch"
+    )
     for archive_name, digest in ARCHIVES.items():
         require(
             pins[archive_name].get("sha256") == digest,
@@ -772,7 +780,9 @@ def audit_cell(
             "independent_partition_reference": {
                 "source_investigation_run_id": 48144220917,
                 "source_investigation_artifact_id": 16207807777,
-                "source_investigation_artifact_sha256": "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc",
+                "source_investigation_artifact_sha256": (
+                    "ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc"
+                ),
                 "cell_partition_hashes_matched": True,
                 "expected_cell": independent_partition_reference,
             },
