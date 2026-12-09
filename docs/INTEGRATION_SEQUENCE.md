@@ -4,7 +4,7 @@
 **Integration branch:** integration/end-to-end-v1  
 **Audited base HEAD:** 31ae0044990c7ea72ecb0f9b108b4a38357e65dc  
 **Final integration PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open/draft, targeting main  
-**Audit timestamp:** 2026-12-09 20:32:37 IST (UTC+05:30)
+**Audit timestamp:** 2026-12-09 20:37:18 IST (UTC+05:30)
 
 This document records what was integrated, which checks were run against which revisions, which work remains separate, and the order of release acceptance. CI, source-integrity checks and empirical benchmark results are different evidence classes and are tracked separately.
 
@@ -54,7 +54,7 @@ The following are separate open PR heads, not commits on the integration branch:
 | PR | Current head | Exact-head CI | Review outcome |
 |---|---|---|---|
 | [#13](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/13) | `bcbd66cf5f99ca7c36fcfbfdbef12158b85b28b1` | [48326719971](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326719971) — Python 3.11/3.12 quality and FAISS exact parity passed | K=200 report recovered from saved JSON; 99.5% validation target still missed |
-| [#15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) | `904cbf427fa13b7469999a3467d641d43f810810` | [48331893355](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48331893355) — in progress at audit (prior head [48327879924](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48327879924) passed all jobs) | External reproducibility index added; current-head CI and new empirical artifact pending |
+| [#15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) | `41b9d754629e4fe2347ba5b0e5e058e01517ebc4` | [48332073746](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48332073746) — in progress (Python 3.11 and FAISS passed; Python 3.12 running) | External reproducibility index added; prior-head format check failed; current-head CI and new empirical artifact pending |
 | [#16](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/16) | `e28ed633818b513ab08e8b4034f92c064abd4849` | [48315445410](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48315445410) — Python 3.11/3.12 and FAISS passed | Independent review found a temporary extraction-marker collision; fix requested |
 
 The current integration HEAD remains `31ae0044990c7ea72ecb0f9b108b4a38357e65dc`. These PR-head checks do not change or certify that branch.
@@ -79,7 +79,7 @@ The separate dense/hybrid WDC Block study on PR #13 is not part of this integrat
 
 Canonical workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), attached to PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the integration tip. The workflow remains in progress.
 
-Live job status at **2026-12-09 20:32:37 IST**:
+Live job status at **2026-12-09 20:37:18 IST**:
 
 | Cell | State | Uploaded artifact |
 |---|---|---:|
@@ -135,9 +135,9 @@ Documentation ownership overlap is resolved. PR #13's current 11-file changed-pa
 
 ### PR #15 — Transformer revision, checkpoint, clustering and report-provenance safeguards
 
-[PR #15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) current head `904cbf427fa13b7469999a3467d641d43f810810` changes ten paths, including the WDC Products evaluation workflow, pinned model config, Account 4's Transformer technical document, checkpoint reuse validation, report finalization, detached-manifest verification, an external reproducibility index, conservative clustering restrictions and regression tests. It pins an immutable model revision, permits only evidence-backed legacy checkpoint reuse, validates backbone/tokenizer hashes, rejects connected-components from price-bearing paths and catches conflicting duplicate-offer snapshots.
+[PR #15](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/15) current head `41b9d754629e4fe2347ba5b0e5e058e01517ebc4` changes ten paths, including the WDC Products evaluation workflow, pinned model config, Account 4's Transformer technical document, checkpoint reuse validation, report finalization, detached-manifest verification, an external reproducibility index, conservative clustering restrictions and regression tests. It pins an immutable model revision, permits only evidence-backed legacy checkpoint reuse, validates backbone/tokenizer hashes, rejects connected-components from price-bearing paths and catches conflicting duplicate-offer snapshots.
 
-Current exact-head CI [48331893355](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48331893355) was in progress at the latest audit. The previous head `10e6946458050df26a35f89679d0d1dc7295e142` passed Python 3.11/3.12 and FAISS parity in [48327879924](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48327879924). The new report writer finalizes run/source/checkpoint provenance before writing the report and detached manifest; the new external index records both final digests. The new workflow has not yet produced a benchmark artifact from the current head.
+Exact-head CI [48332073746](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48332073746) was in progress at 2026-12-09 20:37:18 IST: Python 3.11 and FAISS parity passed, while Python 3.12 quality was still running. The immediately previous head `904cbf427fa13b7469999a3467d641d43f810810` failed only formatting in [48331893355](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48331893355). The new report writer finalizes run/source/checkpoint provenance before writing the report and detached manifest; the external index records both final digests. The new workflow has not yet produced a benchmark artifact from the current head.
 
 The historical predecessor-head artifact still has a manifest digest `4f7fdff9...` different from final report JSON digest `9836ecfb...`. The new code and index fix future report generation but do not retroactively authenticate that artifact. Account 4 must reconcile it through report-only recovery or produce a new provenance-complete artifact, verify report/manifest/index hashes and preserve the frozen test policy. No test-based tuning is permitted. The observed WDC Products result remains zero automatic matches, zero selective pairwise F1 and zero pairwise clustering F1.
 
