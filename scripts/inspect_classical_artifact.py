@@ -9,8 +9,8 @@ from typing import Any
 
 from product_resolution.classical.exact import RULE_NAMES
 from product_resolution.classical.shards import (
-    EXPECTED_ARCHIVES,
     _metric_errors,
+    EXPECTED_ARCHIVES,
     verify_cell_directory,
 )
 
