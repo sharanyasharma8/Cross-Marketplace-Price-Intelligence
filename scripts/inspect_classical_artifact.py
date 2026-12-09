@@ -118,7 +118,8 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
                     f"{variant} {model_name} seed {seed} validation",
                 )
             )
-            reasons.extend(metric_errors(run.get("test"), f"{variant} {model_name} seed {seed} test"))
+            test_context = f"{variant} {model_name} seed {seed} test"
+            reasons.extend(metric_errors(run.get("test"), test_context))
             if not isinstance(run.get("error_examples"), list):
                 reasons.append(f"{model_name} seed {seed} error examples are missing")
             model_dir = cell_dir / model_name / f"seed_{seed}"
@@ -148,6 +149,10 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         manifest_listed = variant in matrix_manifest.get("completed_variants", [])
     all_reasons = reasons + evidence_reasons
     result_json_complete = not reasons
+    partition_hashes = {
+        name: partitions.get(name, {}).get("sha256")
+        for name in ("train", "validation", "test")
+    }
     return {
         "variant": variant,
         "status": (
@@ -165,7 +170,7 @@ def _legacy_cell_audit(result_path: Path, matrix_manifest: dict[str, Any] | None
         "models": sorted(models),
         "archive_name": archive_name,
         "archive_sha256": archive.get("sha256"),
-        "partition_sha256": {name: partitions.get(name, {}).get("sha256") for name in ("train", "validation", "test")},
+        "partition_sha256": partition_hashes,
         "error_example_counts": {
             name: {
                 "false_positive": sum(
