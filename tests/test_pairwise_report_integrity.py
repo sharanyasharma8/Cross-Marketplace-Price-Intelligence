@@ -6,7 +6,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from scripts import run_pairwise_experiment as runner
 
 from product_resolution.experiments.pairwise import verify_report_manifest
