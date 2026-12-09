@@ -14,8 +14,8 @@ from product_resolution.classical.runner import (
     SEEDS,
     _render_comparison_report,
     _source_metadata,
-    _variant_name,
     _validate_split,
+    _variant_name,
     run_variant,
     select_benchmark_configs,
 )
