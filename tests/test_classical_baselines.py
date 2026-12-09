@@ -992,6 +992,11 @@ def _shard_contract_result() -> dict[str, object]:
 def _write_shard_fixture(cell_dir: Path) -> None:
     import json
 
+    def write_prediction_fixture(path: Path) -> None:
+        rows = [json.dumps({"label": 1}) for _ in range(4)]
+        newline = chr(10)
+        path.write_text(newline.join(rows) + newline, encoding="utf-8")
+
     result = _shard_contract_result()
     cell_dir.mkdir(parents=True, exist_ok=True)
     (cell_dir / "variant_results.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
@@ -1036,10 +1041,7 @@ def _write_shard_fixture(cell_dir: Path) -> None:
             if filename in exact_payloads:
                 path.write_text(json.dumps(exact_payloads[filename]), encoding="utf-8")
             elif filename == "predictions.jsonl":
-                path.write_text(
-                    "".join('{"label": 1}\\n' for _ in range(4)),
-                    encoding="utf-8",
-                )
+                write_prediction_fixture(path)
             else:
                 path.write_text("fixture", encoding="utf-8")
     model_files = (
@@ -1078,10 +1080,7 @@ def _write_shard_fixture(cell_dir: Path) -> None:
                 if filename in payloads:
                     path.write_text(json.dumps(payloads[filename]), encoding="utf-8")
                 elif filename == "predictions.jsonl":
-                    path.write_text(
-                        "".join('{"label": 1}\\n' for _ in range(4)),
-                        encoding="utf-8",
-                    )
+                    write_prediction_fixture(path)
                 else:
                     path.write_text("fixture", encoding="utf-8")
 

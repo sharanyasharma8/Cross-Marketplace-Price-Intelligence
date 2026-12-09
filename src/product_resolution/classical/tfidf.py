@@ -208,15 +208,11 @@ def fit_tfidf_model(
     class_weight: str | None = "balanced",
 ) -> TfidfModel:
     from product_resolution.classical.evaluation import select_threshold
+from product_resolution.classical.models import _check_training_labels
 
     if not c_values or any(not np.isfinite(value) or value <= 0 for value in c_values):
         raise ValueError("c_values must contain finite positive regularization strengths")
-    y_train = np.asarray([item.label for item in train], dtype=np.int8)
-    y_validation = np.asarray([item.label for item in validation], dtype=np.int8)
-    if len(np.unique(y_train)) != 2:
-        raise ValueError("Training split must contain both classes")
-    if len(np.unique(y_validation)) != 2:
-        raise ValueError("Validation split must contain both classes for model selection")
+    y_train, y_validation = _check_training_labels(train, validation)
     builder = TfidfFeatureBuilder.create(
         word_ngram_range,
         character_ngram_range,
