@@ -16,8 +16,8 @@ from torch import nn
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.models.bi_encoder import TransformerBiEncoder
 from product_resolution.models.common import (
-    TransformerModelConfig,
     WDC_PRODUCTS_DISTILBERT_REVISION,
+    TransformerModelConfig,
     offer_identity_text,
     validate_reusable_checkpoint_configuration,
 )
