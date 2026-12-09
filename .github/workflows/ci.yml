@@ -41,6 +41,8 @@ jobs:
         run: uv run --no-sync ruff format --check .
       - name: Type check
         run: uv run --no-sync mypy
+      - name: Focused WDC Block retrieval regressions
+        run: uv run --no-sync pytest tests/test_wdc_block_dense_hybrid.py tests/test_retrieval.py -q
       - name: Test lightweight fixtures
         run: uv run --no-sync pytest
 
