@@ -12,7 +12,6 @@ from product_resolution.calibration.decisions import apply_decision_policy
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.resolution.cluster_metrics import clustering_metrics
 from product_resolution.resolution.clustering import complete_linkage, constrained_union_find
-
 from product_resolution.resolution.graph_builder import build_match_graph
 from product_resolution.retrieval.common import get_value, offer_id, offer_text
 from product_resolution.retrieval.dense_index import DenseIndex
