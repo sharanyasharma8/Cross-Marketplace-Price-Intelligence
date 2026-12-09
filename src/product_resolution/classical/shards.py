@@ -13,9 +13,14 @@ from product_resolution.classical.runner import (
     METRIC_DEFINITIONS,
     SEEDS,
     _render_comparison_report,
+    _source_metadata,
     _variant_name,
+    _validate_split,
+    run_variant,
     select_benchmark_configs,
 )
+from product_resolution.schema import BenchmarkConfig, PairwiseExample, SplitName
+from product_resolution.validation import raise_for_errors, validate_splits
 
 EXPECTED_MODELS = {
     "word_tfidf",
@@ -314,6 +319,86 @@ def verify_cell_directory(
         errors.append("variant progress is not covered by artifact hash manifest")
     errors.extend(validate_variant_result(result, expected_variant))
     return not errors, errors, result if not errors else None
+
+
+def run_benchmark_cell(
+    config: BenchmarkConfig,
+    load_split: Any,
+    output_root: Path,
+    model_config: dict[str, Any],
+    archive_evidence: dict[str, Any],
+    overwrite: bool = False,
+) -> dict[str, Any]:
+    """Run or reuse one independently verifiable unseen cell."""
+    if config.evaluation != "unseen":
+        raise ValueError("Only unseen configurations are eligible for cell execution")
+    variant = _variant_name(config)
+    if variant not in archive_evidence:
+        raise ValueError(f"Missing verified archive/partition provenance for {variant}")
+
+    train = load_split(config, "train")
+    validation = load_split(config, "validation")
+    test = load_split(config, "test")
+    for split_name, rows in (
+        ("train", train),
+        ("validation", validation),
+        ("test", test),
+    ):
+        _validate_split(rows, config, split_name)
+    raise_for_errors(validate_splits(train, validation, test, "unseen"))
+
+    observed = _source_metadata(train, validation, test)
+    partitions = archive_evidence[variant].get("partitions", {})
+    for split_name in ("train", "validation", "test"):
+        expected = partitions.get(split_name, {})
+        current = observed[split_name]
+        if (
+            expected.get("sha256") not in current["source_sha256"]
+            or expected.get("path") not in current["source_files"]
+            or expected.get("rows") != current["rows"]
+        ):
+            raise ValueError(
+                f"Loaded {split_name} partition provenance disagrees with approved "
+                f"archive/extraction evidence for {variant}"
+            )
+
+    cell_dir = output_root / variant
+    force_overwrite = overwrite
+    if cell_dir.exists() and not force_overwrite:
+        valid_cell, _, _ = verify_cell_directory(cell_dir, variant)
+        if (cell_dir / "cell_manifest.json").is_file() and not valid_cell:
+            force_overwrite = True
+
+    try:
+        result = run_variant(
+            config,
+            train,
+            validation,
+            test,
+            output_root,
+            SEEDS,
+            model_config,
+            overwrite=force_overwrite,
+            archive_provenance=archive_evidence[variant],
+        )
+    except FileExistsError:
+        # A restored cache may be stale or incomplete. run_variant has already
+        # rejected reuse; rebuilding this one cell is safer than weakening its
+        # signature or artifact-presence checks. Other verified cells are untouched.
+        result = run_variant(
+            config,
+            train,
+            validation,
+            test,
+            output_root,
+            SEEDS,
+            model_config,
+            overwrite=True,
+            archive_provenance=archive_evidence[variant],
+        )
+
+    write_cell_manifest(cell_dir)
+    return result
 
 
 def aggregate_shards(
