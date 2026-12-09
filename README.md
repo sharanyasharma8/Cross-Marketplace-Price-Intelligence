@@ -104,9 +104,9 @@ Create a JSON manifest containing the paths for one official benchmark configura
 
 ```json
 {
-  "train": "data/raw/wdc-products/extracted/80pair/train.json.gz",
-  "validation": "data/raw/wdc-products/extracted/80pair/validation.json.gz",
-  "test": "PATH_TO_OFFICIAL_80PAIR_SMALL_UNSEEN_TEST_FILE"
+  "train": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_small.json.gz",
+  "validation": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_small.json.gz",
+  "test": "data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.json.gz"
 }
 ```
 
@@ -131,7 +131,7 @@ The output report includes benchmark provenance, calibration metrics, decision-p
 
 ## Classical pairwise baselines
 
-The classical implementation includes exact-match rules, word and character TF-IDF, Logistic Regression, Random Forest, XGBoost and interpretable pairwise features. Its runner and configuration support the official WDC Products pairwise benchmark variants. Use validation data for model/threshold selection and the official test partition for final reporting only. The classical models are comparison baselines, not substitutes for the Transformer encoders.
+The classical implementation includes exact-match rules, word and character TF-IDF, Logistic Regression, Random Forest, XGBoost and interpretable pairwise features. The full 27-cell WDC Products design remains available for source-integrity profiling, but the empirical scorer is restricted to the nine unseen configurations approved by the source investigation. Use validation data for model/threshold selection and only the approved unseen test partition for final reporting. The classical models are comparison baselines, not substitutes for the Transformer encoders.
 
 ## Experiment outputs and provenance
 
