@@ -12,7 +12,11 @@ from typing import Any
 from product_resolution.experiments.pairwise import run_pairwise_experiment
 from product_resolution.loader import load_pairwise
 from product_resolution.models.bi_encoder import TransformerBiEncoder
-from product_resolution.models.common import TransformerModelConfig
+from product_resolution.models.common import (
+    TransformerModelConfig,
+    WDC_PRODUCTS_DISTILBERT_REVISION,
+    validate_reusable_checkpoint_configuration,
+)
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.reproducibility import setup_logging
@@ -106,26 +110,38 @@ def _verify_reusable_checkpoint(
         saved_config = json.loads(
             (model_dir / "transformer_config.json").read_text(encoding="utf-8")
         )
-        if saved_config != transformer_config.to_dict():
-            raise ValueError(f"{model_name} architecture configuration differs from this run.")
         saved_training = json.loads(
             (model_dir / "training_config.json").read_text(encoding="utf-8")
         )
-        if saved_training != training_config.__dict__:
-            raise ValueError(f"{model_name} training configuration differs from this run.")
         checkpoint_metadata = json.loads(
             (model_dir / "checkpoint_metadata.json").read_text(encoding="utf-8")
         )
-        resolved_revision = "12040accade4e8a0f71eabdb258fecc2e7e948be"
-        if (
-            checkpoint_metadata.get("model_checkpoint") != transformer_config.model_checkpoint
-            or checkpoint_metadata.get("resolved_revision") != resolved_revision
-        ):
-            raise ValueError(
-                f"{model_name} Hugging Face model revision is not the verified revision."
-            )
-        if summary_model.get("checkpoint_revision") != resolved_revision:
-            raise ValueError(f"{model_name} run summary records a different model revision.")
+        configuration_compatibility = validate_reusable_checkpoint_configuration(
+            saved_model_config=saved_config,
+            requested_model_config=transformer_config.to_dict(),
+            checkpoint_metadata=checkpoint_metadata,
+            saved_training_config=saved_training,
+            expected_training_config=training_config.__dict__,
+        )
+        expected_component_hashes = {
+            "backbone_config/config.json": "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6",
+            "tokenizer/special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+            "tokenizer/tokenizer.json": "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e",
+            "tokenizer/tokenizer_config.json": "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af",
+            "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+        }
+        for relative_path, expected_component_hash in expected_component_hashes.items():
+            component_path = model_dir / relative_path
+            if not component_path.is_file():
+                raise FileNotFoundError(
+                    f"{model_name} reusable checkpoint is missing required component: {component_path}"
+                )
+            if _file_sha256(component_path) != expected_component_hash:
+                raise ValueError(
+                    f"{model_name} checkpoint component hash mismatch: {relative_path}"
+                )
+        if summary_model.get("checkpoint_revision") != WDC_PRODUCTS_DISTILBERT_REVISION:
+            raise ValueError(f"{model_name} run summary records a different resolved revision.")
         history = json.loads((model_dir / "training_history.json").read_text(encoding="utf-8"))
         if history.get("selection_metric") != "validation_pr_auc" or history.get(
             "best_epoch"
@@ -139,6 +155,8 @@ def _verify_reusable_checkpoint(
             "weights_sha256": actual_hash,
             "best_epoch": history.get("best_epoch"),
             "selection_metric": history.get("selection_metric"),
+            "configuration_compatibility": configuration_compatibility,
+            "backbone_and_tokenizer_sha256": expected_component_hashes,
             "train_sha256": expected_train,
             "validation_sha256": expected_validation,
             "test_loaded": False,
