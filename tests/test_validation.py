@@ -334,7 +334,9 @@ def test_pairwise_rejects_reversed_duplicate_unordered_pair() -> None:
 
 def test_split_overlap_distinguishes_pair_id_from_unordered_pair() -> None:
     train_row = pair("a#b", "a", "b")
-    test_meta = BenchmarkSplitMetadata(BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None)
+    test_meta = BenchmarkSplitMetadata(
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
+    )
     reversed_test_row = PairwiseExample(
         "b#a", train_row.right, train_row.left, 1, False, test_meta, {}
     )
@@ -358,16 +360,37 @@ def test_split_overlap_detects_exact_pair_id_reuse() -> None:
 
 def test_split_overlap_reports_both_actual_split_names() -> None:
     validation_meta = BenchmarkSplitMetadata(
-        BenchmarkConfig("pairwise", 80, evaluation="unseen"), "validation", "validation", None
+        BenchmarkConfig("pairwise", 80, evaluation="unseen"),
+        "validation",
+        "validation",
+        None,
     )
     test_meta = BenchmarkSplitMetadata(
         BenchmarkConfig("pairwise", 80, evaluation="unseen"), "test", "test", None
     )
     validation_rows = [
-        PairwiseExample("a#b", make_offer("a", "entity-a"), make_offer("b", "entity-b"), 0, False, validation_meta, {})
+        PairwiseExample(
+            "a#b",
+            make_offer("a", "entity-a"),
+            make_offer("b", "entity-b"),
+            0,
+            False,
+            validation_meta,
+            {},
+        )
     ]
     test_rows = [
-        PairwiseExample("a#c", make_offer("a", "entity-a"), make_offer("c", "entity-c"), 0, False, test_meta, {})
+        PairwiseExample(
+            "a#c",
+            make_offer("a", "entity-a"),
+            make_offer("c", "entity-c"),
+            0,
+            False,
+            test_meta,
+            {},
+        )
     ]
-    errors = validate_split_overlap(validation_rows, test_rows, "test", train_name="validation")
+    errors = validate_split_overlap(
+        validation_rows, test_rows, "test", train_name="validation"
+    )
     assert "validation/test offer overlap: ['a']" in errors
