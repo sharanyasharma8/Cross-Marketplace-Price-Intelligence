@@ -601,8 +601,8 @@ def audit_cell(
                     "Archive ZIP bytes independently downloaded, CRC-checked and rehashed."
                     if archive_bytes_checked
                     else (
-                        "Cell archive SHA matches pinned workflow provenance; upstream bytes "
-                        "were not independently downloaded and rehashed in this environment."
+                        "Cell archive SHA matches pinned workflow provenance; "
+                        "upstream bytes were not independently downloaded/rehashed."
                     )
                 ),
             },
