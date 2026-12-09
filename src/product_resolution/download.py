@@ -6,13 +6,16 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
+import stat
+import unicodedata
 import time
 import urllib.error
 import urllib.request
 import zipfile
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 LOGGER = logging.getLogger(__name__)
@@ -185,78 +188,216 @@ def download_archive(
     raise RuntimeError(f"Could not download {dataset_name} from {url}") from last_error
 
 
+def _validated_archive_member_name(filename: str) -> tuple[str, bool]:
+    """Return a portable relative member name and reject unsafe path components."""
+
+    if not filename or "\x00" in filename or "\\" in filename or filename.startswith("/"):
+        raise ValueError(f"Unsafe path in archive: {filename!r}")
+
+    is_directory = filename.endswith("/")
+    raw_name = filename[:-1] if is_directory else filename
+    if not raw_name:
+        raise ValueError(f"Unsafe path in archive: {filename!r}")
+
+    parts = raw_name.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise ValueError(f"Unsafe path in archive: {filename!r}")
+
+    reserved_devices = {"CON", "PRN", "AUX", "NUL"}
+    invalid_windows_characters = set('<>:"|?*')
+    for part in parts:
+        if (
+            part.endswith((".", " "))
+            or any(ord(character) < 32 or character in invalid_windows_characters for character in part)
+        ):
+            raise ValueError(f"Non-portable path in archive: {filename!r}")
+        device_stem = part.split(".", maxsplit=1)[0].upper()
+        if device_stem in reserved_devices or re.fullmatch(r"(?:COM|LPT)[1-9]", device_stem):
+            raise ValueError(f"Reserved device name in archive: {filename!r}")
+
+    return "/".join(parts), is_directory
+
+
+def _validated_archive_members(
+    archive: zipfile.ZipFile,
+) -> list[tuple[zipfile.ZipInfo, str, bool]]:
+    """Validate names, entry types and portable path collisions before reading members."""
+
+    members: list[tuple[zipfile.ZipInfo, str, bool]] = []
+    seen_names: set[str] = set()
+    path_kinds: dict[str, bool] = {}
+
+    for info in archive.infolist():
+        name, is_directory = _validated_archive_member_name(info.filename)
+        if unicodedata.normalize("NFC", name).casefold() == ".extracted.json":
+            raise ValueError("Archive member uses the reserved extraction marker name")
+
+        unix_mode = (info.external_attr >> 16) & 0xFFFF
+        file_type = stat.S_IFMT(unix_mode)
+        if file_type not in {0, stat.S_IFREG, stat.S_IFDIR}:
+            raise ValueError(f"Unsupported special file in archive: {info.filename!r}")
+        if (is_directory and file_type == stat.S_IFREG) or (
+            not is_directory and file_type == stat.S_IFDIR
+        ):
+            raise ValueError(f"Archive entry type disagrees with its name: {info.filename!r}")
+        if info.flag_bits & 0x1:
+            raise ValueError(f"Encrypted archive member is not supported: {info.filename!r}")
+
+        portable_name = unicodedata.normalize("NFC", name).casefold()
+        if portable_name in seen_names:
+            raise ValueError(f"Duplicate or colliding member in archive: {info.filename!r}")
+        seen_names.add(portable_name)
+
+        parts = name.split("/")
+        for index in range(1, len(parts)):
+            parent = unicodedata.normalize("NFC", "/".join(parts[:index])).casefold()
+            if path_kinds.get(parent) is False:
+                raise ValueError(f"File/directory path conflict in archive: {info.filename!r}")
+            path_kinds[parent] = True
+
+        existing_kind = path_kinds.get(portable_name)
+        if is_directory:
+            if existing_kind is False:
+                raise ValueError(f"File/directory path conflict in archive: {info.filename!r}")
+            path_kinds[portable_name] = True
+        else:
+            if existing_kind is True:
+                raise ValueError(f"File/directory path conflict in archive: {info.filename!r}")
+            path_kinds[portable_name] = False
+
+        members.append((info, name, is_directory))
+
+    return members
+
+
+def _cached_extraction_matches(
+    marker_path: Path,
+    target_dir: Path,
+    archive_sha256: str,
+    expected_files: list[str],
+) -> bool:
+    """Check the complete marker schema and every cached file before reuse."""
+
+    try:
+        with marker_path.open("r", encoding="utf-8") as file:
+            state = json.load(file)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+
+    if not isinstance(state, dict) or state.get("archive_sha256") != archive_sha256:
+        return False
+
+    names = state.get("files")
+    hashes = state.get("file_sha256")
+    if (
+        not isinstance(names, list)
+        or any(not isinstance(name, str) for name in names)
+        or names != expected_files
+        or not isinstance(hashes, dict)
+        or set(hashes) != set(names)
+    ):
+        return False
+
+    try:
+        root = target_dir.resolve(strict=True)
+        for name in names:
+            normalized, is_directory = _validated_archive_member_name(name)
+            expected_hash = hashes[name]
+            if (
+                is_directory
+                or normalized != name
+                or not isinstance(expected_hash, str)
+                or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+            ):
+                return False
+
+            candidate = target_dir
+            for component in name.split("/"):
+                candidate = candidate / component
+                if candidate.is_symlink():
+                    return False
+            resolved = candidate.resolve(strict=True)
+            if not resolved.is_relative_to(root) or not candidate.is_file():
+                return False
+            if sha256_file(candidate) != expected_hash:
+                return False
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+    return True
+
+
 def extract_archive(archive_path: Path, output_dir: Path) -> list[Path]:
-    """Extract an archive once, rejecting path traversal and checking CRC values."""
+    """Safely extract a ZIP after validating every path and entry type.
+
+    A cached extraction is reused only when its marker enumerates the complete
+    archive file set and every extracted file still matches its recorded digest.
+    """
 
     digest = sha256_file(archive_path)
     target_dir = output_dir / archive_path.stem
     marker = target_dir / ".extracted.json"
-    if marker.exists():
-        try:
-            with marker.open("r", encoding="utf-8") as file:
-                state = json.load(file)
-        except (OSError, json.JSONDecodeError):
-            state = {}
-        if state.get("archive_sha256") == digest:
-            names = state.get("files", [])
-            paths = [target_dir / name for name in names]
-            hashes = state.get("file_sha256", {})
-            files_match = all(
-                path.is_file() and (name not in hashes or sha256_file(path) == hashes[name])
-                for name, path in zip(names, paths, strict=True)
-            )
-            if files_match and len(paths) == len(names):
-                return paths
+    extraction_started = False
 
-    shutil.rmtree(target_dir, ignore_errors=True)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    extracted: list[str] = []
     try:
         with zipfile.ZipFile(archive_path) as archive:
+            members = _validated_archive_members(archive)
+            expected_files = [name for _, name, is_directory in members if not is_directory]
+
+            if (
+                not target_dir.is_symlink()
+                and marker.is_file()
+                and _cached_extraction_matches(marker, target_dir, digest, expected_files)
+            ):
+                return [target_dir.joinpath(*name.split("/")) for name in expected_files]
+
             broken = archive.testzip()
             if broken:
                 raise ValueError(f"Corrupt member {broken!r} in {archive_path}")
-            seen_members: set[str] = set()
-            for info in archive.infolist():
-                member = PurePosixPath(info.filename)
-                normalized_name = member.as_posix()
-                if (
-                    member.is_absolute()
-                    or ".." in member.parts
-                    or "\\" in info.filename
-                    or (member.parts and member.parts[0].endswith(":"))
-                ):
-                    raise ValueError(f"Unsafe path in archive: {info.filename}")
-                if normalized_name in seen_members:
-                    raise ValueError(f"Duplicate member in archive: {info.filename}")
-                seen_members.add(normalized_name)
-                if normalized_name == ".extracted.json":
-                    raise ValueError("Archive member uses the reserved extraction marker name")
-                if info.is_dir():
+
+            output_dir.mkdir(parents=True, exist_ok=True)
+            if target_dir.is_symlink():
+                target_dir.unlink()
+            elif target_dir.exists():
+                shutil.rmtree(target_dir)
+
+            target_dir.mkdir(parents=True, exist_ok=True)
+            extraction_started = True
+            for info, name, is_directory in members:
+                destination = target_dir.joinpath(*name.split("/"))
+                if is_directory:
+                    destination.mkdir(parents=True, exist_ok=True)
                     continue
-                destination = target_dir.joinpath(*member.parts)
-                if not destination.resolve().is_relative_to(target_dir.resolve()):
-                    raise ValueError(f"Unsafe path in archive: {info.filename}")
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(info) as source, destination.open("wb") as output:
                     shutil.copyfileobj(source, output)
-                extracted.append(info.filename)
-        file_hashes = {name: sha256_file(target_dir / name) for name in extracted}
-        with marker.open("w", encoding="utf-8") as file:
+
+        file_hashes = {
+            name: sha256_file(target_dir.joinpath(*name.split("/"))) for name in expected_files
+        }
+        temporary_marker = marker.with_suffix(".tmp")
+        with temporary_marker.open("w", encoding="utf-8") as file:
             json.dump(
                 {
                     "archive_sha256": digest,
-                    "files": extracted,
+                    "files": expected_files,
                     "file_sha256": file_hashes,
                 },
                 file,
                 indent=2,
+                sort_keys=True,
             )
             file.write("\n")
+        temporary_marker.replace(marker)
     except Exception:
-        shutil.rmtree(target_dir, ignore_errors=True)
+        if extraction_started:
+            if target_dir.is_symlink():
+                target_dir.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(target_dir, ignore_errors=True)
         raise
-    return [target_dir / name for name in extracted]
+
+    return [target_dir.joinpath(*name.split("/")) for name in expected_files]
 
 
 def download_all(data_dir: Path, extract: bool = True) -> dict[str, list[Path] | Path]:
