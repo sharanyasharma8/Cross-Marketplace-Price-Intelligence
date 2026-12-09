@@ -48,3 +48,10 @@ python scripts/render_wdc_block_dense_hybrid_report.py \
 ```
 
 The report renderer validates an optional explicit selection.max_k against the maximum saved cutoff and remains backward compatible with the recovered JSON, which contains cutoffs_evaluated but no max_k.
+
+
+## K=200 recovery-run provenance
+
+The original K=200 Actions run (48300822777) **did not conclude successfully**. Its runner completed validation selection, one test retrieval pass per method and metric calculation, wrote the result JSON, then failed in its inline Markdown renderer because the legacy output omitted `selection.max_k`. The `always()` artifact upload retained the result JSON, official archive and source-download manifest, but not the report or experiment provenance manifest because both were written after the failing step.
+
+This is a report-generation failure after metric persistence, not a successful workflow conclusion. The report is regenerated from retained JSON using `scripts/render_wdc_block_dense_hybrid_report.py`; this path does not load the model or rerun retrieval. `reports/metrics/wdc_block_dense_hybrid_k200_recovery_manifest.json` is a post-hoc recovery audit that records the gap and immutable experiment commit. It is not represented as the missing original run manifest. The current runner also pins the official archive SHA-256 as well as URL, name and byte size; the JSON-only renderer remains backward-compatible with the recovered JSON, which has `cutoffs_evaluated` but no explicit `max_k`.
