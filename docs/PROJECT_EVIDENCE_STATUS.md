@@ -1,6 +1,6 @@
 # Project evidence and integration status
 
-**Snapshot:** 9 December 2026. Current integration head: `7adfa6be9303346ba8779384e556e56705be6a09`. Its exact-head push CI [run 48297522014](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48297522014) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy, lightweight tests and FAISS exactness. The Transformer workflow migration commit `e759addeeb7a698c3764d2fe6932dd191b11f235` also passed exact-head CI [48296981536](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48296981536). The integrated WDC Products unseen evaluation [run 48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) remains in progress on predecessor integration head `626c936d837cea4ef05d191d9cbce31b4f8baeea`; archive download, unseen manifest resolution and checkpoint download passed, while evaluation and report upload remain in progress.
+**Snapshot:** 9 December 2026. Current integration head: `430e625117f688b886eee5c1fe4b308f8b178f3e`, the two-parent merge commit for PR #10. Exact-head CI on this merge commit is [run 48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) and was in progress at this snapshot; lint, format, strict mypy and FAISS exactness had passed, while Python 3.11/3.12 lightweight tests were running. The preceding integration head `7adfa6be9303346ba8779384e556e56705be6a09` passed all exact-head checks in run [48297522014](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48297522014). The PR #10 branch exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed before merge. The existing nine-cell empirical run [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) remains on code head `48f98111814156afd970c16333fa89bbcba517a1`; three cells were running and six queued at last inspection. The integrated WDC Products unseen evaluation [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) remains in progress on predecessor integration head `626c936d837cea4ef05d191d9cbce31b4f8baeea`; no result is inferred.
 
 This project distinguishes four kinds of evidence:
 - **Implementation:** code and workflow definitions exist.
@@ -13,11 +13,11 @@ A passing offline test suite is not an empirical benchmark result. A report-reco
 ## Shared integration state
 
 - Shared branch: integration/end-to-end-v1.
-- Reviewed branch head: 626c936d837cea4ef05d191d9cbce31b4f8baeea, the PR #9 merge commit.
+- Current branch head: 430e625117f688b886eee5c1fe4b308f8b178f3e, a two-parent merge of the PR #10 head with the prior integration head.
 - PR #2 is **open and draft**, with integration/end-to-end-v1 as head and main as base. It has not been merged.
 - Main remains at 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main has been performed.
-- PR #7, #12, #8 and #9 are merged into the shared integration branch. PR #6 is closed unmerged as superseded after its unique manual training workflow was migrated. PR #10 remains open/draft and is the remaining owned downstream integration.
-- The branch CI above is green. The WDC Products evaluation on the same head is still in progress and is not yet an empirical result.
+- PR #7, #12, #8, #9 and #10 are merged into the shared integration branch. PR #6 is closed unmerged as superseded after its unique manual training workflow was migrated.
+- The preceding integration head passed CI. CI on the current PR #10 merge commit is still running; its static checks and FAISS job have passed but lightweight test jobs were not yet complete. The WDC Products evaluation on predecessor head 626c936 is still in progress and is not yet an empirical result.
 
 ## PR #7: WDC Products data foundation
 
@@ -102,14 +102,21 @@ The original Transformer comparison [run 48152872502](https://github.com/sharany
 
 ## PR #10: classical baseline integration
 
-[PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) remains **open and draft**.
+[PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) is **merged into integration/end-to-end-v1**.
 
-- Branch: evaluation/classical-baselines-audit.
-- Head at the latest verified snapshot: 48f98111814156afd970c16333fa89bbcba517a1.
-- Exact-head CI [run 48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy and lightweight regression tests.
-- The nine-cell unseen empirical workflow [run 48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) passed its static/regression jobs and launched the nine unseen cells. At the last check, three cells were running and six queued; no final aggregate or complete scorecard is available.
-- Relative to current integration head 7adfa6be9303346ba8779384e556e56705be6a09, the branch is 112 commits ahead and 250 behind, with merge base e9d243e15a922ba1fae25c403f17dbf093811482. GitHub currently reports the PR as not mergeable.
-- Preserve the current resumable runner, sharding, artifact integrity checks and unseen-only selector. Do not overwrite it with PR #3 or older snapshots. The 18 seen/half-seen cells remain blocked. No classical empirical scorecard is verified until all nine unseen cell artifacts pass aggregation.
+- Branch: `evaluation/classical-baselines-audit`.
+- Head at merge: `48f98111814156afd970c16333fa89bbcba517a1`.
+- Merge commit: `430e625117f688b886eee5c1fe4b308f8b178f3e`, with prior integration head `290af9e04a5eae69ab058ab345d9003de9e6a17d` as first parent and PR #10 head as second parent.
+- PR #10 exact-head CI [run 48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed Python 3.11 and 3.12, including Ruff lint/format, strict mypy and lightweight regression tests.
+- The current integration-merge CI [run 48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) was in progress at this snapshot. Ruff lint/format, strict mypy and FAISS exactness passed; lightweight tests were still running.
+
+The merged changes include the full 27-variant benchmark design, configuration validation, the nine-cell unseen-only selector, pinned archive/partition provenance verification, resumable per-cell execution, signed manifests and hash-checked artifact aggregation, per-cell workflows, artifact-review tooling, metrics/report generation and expanded regression tests.
+
+**Scoring remains restricted to nine unseen variants.** The 27-cell design includes all seen/half-seen/unseen modes for documentation and integrity review, but the CLI selector requires exactly unseen. Shared pairwise validation also rejects seen/half-seen scoring. The 18 overlapping seen/half-seen variants remain blocked.
+
+The existing empirical workflow [run 48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) belongs to PR #10 head `48f98111814156afd970c16333fa89bbcba517a1`. Its regression/static jobs passed and its nine unseen cell jobs were launched. The last observed state was three cells in progress and six queued; no complete aggregate, verified nine-cell scorecard or empirical classical result is available. The workflow's top-level state remained queued even though three matrix jobs were active. Do not treat a partial run as completion or change empirical metrics.
+
+The integration preserves the current retrieval/Transformer work from PRs #8/#9; the classical files were integrated as a two-parent merge, with the PR #10 branch supplying its 17 owned file changes. No direct merge to `main` was performed.
 
 ## Older PRs and branch hygiene
 
@@ -120,10 +127,10 @@ The original Transformer comparison [run 48152872502](https://github.com/sharany
 
 ## Remaining release work
 
-1. Reconcile PR #10 with the latest integration head without replacing the newer classical implementation. Re-run exact-head CI after reconciliation.
+1. Complete exact-head CI for the PR #10 merge commit 430e625117f688b886eee5c1fe4b308f8b178f3e and fix any integration-only regression without weakening the contracts.
 2. Complete the already-started nine-cell unseen classical workflow and verify every cell artifact hash before publishing an aggregate.
-3. Review the in-progress integration-head WDC Products run [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) after it finishes; do not infer its outcome from the currently running status.
-4. Run final consolidated CI and focused unseen-data acceptance on the resulting integration head.
-5. Update PR #2's draft description and evidence links from the final measured state. Keep PR #2 open/draft until release criteria are satisfied.
+3. Review the in-progress integration-head WDC Products run [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) after it finishes; do not infer its outcome from its current status.
+4. Run final focused unseen-data acceptance on the final integration tip.
+5. Keep PR #2 open/draft until the CI, empirical evidence and release review are complete.
 
 No seen or half-seen WDC Products model result was produced. No source record was deleted or reassigned. No empirical metric was changed by this integration/documentation refresh.

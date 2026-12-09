@@ -12,15 +12,17 @@ The official integrity investigation inspected all 27 pairwise configurations. N
 
 **Disposition:** the 27-cell grid remains the full integrity design. Only its nine unseen cells are eligible for model scoring. Keep the 18 seen/half-seen cells blocked. Preserve original archive records without deletion, filtering, rewriting or reassignment.
 
-## P1: Classical integration is not ready to merge
+## P1: Classical implementation is merged; empirical matrix remains incomplete
 
-PR #10 is open/draft at 48f98111814156afd970c16333fa89bbcba517a1.
+PR #10 was merged into `integration/end-to-end-v1` at `430e625117f688b886eee5c1fe4b308f8b178f3e`. Its source head was `48f98111814156afd970c16333fa89bbcba517a1`; PR exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed on Python 3.11/3.12 with Ruff, strict mypy and lightweight tests green.
 
-- Exact-head CI [48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passes on Python 3.11/3.12: Ruff, strict mypy and lightweight tests are green.
-- Its current unseen empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) has static/regression checks green and all nine allowed unseen cells launched. Three were running and six queued at last inspection; no verified aggregate exists.
-- The branch is 112 commits ahead and 250 behind current integration head 7adfa6b..., merge base e9d243e...; GitHub reports not mergeable.
+The current integration merge CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) is still running at this snapshot. Ruff lint/format, strict mypy and FAISS parity passed; lightweight test jobs remain in progress.
 
-**Action:** reconcile PR #10 with the latest integration tree, preserving its current resumable/provenance-aware classical runner and artifact validator. Do not accept stale snapshots over the merged retrieval or Transformer modules. Require exact-head CI after reconciliation and a verified nine-cell aggregate before reporting classical metrics.
+The existing unseen empirical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) belongs to the pre-merge PR #10 code head. It passed static/regression jobs and launched the nine unseen cell jobs. Three were active and six queued at last inspection; no verified complete aggregate or empirical scorecard exists.
+
+The merged runner documents all 27 configurations but its empirical selector accepts exactly the nine approved unseen configurations. The 18 seen/half-seen variants remain blocked.
+
+**Action:** finish exact-head CI for the merge commit and inspect the existing nine-cell workflow when it completes. Verify every artifact hash and full-matrix manifest before publishing a scorecard. Do not start an unnecessary duplicate experiment or infer missing metrics.
 
 ## P1: Transformer unseen result is reproducible but poor
 
@@ -52,4 +54,4 @@ PRs #1, #3, #5 and #6 are now closed unmerged as superseded. All changed paths f
 
 ## Integration order
 
-PR #7 (merged) → PR #12 (merged) → PR #8 (merged) → PR #9 (merged) → PR #10 (reconcile, verify and merge when ready) → PR #2 (final consolidated verification). Do not merge directly to main.
+PR #7 (merged) → PR #12 (merged) → PR #8 (merged) → PR #9 (merged) → PR #10 (merged at 430e625; verify CI and empirical evidence) → PR #2 (final consolidated verification). Do not merge directly to main.
