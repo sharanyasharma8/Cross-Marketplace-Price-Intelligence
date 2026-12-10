@@ -60,7 +60,9 @@ def validate_unseen_pairwise_manifest(
     if benchmark.task != "pairwise" or benchmark.evaluation != "unseen":
         raise ValueError("Only unseen WDC Products pairwise manifests are approved.")
     if manifest.get("evaluation") != "unseen":
-        raise ValueError("Pairwise resolution manifests must explicitly declare evaluation='unseen'.")
+        raise ValueError(
+            "Pairwise resolution manifests must explicitly declare evaluation='unseen'."
+        )
 
     corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
         benchmark.corner_case_percent
