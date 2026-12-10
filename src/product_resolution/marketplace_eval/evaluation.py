@@ -401,6 +401,38 @@ def evaluate_locked_test(
             "warning": "No candidates were retrieved; pairwise metrics are not estimable.",
         }
     )
+    negative_strata_breakdown: dict[str, Any] = {}
+    for stratum in ("hard", "random"):
+        indexes = [
+            index
+            for index, row in enumerate(rows)
+            if row.label == 0 and row.negative_stratum == stratum
+        ]
+        if not indexes:
+            negative_strata_breakdown[stratum] = {
+                "negative_count": 0,
+                "automatic_match_count": 0,
+                "automatic_match_rate": None,
+                "mean_predicted_match_probability": None,
+            }
+            continue
+        stratum_decisions = [decisions[index] for index in indexes]
+        stratum_probabilities = probabilities[indexes]
+        negative_strata_breakdown[stratum] = {
+            "negative_count": len(indexes),
+            "automatic_match_count": sum(
+                decision == "automatic_match" for decision in stratum_decisions
+            ),
+            "automatic_match_rate": float(
+                np.mean([decision == "automatic_match" for decision in stratum_decisions])
+            ),
+            "manual_review_count": sum(
+                decision == "manual_review" for decision in stratum_decisions
+            ),
+            "reject_count": sum(decision == "reject" for decision in stratum_decisions),
+            "mean_predicted_match_probability": float(np.mean(stratum_probabilities)),
+        }
+
     domain_breakdown: dict[str, Any] = {}
     for domain in sorted({row.query_domain or "" for row in rows}):
         indexes = [index for index, row in enumerate(rows) if (row.query_domain or "") == domain]
@@ -465,6 +497,7 @@ def evaluate_locked_test(
         "test_pairwise": metrics,
         "candidate_recall": candidate_recall(offers, candidates),
         "decision_counts": counts,
+        "negative_strata_breakdown": negative_strata_breakdown,
         "decision_policy": {
             "match_threshold": match_threshold,
             "reject_threshold": reject_threshold,
