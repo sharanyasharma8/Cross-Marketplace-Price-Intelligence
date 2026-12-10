@@ -24,6 +24,7 @@ The integration contains:
 - **PR #17:** final nine-cell independent classical artifact audit and core evidence report.
 - **PR #14:** project-level README, evidence-status and integration-sequence documentation.
 - **PR #20:** complete generated classical scorecard, per-seed/runtime/error diagnostics, expanded independent artifact audit and metadata regression tests.
+- **PR #21:** final consistency pass replacing superseded release-status snapshots.
 - **PR #22:** compare all populated seller and currency aliases during duplicate-offer snapshot validation.
 - **PR #23:** evaluate downstream clustering and observed same-currency price grouping from frozen classical predictions without model/test rescoring.
 
