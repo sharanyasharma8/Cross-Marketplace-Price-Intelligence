@@ -91,7 +91,11 @@ def offer_snapshot_signature(offer: Any) -> tuple[Any, ...]:
     )
     raw_price = get_value(offer, "price")
     parsed_price = parse_price(raw_price)
-    price = ("parsed", parsed_price) if parsed_price is not None else ("unparsed", _snapshot_value(raw_price))
+    price = (
+        ("parsed", parsed_price)
+        if parsed_price is not None
+        else ("unparsed", _snapshot_value(raw_price))
+    )
     currency = _snapshot_value(get_value(offer, "price_currency"))
     seller = None
     for field in (
