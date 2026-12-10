@@ -51,8 +51,17 @@ class MarketplaceOffer:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be non-empty")
-        if any(char in self.source_domain for char in "/?#@"):
-            raise ValueError("source_domain must be a hostname, not a URL")
+            object.__setattr__(self, name, value.strip())
+        domain = self.source_domain.strip().rstrip(".").casefold()
+        if any(char in domain for char in "/?#@:\\"):
+            raise ValueError("source_domain must be a hostname, not a URL or host:port")
+        try:
+            domain = domain.encode("idna").decode("ascii")
+        except UnicodeError as exc:
+            raise ValueError("source_domain must be a valid IDNA hostname") from exc
+        if not domain or any(not part or len(part) > 63 for part in domain.split(".")):
+            raise ValueError("source_domain must contain valid hostname labels")
+        object.__setattr__(self, "source_domain", domain)
         if self.record_sha256 is not None and (
             len(self.record_sha256) != 64
             or any(char not in "0123456789abcdef" for char in self.record_sha256)
@@ -159,7 +168,17 @@ def load_jsonl(
             )
             offer = MarketplaceOffer.from_record(row, include_label=include_label)
             signature = (
-                offer.brand, offer.title, offer.description, offer.price, offer.currency
+                offer.source_domain,
+                offer.brand,
+                offer.title,
+                offer.description,
+                offer.price,
+                offer.currency,
+                offer.observed_at,
+                offer.marketplace_id,
+                offer.merchant_id,
+                offer.merchant_name,
+                offer.product_entity_id,
             )
             key = offer.canonical_offer_id
             previous = seen.get(key)
