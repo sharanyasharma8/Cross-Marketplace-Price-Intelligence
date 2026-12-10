@@ -174,8 +174,8 @@ def test_offer_id_join_duplicate_missing_malformed_and_multi_domain_coverage(
     assert by_id["e"]["resolution_status"] == "conflicting_source_records"
     assert by_id["e"]["source_domain"] is None
     assert by_id["f"]["resolution_status"] == "missing_source_record"
-    assert by_id["a"]["price_currency_matches_pairwise_snapshot"] is None
-    assert by_id["g"]["price_currency_matches_pairwise_snapshot"] is True
+    assert by_id["a"]["price_currency_matches_benchmark_snapshot"] is None
+    assert by_id["g"]["price_currency_matches_benchmark_snapshot"] is True
     assert all("url" not in row and "offer_url" not in row for row in sidecar)
 
 
