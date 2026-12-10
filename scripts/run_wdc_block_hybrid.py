@@ -762,6 +762,10 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     component_depth = min(len(table_b), max(500, 2 * max_k))
     validation_rank_started = time.perf_counter()
     validation_component_ranks = hybrid.rank_components_many(validation_queries, component_depth)
+    for query_id, rows in dense_validation_ranked.items():
+        validation_component_ranks[query_id]["dense_fallback"] = [
+            str(row["offer_id"]) for row in rows
+        ]
     validation_query_seconds = time.perf_counter() - validation_rank_started
 
     profile_metrics: dict[str, Any] = {}
@@ -945,6 +949,10 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
 
     hybrid_test_rank_started = time.perf_counter()
     test_component_ranks = hybrid.rank_components_many(test_queries, component_depth)
+    for query_id, rows in dense_test_ranked.items():
+        test_component_ranks[query_id]["dense_fallback"] = [
+            str(row["offer_id"]) for row in rows
+        ]
     hybrid_test_rank_seconds = time.perf_counter() - hybrid_test_rank_started
     hybrid_test_ranked = _fuse_many(
         hybrid, test_component_ranks, max_k, best_weights, int(best_params["rrf_constant"])

@@ -130,6 +130,7 @@ def test_reciprocal_rank_fusion_is_deterministic_and_deduplicates() -> None:
         "rare_token": [],
         "model_code": [],
         "specification": [],
+        "dense_fallback": [],
     }
     first = index.fuse(ranks, k=2, weights=WEIGHT_PROFILES["balanced"])
     second = index.fuse(ranks, k=2, weights=WEIGHT_PROFILES["balanced"])

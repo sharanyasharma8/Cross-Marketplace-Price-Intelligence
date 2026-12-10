@@ -42,6 +42,7 @@ _COMPONENTS = (
     "rare_token",
     "model_code",
     "specification",
+    "dense_fallback",
 )
 
 WEIGHT_PROFILES: dict[str, dict[str, float]] = {
@@ -53,6 +54,7 @@ WEIGHT_PROFILES: dict[str, dict[str, float]] = {
         "rare_token": 1.0,
         "model_code": 2.0,
         "specification": 1.5,
+        "dense_fallback": 1.0,
     },
     "title_emphasis": {
         "title": 1.5,
@@ -62,6 +64,7 @@ WEIGHT_PROFILES: dict[str, dict[str, float]] = {
         "rare_token": 1.0,
         "model_code": 2.0,
         "specification": 1.5,
+        "dense_fallback": 1.0,
     },
     "brand_resilient": {
         "title": 1.0,
@@ -71,6 +74,7 @@ WEIGHT_PROFILES: dict[str, dict[str, float]] = {
         "rare_token": 1.0,
         "model_code": 2.0,
         "specification": 1.5,
+        "dense_fallback": 1.0,
     },
     "description_resilient": {
         "title": 1.0,
@@ -80,6 +84,7 @@ WEIGHT_PROFILES: dict[str, dict[str, float]] = {
         "rare_token": 1.0,
         "model_code": 2.0,
         "specification": 1.5,
+        "dense_fallback": 1.0,
     },
 }
 
@@ -227,6 +232,7 @@ class FieldAwareHybridIndex:
             )
             rows = index.search(view, k=min(depth, len(self.records)))
             output[name] = [str(row["offer_id"]) for row in rows]
+        output["dense_fallback"] = []
         output["model_code"] = self._structured_rank(query, "model_code")[:depth]
         output["specification"] = self._structured_rank(query, "specification")[:depth]
         return output
