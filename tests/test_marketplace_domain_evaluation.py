@@ -46,7 +46,7 @@ PRODUCTS = {
 
 def synthetic_offers(*, currency_by_product: dict[str, str] | None = None) -> list[MarketplaceOffer]:
     rows = []
-    for domain_index in range(10):
+    for domain_index in range(15):
         domain = f"merchant{domain_index:02d}.example"
         for product_id, (brand, title, description) in PRODUCTS.items():
             rows.append(
@@ -277,7 +277,7 @@ def test_price_quality_never_pairs_different_currencies() -> None:
         decision_policy={"match_threshold": 0.9, "reject_threshold": 0.1},
         bootstrap_replicates=100,
     )
-    assert result["same_currency_price_quality"]["gold_comparable_pairs"] == 3
+    assert result["same_currency_price_quality"]["gold_comparable_pairs"] == 9
     assert set(result["same_currency_price_quality"]["currency_breakdown"]) == {
         "USD",
         "EUR",
