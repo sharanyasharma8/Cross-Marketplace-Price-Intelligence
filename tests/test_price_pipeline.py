@@ -1,5 +1,6 @@
 import pytest
 
+from product_resolution.experiments.pairwise import _unique_test_offers
 from product_resolution.pipeline import run_resolution_pipeline
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
 from product_resolution.retrieval.dense_index import DenseIndex
@@ -525,4 +526,125 @@ def test_pipeline_rejects_connected_components_before_price_aggregation():
             match_threshold=0.9,
             reject_threshold=0.1,
             clustering_method="connected_components",
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("price", "100", "101"),
+        ("priceCurrency", "USD", "EUR"),
+        ("seller", "Store A", "Store B"),
+        ("capacity", "128GB", "256GB"),
+        ("model_number", "X100", "X200"),
+        ("product_type", "phone", "tablet"),
+        ("cluster_id", "entity-a", "entity-b"),
+    ),
+)
+def test_price_aggregation_rejects_conflicting_duplicate_offer_snapshots(
+    field, first_value, second_value
+) -> None:
+    first = {
+        "id": "duplicate",
+        "cluster_id": "entity-a",
+        "brand": "Acme",
+        "title": "Acme Phone X100",
+        "description": "Same identity",
+        "price": "100",
+        "priceCurrency": "USD",
+        "seller": "Store A",
+    }
+    second = dict(first)
+    first[field] = first_value
+    second[field] = second_value
+
+    with pytest.raises(ValueError, match="inconsistent offer snapshots"):
+        aggregate_prices([first, second], entity_ids={"duplicate": "resolved-entity"})
+
+
+def test_price_aggregation_deduplicates_identical_offer_snapshots() -> None:
+    offer = {
+        "id": "same-offer",
+        "price": "100.00",
+        "priceCurrency": "USD",
+        "seller": "Store A",
+    }
+    rows = aggregate_prices(
+        [offer, dict(offer)],
+        entity_ids={"same-offer": "resolved-entity"},
+    )
+    assert len(rows) == 1
+    assert rows[0]["offer_count"] == 1
+    assert rows[0]["priced_offer_count"] == 1
+    assert rows[0]["minimum_price"] == 100.0
+
+
+def test_price_aggregation_rejects_distinct_unparseable_price_snapshots() -> None:
+    first = {"id": "duplicate", "price": "not-a-price", "priceCurrency": "USD"}
+    second = {"id": "duplicate", "price": "another-invalid-price", "priceCurrency": "USD"}
+    with pytest.raises(ValueError, match="inconsistent offer snapshots"):
+        aggregate_prices([first, second], entity_ids={"duplicate": "resolved-entity"})
+
+
+@pytest.mark.parametrize(
+    ("field", "second_value"),
+    (
+        ("price", "101"),
+        ("priceCurrency", "EUR"),
+        ("seller", "Store B"),
+        ("capacity", "256GB"),
+        ("model_number", "X200"),
+    ),
+)
+def test_pairwise_unique_test_offers_rejects_conflicting_snapshots(field, second_value) -> None:
+    from types import SimpleNamespace
+
+    first = {
+        "id": "repeated",
+        "brand": "Acme",
+        "title": "Acme Phone X100",
+        "description": "Same identity",
+        "cluster_id": "entity-a",
+        "price": "100",
+        "priceCurrency": "USD",
+        "seller": "Store A",
+    }
+    second = dict(first)
+    second[field] = second_value
+    examples = [
+        SimpleNamespace(left=first, right={"id": "right-a"}),
+        SimpleNamespace(left=second, right={"id": "right-b"}),
+    ]
+    with pytest.raises(ValueError, match="inconsistent test-split snapshots"):
+        _unique_test_offers(examples)
+
+
+def test_pipeline_rejects_conflicting_structured_identity_for_duplicate_offer_id() -> None:
+    queries = [
+        {"id": "query-a", "brand": "Acme", "title": "Phone"},
+        {"id": "query-b", "brand": "Acme", "title": "Tablet"},
+    ]
+
+    class ConflictingStructuredRetriever:
+        def search(self, query, k=10):
+            candidate = {
+                "id": "shared-candidate",
+                "brand": "Acme",
+                "title": "Acme Product X100",
+                "description": "Same title and description",
+                "model_number": "X100" if query["id"] == "query-a" else "X200",
+                "price": "100",
+                "priceCurrency": "USD",
+                "seller": "Store A",
+            }
+            return [{"offer_id": "shared-candidate", "score": 1.0, "offer": candidate}][:k]
+
+    with pytest.raises(ValueError, match="conflicting snapshots"):
+        run_resolution_pipeline(
+            queries,
+            ConflictingStructuredRetriever(),
+            SimpleScorer(),
+            match_threshold=0.9,
+            reject_threshold=0.1,
+            k=5,
         )

@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from statistics import median
 from typing import Any
 
-from product_resolution.retrieval.common import get_value, offer_id
+from product_resolution.retrieval.common import get_value, identity_features, offer_id
 
 
 def parse_price(value: Any) -> float | None:
@@ -37,6 +37,86 @@ def parse_price(value: Any) -> float | None:
     except ValueError:
         return None
     return price if math.isfinite(price) and price > 0 else None
+
+
+def _snapshot_value(value: Any) -> Any:
+    """Canonicalize metadata for duplicate-offer consistency checks, never for prediction."""
+    if value is None:
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, Mapping):
+        return tuple(
+            sorted(
+                (str(key).strip().casefold(), _snapshot_value(item)) for key, item in value.items()
+            )
+        )
+    if isinstance(value, (list, tuple, set)):
+        values = (_snapshot_value(item) for item in value)
+        return tuple(sorted(values, key=repr))
+    text = str(value).strip()
+    if not text or text.lower() in {"nan", "none", "null", "<na>", "nat", "n/a", "na"}:
+        return None
+    return text.casefold()
+
+
+def offer_snapshot_signature(offer: Any) -> tuple[Any, ...]:
+    """Return identity, entity, price, currency and seller snapshot consistency keys.
+
+    Structured identity attributes are included because the clustering compatibility
+    gate reads them from source metadata even though they are excluded from predictive
+    features. This signature is for fail-closed duplicate-ID validation only.
+    """
+    features = identity_features(offer)
+    identity = tuple(
+        _snapshot_value(getattr(features, name)) for name in ("brand", "title", "description")
+    )
+    structured_fields = (
+        "model_number",
+        "model",
+        "capacity",
+        "dimensions",
+        "pack_quantity",
+        "configuration",
+        "generation",
+        "product_type",
+        "variant",
+        "specifications",
+        "attributes",
+    )
+    structured_identity = tuple(
+        (name, _snapshot_value(get_value(offer, name))) for name in structured_fields
+    )
+    raw_price = get_value(offer, "price")
+    parsed_price = parse_price(raw_price)
+    price = (
+        ("parsed", parsed_price)
+        if parsed_price is not None
+        else ("unparsed", _snapshot_value(raw_price))
+    )
+    currency = _snapshot_value(get_value(offer, "price_currency"))
+    seller = None
+    for field in (
+        "seller",
+        "seller_id",
+        "merchant",
+        "merchant_id",
+        "store",
+        "store_id",
+        "vendor",
+        "vendor_id",
+    ):
+        seller = _snapshot_value(get_value(offer, field))
+        if seller is not None:
+            break
+    return (
+        identity,
+        _snapshot_value(get_value(offer, "product_entity_id")),
+        structured_identity,
+        price,
+        currency,
+        seller,
+    )
 
 
 def _text_value(value: Any) -> str | None:
@@ -71,15 +151,28 @@ def aggregate_prices(
     """
     groups: dict[tuple[str, str | None], list[float]] = defaultdict(list)
     offer_counts: dict[tuple[str, str | None], int] = defaultdict(int)
+    seen_snapshots: dict[str, tuple[tuple[Any, ...], str]] = {}
     for offer in offers:
         item_id = offer_id(offer)
         entity = (
             entity_ids.get(item_id) if entity_ids is not None else get_value(offer, entity_field)
         )
-        if entity is None or not str(entity).strip():
+        entity_key = _text_value(entity)
+        if entity_key is None:
             raise ValueError(f"Offer {item_id} does not have a resolved entity identifier.")
+        snapshot = (offer_snapshot_signature(offer), entity_key)
+        previous = seen_snapshots.get(item_id)
+        if previous is not None:
+            if previous != snapshot:
+                raise ValueError(
+                    f"Duplicate offer ID {item_id!r} has inconsistent offer snapshots "
+                    "or resolved entity assignments."
+                )
+            continue
+        seen_snapshots[item_id] = snapshot
+
         currency = _currency_code(get_value(offer, "price_currency"))
-        key = (str(entity), currency)
+        key = (entity_key, currency)
         offer_counts[key] += 1
         price_value = parse_price(get_value(offer, "price"))
         if price_value is not None:
