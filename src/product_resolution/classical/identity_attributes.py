@@ -94,7 +94,9 @@ _BATTERY_RE = re.compile(
     rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>mah|ah)\b", re.I
 )
 _SCREEN_RE = re.compile(
-    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*[-]?\s*(?P<unit>inches|inch|in|[\"″])(?=$|[^a-z0-9])", re.I
+    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*[-]?\s*"
+    rf"(?P<unit>inches|inch|in|[\"″])(?=$|[^a-z0-9])",
+    re.I,
 )
 _DIMENSION_RE = re.compile(
     rf"(?P<body>{_NUMBER}(?:\s*(?:mm|cm|inch|in))?\s*[x×]\s*"
@@ -365,7 +367,8 @@ def _parse_storage(
         # that previous value, not to the next numeric token.
         previous_value_label = re.search(
             r"\d+(?:[.,]\d+)?\s*(?:tib|tb|gib|gb|mib|mb)"
-            r"[\s,:;/-]+(?:ram|memory|ddr\d|lpddr\d|storage|internal|rom|ssd|hdd|nvme|flash|emmc)\s*$",
+            r"[\s,:;/-]+"
+            r"(?:ram|memory|ddr\d|lpddr\d|storage|internal|rom|ssd|hdd|nvme|flash|emmc)\s*$",
             prefix,
         )
         prefix_ram = re.search(rf"\b{ram_cues}\b\s*[:#=-]?\s*$", prefix)

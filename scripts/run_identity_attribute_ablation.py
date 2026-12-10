@@ -400,12 +400,13 @@ def _render_report(result: dict[str, Any]) -> str:
         f"- Seeds: {result['seeds']}",
         f"- Train rows: {result['provenance']['partitions']['train']['row_count']:,}",
         f"- Validation rows: {result['provenance']['partitions']['validation']['row_count']:,}",
-        "- Held-out test rows opened: **0**",
+        "- Held-out test rows parsed or loaded: **0**",
         "- Predictive fields: **brand, title, description only**",
         "",
         "## Validation model comparison",
         "",
-        "| Model/profile | Precision | Recall | F1 | PR-AUC | Hard-negative FPR | Random-negative FPR |",
+        "| Model/profile | Precision | Recall | F1 | PR-AUC | "
+        "Hard-negative FPR | Random-negative FPR |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, summary in result["summaries"].items():
@@ -422,10 +423,10 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Feature-group ablations",
             "",
-            "All repeated-seed RF group profiles use the same training examples, validation examples, "
-            "candidate grid, threshold-selection rule and seeds. Each typed profile adds only the "
-            "named text-derived feature group to the historical 18-feature RF representation, or "
-            "removes the named group from typed_all.",
+            "All repeated-seed RF group profiles use the same training examples and validation "
+            "examples, candidate grid, threshold-selection rule and seeds. Each typed profile adds "
+            "only the named text-derived feature group to the historical 18-feature RF "
+            "representation, or removes the named group from typed_all.",
             "",
             "| RF profile | Delta validation F1 vs baseline | Delta PR-AUC vs baseline |",
             "|---|---:|---:|",
@@ -449,7 +450,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "They isolate one attribute's contribution with lower compute, but are exploratory "
             "single-seed evidence and must not be compared as a statistically stable estimate.",
             "",
-            "| Attribute removed from typed_all | Delta F1 vs fixed typed_all | Delta PR-AUC vs fixed typed_all |",
+            "| Attribute removed from typed_all | Delta F1 vs fixed typed_all | "
+            "Delta PR-AUC vs fixed typed_all |",
             "|---|---:|---:|",
         ]
     )
@@ -468,20 +470,21 @@ def _render_report(result: dict[str, Any]) -> str:
             "- These are development estimates on one approved WDC Products configuration: 50% "
             "corner-case, small, unseen. They are not a final test estimate or evidence of "
             "generalization to the other eight approved configurations.",
-            "- Precision, recall, F1 and PR-AUC are measured on the same validation partition used for "
-            "model/profile selection and threshold tuning. Treat them as model-development evidence, "
-            "not an unbiased final performance claim.",
-            "- Calibration metrics describe raw model probabilities on this validation set; no held-out "
-            "calibration estimate is claimed.",
-            "- The selective match/review/reject thresholds are chosen on validation with explicit "
-            "assumed costs (FP=5, FN=1, review=0.25). Resulting coverage is in-sample.",
-            "- Clustering metrics use only the graph induced by validation pairs. Ground-truth entity IDs "
-            "are used solely as evaluation labels, never as features.",
-            "- Parser output is rule-based and confidence-tagged. Brand aliases and product-type cues are "
-            "finite vocabularies; locale-specific units, uncommon model schemes, bundle listings, "
-            "promotional descriptions and products with multiple selectable options can remain ambiguous.",
-            "- Missing values are not synthesized. Weak or conflicting extraction never becomes a hard "
-            "cluster veto. No Transformer, retrieval index, candidate generator or test report was changed.",
+            "- Precision, recall, F1 and PR-AUC are measured on the validation partition used for "
+            "model/profile selection and threshold tuning. Treat them as development evidence, not "
+            "an unbiased final performance claim.",
+            "- Calibration metrics describe raw validation probabilities; no held-out calibration "
+            "estimate is claimed.",
+            "- Match/review/reject thresholds are chosen on validation with assumed costs "
+            "(FP=5, FN=1, review=0.25). Resulting coverage is in-sample.",
+            "- Clustering metrics use only the graph induced by validation pairs. Ground-truth "
+            "entity IDs are evaluation labels only, never features.",
+            "- Parser output is rule-based and confidence-tagged. Brand aliases and product-type "
+            "cues are finite vocabularies; locale-specific units, uncommon model schemes, bundle "
+            "listings, promotional text and selectable options can remain ambiguous.",
+            "- Missing values are not synthesized. Weak or conflicting extraction never becomes "
+            "a hard cluster veto. Transformer, retrieval, candidate-generation and test reports "
+            "are unchanged.",
             "",
             "## Extraction coverage by attribute",
             "",
@@ -528,14 +531,15 @@ def _render_report(result: dict[str, Any]) -> str:
             "## Representative validation errors",
             "",
             "See the paired JSON result for bounded high-confidence false positives and low-score "
-            "false negatives per model. They are diagnostic examples, not adjudicated product facts.",
+            "false negatives per model. These are diagnostic, not adjudicated product facts.",
             "",
             "## Provenance",
             "",
             f"- 50pair archive SHA-256: {result['provenance']['archive']['sha256']}",
             f"- Train split SHA-256: {result['provenance']['partitions']['train']['sha256']}",
-            f"- Validation split SHA-256: {result['provenance']['partitions']['validation']['sha256']}",
-            "- Partitions opened: train, validation only.",
+            f"- Validation split SHA-256: "
+            f"{result['provenance']['partitions']['validation']['sha256']}",
+            "- Partitions parsed: train, validation only.",
         ]
     )
     return "\n".join(lines) + "\n"
