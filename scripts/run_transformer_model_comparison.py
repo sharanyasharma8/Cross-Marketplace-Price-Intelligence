@@ -151,6 +151,19 @@ def _verify_distilbert_legacy_file_hashes(source_dir: Path) -> dict[str, str]:
     return verified
 
 
+def _verify_validation_selection_evidence(
+    history: dict[str, Any],
+    summary_model: dict[str, Any],
+) -> None:
+    """Require validation-PR-AUC history to agree with the persisted model summary."""
+    if (
+        history.get("selection_metric") != "validation_pr_auc"
+        or history.get("best_epoch") != summary_model.get("best_epoch")
+        or history.get("best_validation_metrics") != summary_model.get("best_validation_metrics")
+    ):
+        raise ValueError("DistilBERT checkpoint selection is not proven validation PR-AUC-only.")
+
+
 def _verify_distilbert_artifact(
     source_dir: Path,
     destination_dir: Path,
@@ -218,12 +231,7 @@ def _verify_distilbert_artifact(
     if TrainingConfig(**original_training) != training_config:
         raise ValueError("DistilBERT training settings do not match controlled settings.")
     summary_model = run_summary["models"]["pairwise_scorer"]
-    if (
-        history.get("selection_metric") != "validation_pr_auc"
-        or history.get("best_epoch") != summary_model.get("best_epoch")
-        or history.get("best_validation_metrics") != summary_model.get("best_validation_metrics")
-    ):
-        raise ValueError("DistilBERT checkpoint selection is not proven validation PR-AUC-only.")
+    _verify_validation_selection_evidence(history, summary_model)
 
     state_hash = _sha256(source_dir / "model_state.pt")
     if state_hash != model_evidence["model_state_sha256"]:
