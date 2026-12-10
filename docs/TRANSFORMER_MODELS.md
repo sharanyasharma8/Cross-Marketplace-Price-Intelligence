@@ -125,6 +125,8 @@ The runner verifies the training-summary digest and every pinned checkpoint file
 
 The retrieval experiment uses the left side of the official WDC pairwise test records as queries and the right side as the candidate catalogue. Its positive-pair recall and retrieved-pair metrics are reported as a pairwise-test retrieval experiment. This does not replace or claim to be the separate WDC Block benchmark.
 
+The DistilBERT/RoBERTa comparison is a component-level cross-encoder classification comparison, not an end-to-end price-bearing resolution result. Every end-to-end product-resolution report must present direct pairwise metrics and automatic-match/coverage counts together with entity-clustering pairwise precision/recall/F1 and B-cubed metrics. The existing WDC Products unseen audit reports these outcomes on the same held-out population: zero automatic matches and zero pairwise clustering F1 remain explicit, while B-cubed F1 of 0.667 reflects singleton clusters and is not successful resolution. Do not infer clustering quality from the classifier-only comparison.
+
 ## Checkpoints and integrity
 
 Each model checkpoint contains:
