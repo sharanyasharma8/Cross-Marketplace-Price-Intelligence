@@ -40,17 +40,22 @@ def test_pdc_record_adapter_separates_identity_provenance_price_and_label() -> N
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"corpus_sha256": "BAD", "source_member": "corpus.gz", "row_number": 1},
-         "SHA-256"),
-        ({"corpus_sha256": "a" * 64, "source_member": "../outside", "row_number": 1},
-         "safe relative"),
-        ({"corpus_sha256": "a" * 64, "source_member": "corpus.gz", "row_number": 0},
-         "positive integer"),
+        ({"corpus_sha256": "BAD", "source_member": "corpus.gz", "row_number": 1}, "SHA-256"),
+        (
+            {"corpus_sha256": "a" * 64, "source_member": "../outside", "row_number": 1},
+            "safe relative",
+        ),
+        (
+            {"corpus_sha256": "a" * 64, "source_member": "corpus.gz", "row_number": 0},
+            "positive integer",
+        ),
+        (
+            {"corpus_sha256": "a" * 64, "source_member": "corpus.gz", "row_number": 1.5},
+            "positive integer",
+        ),
     ],
 )
-def test_pdc_record_adapter_rejects_bad_provenance(
-    kwargs: dict[str, object], match: str
-) -> None:
+def test_pdc_record_adapter_rejects_bad_provenance(kwargs: dict[str, object], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         pdc_record_to_external_offer({"id": "42"}, **kwargs)  # type: ignore[arg-type]
 
