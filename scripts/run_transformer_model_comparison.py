@@ -176,7 +176,10 @@ def _verify_distilbert_artifact(
     expected_revision = str(model_evidence["revision"])
     if metadata.get("model_checkpoint") != model_evidence["model_checkpoint"]:
         raise ValueError("DistilBERT checkpoint identifier differs from approved evidence.")
-    if metadata.get("requested_revision") is not None or original_config.get("revision") is not None:
+    if (
+        metadata.get("requested_revision") is not None
+        or original_config.get("revision") is not None
+    ):
         raise ValueError(
             "The historical DistilBERT revision exception requires both original "
             "revision fields to be null."
