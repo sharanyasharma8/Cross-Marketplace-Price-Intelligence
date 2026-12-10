@@ -181,7 +181,7 @@ def test_distilbert_comparison_reuse_requires_pinned_original_file_hashes(
     )
 
     verified = comparison_runner._verify_distilbert_legacy_file_hashes(source_dir)
-    assert verified["../training_run_summary.json"] == expected_summary_hash
+    assert verified["training_run_summary.json"] == expected_summary_hash
     assert {
         name: value for name, value in verified.items() if not name.startswith("../")
     } == expected_files
