@@ -270,6 +270,54 @@ def test_multiclass_inventory_rejects_non_boolean_unseen(tmp_path: Path) -> None
         load_benchmark_inventory([], [archive])
 
 
+def test_additional_validation_archives_expand_benchmark_offer_union(tmp_path: Path) -> None:
+    pairwise = tmp_path / "20pair.zip"
+    _write_archive(pairwise, [_pair_row("a", "b", "p1")])
+    multiclass = tmp_path / "20multi.zip"
+    _write_multi_archive(
+        multiclass,
+        [
+            {"id": "a", "cluster_id": "p1", "label": "p1", "unseen": False,
+             "price": "9.99", "priceCurrency": "USD"},
+            {"id": "b", "cluster_id": "p1", "label": "p1", "unseen": False,
+             "price": "10.99", "priceCurrency": "USD"},
+            {"id": "c", "cluster_id": "p2", "label": "p2", "unseen": True,
+             "price": "5.00", "priceCurrency": "EUR"},
+        ],
+    )
+    val_pair = tmp_path / "val_pair.zip"
+    _write_archive(val_pair, [_pair_row("c", "d", "p2")])
+    val_multi = tmp_path / "val_multi.zip"
+    _write_multi_archive(
+        val_multi,
+        [
+            {"id": "c", "cluster_id": "p2", "label": "p2", "unseen": True,
+             "price": "5.00", "priceCurrency": "EUR"},
+            {"id": "d", "cluster_id": "p2", "label": "p2", "unseen": True,
+             "price": "6.00", "priceCurrency": "EUR"},
+            {"id": "e", "cluster_id": "p3", "label": "p3", "unseen": True,
+             "price": "7.00", "priceCurrency": "USD"},
+        ],
+    )
+    inventory, metadata = load_benchmark_inventory(
+        [pairwise],
+        [multiclass],
+        [val_pair],
+        [val_multi],
+    )
+
+    assert set(inventory) == {"a", "b", "c", "d", "e"}
+    assert metadata["canonical_task_unique_offer_ids"] == 3
+    assert metadata["additional_validation_pairwise_unique_offer_ids"] == 2
+    assert metadata["additional_validation_multiclass_unique_offer_ids"] == 3
+    assert metadata["additional_validation_unique_offer_ids"] == 3
+    assert metadata["additional_validation_ids_shared_with_canonical_tasks"] == 1
+    assert metadata["additional_validation_only_offer_ids"] == 2
+    assert metadata["selected_offer_ids"] == 5
+    assert inventory["d"].additional_pairwise_record_count == 1
+    assert inventory["d"].additional_multiclass_record_count == 1
+
+
 def test_archive_duplicate_member_names_fail_closed(tmp_path: Path) -> None:
     archive = tmp_path / "duplicate.zip"
     _write_archive(archive, [_pair_row("a", "b", "p1")], duplicate_name=True)
@@ -341,7 +389,16 @@ def test_run_audit_writes_local_reports_without_raw_urls(tmp_path: Path) -> None
     markdown_path = tmp_path / "processed" / "audit.md"
     sidecar_path = tmp_path / "processed" / "sidecar.jsonl"
 
-    report = run_audit(corpus, [archive], [], report_path, markdown_path, sidecar_path)
+    report = run_audit(
+        corpus,
+        [archive],
+        [],
+        [],
+        [],
+        report_path,
+        markdown_path,
+        sidecar_path,
+    )
 
     assert report["join"]["matched_offer_ids"] == 2
     for output in (report_path, markdown_path, sidecar_path):
