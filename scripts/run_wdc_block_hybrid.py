@@ -31,7 +31,6 @@ from product_resolution.retrieval.field_aware_hybrid import (
 from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
-
 from scripts import run_wdc_block_small as baseline
 
 PROTOCOL = "source_test_preserving_v1"
