@@ -481,7 +481,7 @@ def build_join_outputs(
                 "resolution_status": status,
                 "pdc_record_count": 0 if source is None else source.record_count,
                 "benchmark_cluster_id_matches_pdc": cluster_match,
-                "price_currency_matches_pairwise_snapshot": price_snapshot_match,
+                "price_currency_matches_benchmark_snapshot": price_snapshot_match,
             }
         )
 
@@ -569,7 +569,7 @@ def build_join_outputs(
             "conflicting_source_domains": sum(
                 1 for item in corpus.values() if len(item.domains) > 1
             ),
-            "unique_price_currency_mismatches_vs_pairwise": price_currency_mismatches,
+            "unique_price_currency_mismatches_vs_benchmark": price_currency_mismatches,
             "offers_with_price_currency_uncomparable_or_conflicting_snapshots": sum(
                 1
                 for offer_id in benchmark
@@ -692,7 +692,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Conflicting PDC records: {join['conflicting_pdc_records']:,}",
         f"- Conflicting source domains: {join['conflicting_source_domains']:,}",
         f"- Unique price/currency mismatches vs benchmark snapshots: "
-        f"{join['unique_price_currency_mismatches_vs_pairwise']:,}",
+        f"{join['unique_price_currency_mismatches_vs_benchmark']:,}",
         f"- Missing URL records: {join['missing_url_records']:,}",
         f"- Malformed URL records: {join['malformed_url_records']:,}",
         f"- Resolved offer IDs: {join['resolved_offer_ids']:,}",
@@ -814,6 +814,8 @@ def main() -> None:
                 "matched_offer_ids": report["join"]["matched_offer_ids"],
                 "resolved_domains": report["join"]["resolved_domain_count"],
                 "report": str(output / "wdc_pdc2020c_domain_audit.md"),
+                "pairwise_unique_offer_ids": report["benchmark"]["pairwise_unique_offer_ids"],
+                "multiclass_unique_offer_ids": report["benchmark"]["multiclass_unique_offer_ids"],
             },
             indent=2,
         )
