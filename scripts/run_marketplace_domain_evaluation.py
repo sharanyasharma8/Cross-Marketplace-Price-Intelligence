@@ -252,6 +252,10 @@ def _scientific_decision(
         sum(offer.merchant_id is not None for offer in test_offers) / len(test_offers)
         if test_offers else 0.0
     )
+    source_record_hash_coverage = (
+        sum(offer.record_sha256 is not None for offer in test_offers) / len(test_offers)
+        if test_offers else 0.0
+    )
 
     pair = champion["cross_merchant_pairwise"]
     interval = (
@@ -278,6 +282,12 @@ def _scientific_decision(
             "required": 30,
             "observed": cross_domain_groups,
             "passed": cross_domain_groups >= 30,
+        },
+        {
+            "criterion": "complete_test_source_record_hash_coverage",
+            "required": 1.0,
+            "observed": source_record_hash_coverage,
+            "passed": source_record_hash_coverage >= 1.0,
         },
         {
             "criterion": "verified_merchant_id_offer_coverage",
