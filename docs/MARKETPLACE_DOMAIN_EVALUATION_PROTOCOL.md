@@ -126,6 +126,7 @@ All reports contain two distinct result families:
 The locked test supports a positive decision only when **all** of the following are met:
 
 - At least 30 independently labelled cross-domain product groups across at least three held-out source domains.
+- 100% of locked test offers have a source-record SHA-256; the full source JSONL SHA-256 is also bound in the test lock.
 - At least 95% of test offers have explicit verified merchant IDs, with at least three distinct merchant IDs.
 - At least 30 cross-merchant product groups, 30 gold cross-merchant positive candidate pairs, and 30 held-out cross-merchant hard negatives.
 - Cross-merchant candidate recall at least 0.95.
