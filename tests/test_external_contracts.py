@@ -21,7 +21,11 @@ def test_external_contract_has_explicit_feature_and_non_feature_groups() -> None
         observed_price=ObservedPrice("12.50", "USD", "2026-01-02T03:04:05Z"),
     )
     assert offer.predictive_identity() == IdentityAttributes("Acme", "Widget", "Blue widget")
-    assert set(offer.predictive_identity().__dataclass_fields__) == {"brand", "title", "description"}
+    assert set(offer.predictive_identity().__dataclass_fields__) == {
+        "brand",
+        "title",
+        "description",
+    }
     assert offer.provenance.source_domain == "shop.example"
     assert offer.observed_price.price == "12.50"
     assert offer.observed_price.currency == "USD"
