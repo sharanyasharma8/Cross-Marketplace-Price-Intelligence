@@ -339,6 +339,12 @@ def test_price_quality_never_pairs_different_currencies() -> None:
         "EUR",
         "GBP",
     }
+    assert result["cross_merchant_price_quality"]["gold_cross_merchant_pairs"] == 9
+    assert set(result["cross_merchant_price_quality"]["currency_breakdown"]) == {
+        "USD",
+        "EUR",
+        "GBP",
+    }
 
 
 def test_locked_test_population_is_bound_to_input_and_domain_split(tmp_path: Path) -> None:
