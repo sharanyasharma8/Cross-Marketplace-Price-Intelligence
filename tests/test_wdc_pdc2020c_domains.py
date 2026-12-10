@@ -15,6 +15,7 @@ from scripts.audit_wdc_pdc2020c_domains import (
     run_audit,
     scan_pdc_corpus,
 )
+
 from product_resolution.external.contracts import (
     EvaluationLabel,
     ExternalOffer,
