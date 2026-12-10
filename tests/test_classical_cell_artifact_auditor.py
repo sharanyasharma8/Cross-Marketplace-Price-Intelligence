@@ -15,6 +15,7 @@ from scripts.audit_classical_cell_artifacts import (
     read_json,
     unique_object,
     validate_expected_partition_reference,
+    validate_github_artifact_metadata,
     verify_expected_partition_provenance,
 )
 
@@ -229,3 +230,48 @@ def test_rejects_unexpected_source_investigation_reference() -> None:
     }
     with pytest.raises(AuditError, match="unexpected source investigation run"):
         validate_expected_partition_reference(reference)
+
+
+def test_github_artifact_metadata_accepts_matching_download(tmp_path: pathlib.Path) -> None:
+    archive_path = tmp_path / "cell.zip"
+    archive_path.write_bytes(b"verified zip bytes")
+    expected_sha = "a" * 64
+    entry = {
+        "path": str(archive_path),
+        "artifact_id": 123,
+        "artifact_size_bytes": archive_path.stat().st_size,
+        "github_artifact_digest": f"sha256:{expected_sha}",
+        "expected_zip_sha256": expected_sha,
+    }
+    metadata = validate_github_artifact_metadata(entry)
+    assert metadata["artifact_zip_size_bytes"] == len(b"verified zip bytes")
+    assert metadata["github_artifact_size_matches"] is True
+
+
+def test_github_artifact_metadata_rejects_digest_mismatch(tmp_path: pathlib.Path) -> None:
+    archive_path = tmp_path / "cell.zip"
+    archive_path.write_bytes(b"verified zip bytes")
+    entry = {
+        "path": str(archive_path),
+        "artifact_id": 123,
+        "artifact_size_bytes": archive_path.stat().st_size,
+        "github_artifact_digest": f"sha256:{'b' * 64}",
+        "expected_zip_sha256": "a" * 64,
+    }
+    with pytest.raises(AuditError, match="digest metadata mismatch"):
+        validate_github_artifact_metadata(entry)
+
+
+def test_github_artifact_metadata_rejects_size_mismatch(tmp_path: pathlib.Path) -> None:
+    archive_path = tmp_path / "cell.zip"
+    archive_path.write_bytes(b"verified zip bytes")
+    expected_sha = "a" * 64
+    entry = {
+        "path": str(archive_path),
+        "artifact_id": 123,
+        "artifact_size_bytes": archive_path.stat().st_size + 1,
+        "github_artifact_digest": f"sha256:{expected_sha}",
+        "expected_zip_sha256": expected_sha,
+    }
+    with pytest.raises(AuditError, match="differs from GitHub metadata"):
+        validate_github_artifact_metadata(entry)
