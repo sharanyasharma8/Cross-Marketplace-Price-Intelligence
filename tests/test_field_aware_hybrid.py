@@ -198,6 +198,14 @@ def test_public_search_includes_the_dense_fallback_component() -> None:
     assert ranks["dense_fallback"]
     assert "B:match" in ranks["dense_fallback"]
     results = index.search(query, k=2)
+    expected = index.fuse(
+        ranks,
+        k=2,
+        weights=WEIGHT_PROFILES["title_emphasis"],
+    )
+    assert [row["offer_id"] for row in results] == [
+        row["offer_id"] for row in expected
+    ]
     assert "B:match" in [row["offer_id"] for row in results]
 
 

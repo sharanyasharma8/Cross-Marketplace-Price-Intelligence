@@ -83,7 +83,7 @@ hybrid:
     - specification
     - dense_fallback
   candidate_depth_multiplier: 2
-  minimum_component_depth: 500
+  minimum_component_depth: 2000
   rrf_constants: [30, 60]
   validation_only_weight_profiles:
     balanced:

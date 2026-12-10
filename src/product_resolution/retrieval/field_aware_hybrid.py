@@ -346,6 +346,7 @@ class FieldAwareHybridIndex:
         """Adapt component depth to requested K and return a deduplicated RRF list."""
         if not self.records:
             raise RuntimeError("Call fit() before search().")
-        depth = min(len(self.records), max(500, 2 * k))
+        depth = min(len(self.records), max(2000, 2 * k))
         component_ranks = self.rank_components(query, depth)
-        return self.fuse(component_ranks, k, weights or WEIGHT_PROFILES["balanced"])
+        selected_weights = weights if weights is not None else WEIGHT_PROFILES["title_emphasis"]
+        return self.fuse(component_ranks, k, selected_weights)
