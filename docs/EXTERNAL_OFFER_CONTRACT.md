@@ -39,3 +39,10 @@ Preserve \`price\`, \`currency\` and \`observed_at\` exactly as supplied. Null r
 - Require core identity and offer identifiers, while allowing explicitly nullable metadata.
 - Keep raw URLs in local access-controlled storage; emit only the minimum authorized provenance sidecar.
 - Keep provenance, prices, timestamps and labels out of the predictive view by construction, and test the boundary.
+
+
+## PDC2020-C mapping adapter
+
+\`product_resolution.external.pdc_record_to_external_offer\` maps one PDC2020-C source row into the separated contract. Callers must pass the source corpus SHA-256, source member identifier and one-based row number. The adapter validates identifiers and provenance, normalizes only the URL hostname, and discards the exact URL. It preserves price and currency as source text; because the reviewed PDC2020-C offer record does not provide a verified observation timestamp, \`observed_at\` remains null. The source \`cluster_id\` is carried only as an optional \`EvaluationLabel\`, never as identity text.
+
+The PDC row digest uses canonical JSON serialization. The adapter does not set marketplace or merchant IDs/names because URL host alone cannot establish those identities.
