@@ -35,7 +35,7 @@ from product_resolution.classical.structured import (
     _PROFILE_ATTRIBUTES,
     structured_feature_names,
 )
-from product_resolution.classical.tfidf import fit_tfidf_model
+from product_resolution.classical.tfidf import TfidfMode, fit_tfidf_model
 from product_resolution.download import download_archive
 from product_resolution.loader import load_benchmark_split
 from product_resolution.resolution.cluster_metrics import clustering_metrics
@@ -572,7 +572,7 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 c_values,
                 word_ngrams,  # type: ignore[arg-type]
                 char_ngrams,  # type: ignore[arg-type]
-                feature_mode=feature_mode,
+                feature_mode=cast(TfidfMode, feature_mode),
                 class_weight=tfidf_settings.get("class_weight", "balanced"),
             )
             item = _evaluate(
