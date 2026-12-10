@@ -180,7 +180,9 @@ class FieldAwareHybridIndex:
         for blocks in self.postings.values():
             posting_bytes += sys.getsizeof(blocks)
             for token, positions in blocks.items():
-                posting_bytes += sys.getsizeof(token) + sys.getsizeof(positions) + 8 * len(positions)
+                posting_bytes += (
+                    sys.getsizeof(token) + sys.getsizeof(positions) + 8 * len(positions)
+                )
         self.memory_bytes = posting_bytes + sum(
             int(getattr(index, "memory_bytes", 0)) for index in self.indexes.values()
         )
@@ -213,7 +215,11 @@ class FieldAwareHybridIndex:
             raise ValueError("depth must be positive.")
         output: dict[str, list[str]] = {}
         for name, index in self.indexes.items():
-            view = query if name == "identity_fallback" or name == "rare_token" else _field_view(query, name)
+            view = (
+                query
+                if name in {"identity_fallback", "rare_token"}
+                else _field_view(query, name)
+            )
             rows = index.search(view, k=min(depth, len(self.records)))
             output[name] = [str(row["offer_id"]) for row in rows]
         output["model_code"] = self._structured_rank(query, "model_code")[:depth]

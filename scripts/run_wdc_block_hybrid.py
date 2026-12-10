@@ -27,8 +27,8 @@ from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.common import offer_text
 from product_resolution.retrieval.dense_index import DenseIndex
 from product_resolution.retrieval.field_aware_hybrid import (
-    FieldAwareHybridIndex,
     WEIGHT_PROFILES,
+    FieldAwareHybridIndex,
     model_codes,
     specifications,
 )
@@ -73,7 +73,6 @@ def _source_hashes() -> dict[str, str]:
         "configs/retrieval/wdc_block_hybrid.yaml",
         ".github/workflows/wdc-block-hybrid-benchmark.yml",
         "tests/test_field_aware_hybrid.py",
-        "src/product_resolution/retrieval/metrics.py",
         "tests/test_wdc_block_hybrid.py",
         "uv.lock",
     )
@@ -330,9 +329,16 @@ def _difficulty_strata(
         pair_rows = [pair for pair in labelled_pairs if pair[0] in selected]
         positives = sum(label == 1 for _, _, label in pair_rows)
         if not subset or not positives:
-            output[name] = {"query_count": len(subset), "positive_pairs": positives, "metrics": None}
+            output[name] = {
+                "query_count": len(subset),
+                "positive_pairs": positives,
+                "metrics": None,
+            }
             continue
-        subset_results = {str(query["offer_id"]): retrieved[str(query["offer_id"])] for query in subset}
+        subset_results = {
+            str(query["offer_id"]): retrieved[str(query["offer_id"])]
+            for query in subset
+        }
         metrics = evaluate_labeled_retrieval(
             subset, catalogue, subset_results, pair_rows, k_values=cutoffs
         )
@@ -350,7 +356,9 @@ def _difficulty_strata(
         }
     return {
         "available_product_category_field": False,
-        "strata_basis": "query identity-text difficulty; no category column is present in source offers",
+        "strata_basis": (
+            "query identity-text difficulty; no category column is present in source offers"
+        ),
         "groups": output,
     }
 
@@ -412,7 +420,8 @@ def _method_record(
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    serialized = json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n"
+    path.write_text(serialized, encoding="utf-8")
 
 
 def _render_report(result: dict[str, Any]) -> str:
@@ -534,7 +543,10 @@ def _render_report(result: dict[str, Any]) -> str:
         chosen = metrics[str(k)]
         lines.append(
             f"| {name} | "
-            + " | ".join(f"{metrics[str(cutoff)]['pair_completeness_at_k']:.4f}" for cutoff in K_VALUES)
+            + " | ".join(
+                f"{metrics[str(cutoff)]['pair_completeness_at_k']:.4f}"
+                for cutoff in K_VALUES
+            )
             + f" | {chosen['mean_query_recall_at_k']:.4f} | {chosen['mrr_at_k']:.4f} | "
             + f"{chosen['candidate_precision_labelled_at_k']:.4f} | "
             + f"{chosen['labelled_candidate_coverage_at_k']:.4f} | "
@@ -545,7 +557,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Runtime and memory",
             "",
-            "| Method | Build seconds | Query seconds | Mean query ms | Index-memory estimate bytes | Process RSS MiB |",
+            "| Method | Build seconds | Query seconds | Mean query ms | Index-memory estimate bytes | "
+            "Process RSS MiB |",
             "|---|---:|---:|---:|---:|---:|",
         ]
     )
@@ -569,15 +582,24 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Protocol and limitations",
             "",
-            "- All-overlap-to-test protocol keeps all 1,000 source test query IDs and 4,500 source test pair rows.",
-            "- The 13 overlapping validation query IDs are excluded from validation; the evaluated validation population is 199 queries and 315 pairs (125 positive / 190 negative).",
-            "- Validation and test query IDs are disjoint. The test population is the complete source test split, not an independent test and not a new dataset.",
-            "- Source pair labels are used only as per-split evaluation relevance. Retrieval indexes are fitted on Table B identity fields only; train pair labels are not used.",
-            "- Predictive fields are exactly brand, title and description. IDs, labels, clusters, prices, currencies, sellers, and source/split metadata are excluded.",
-            "- The 99.5% validation target is not relaxed. A failure at K=1000 is reported as a failure.",
-            "- Labelled-subset precision is conditional on the explicit pair-label subset. Unlabelled candidates are unknown; label coverage is reported separately.",
-            "- Model-code and specification features are extracted exclusively from title/description text.",
-            "- The validation miss diagnostics are nonexclusive, rule-based categories, not causal attribution. Test errors were not inspected or used to tune.",
+            "- All-overlap-to-test protocol keeps all 1,000 source test query IDs "
+            "and 4,500 source test pair rows.",
+            "- The 13 overlapping validation query IDs are excluded from validation. "
+            "The evaluated validation population is 199 queries and 315 pairs "
+            "(125 positive / 190 negative).",
+            "- Validation and test query IDs are disjoint. The test population is the "
+            "complete source test split, not an independent test or a new dataset.",
+            "- Source pair labels are used only as per-split evaluation relevance. "
+            "Indexes are fitted on Table B identity fields only; train labels are not used.",
+            "- Predictive fields are exactly brand, title and description. IDs, labels, "
+            "clusters, prices, currencies, sellers, and source/split metadata are excluded.",
+            "- The 99.5% validation target is not relaxed. Failure at K=1000 remains failure.",
+            "- Labelled-subset precision is conditional on the explicit pair-label subset. "
+            "Unlabelled candidates are unknown; label coverage is reported separately.",
+            "- Model-code and specification features are extracted only from "
+            "title/description text.",
+            "- Validation miss diagnostics are nonexclusive, rule-based categories, not "
+            "causal attribution. Test errors were not inspected or used to tune.",
             "",
         ]
     )
@@ -590,7 +612,10 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
-    archive, source_manifest = baseline.download_wdc_block(dataset_size="small", development_size="small")
+    archive, source_manifest = baseline.download_wdc_block(
+        dataset_size="small",
+        development_size="small",
+    )
     if archive.name != baseline.EXPECTED_ARCHIVE:
         raise ValueError("Downloaded archive name differs from the pinned WDC Block small archive.")
     if source_manifest.get("source_url") != baseline.EXPECTED_SOURCE_URL:
@@ -652,7 +677,11 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "test_query_count": len(test_queries),
         "source_validation_pair_rows": len(data.validation),
         "source_test_pair_rows": len(data.test),
-        "validation_pair_rows": len(data.validation[data.validation["left_id"].astype(str).isin(validation_ids)]),
+        "validation_pair_rows": len(
+            data.validation[
+                data.validation["left_id"].astype(str).isin(validation_ids)
+            ]
+        ),
         "test_pair_rows": len(data.test[data.test["left_id"].astype(str).isin(test_ids)]),
         "validation_label_counts": baseline._selected_split_counts(data.validation, validation_ids),
         "test_label_counts": baseline._selected_split_counts(data.test, test_ids),
@@ -671,7 +700,9 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
             or actual["negative_pairs"] != EXPECTED_SOURCE_TEST["negative"]
             or len(test_queries) != EXPECTED_SOURCE_TEST["queries"]
         ):
-            raise ValueError("The alternative protocol did not preserve the full source test population.")
+            raise ValueError(
+                "The alternative protocol did not preserve the full source test population."
+            )
 
     # Fixed baselines are measured on the alternative validation population.
     methods: dict[str, Any] = {
@@ -686,7 +717,11 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         item, ranked = _method_record(
             index, validation_queries, table_b, validation_pairs, K_VALUES
         )
-        item["selected_k"], item["validation_target_reached"] = _selected_k(item["validation_metrics"])
+        selected_k_for_method, target_for_method = _selected_k(
+            item["validation_metrics"]
+        )
+        item["selected_k"] = selected_k_for_method
+        item["validation_target_reached"] = target_for_method
         validation_methods[name] = item
         validation_rankings[name] = ranked
 

@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from product_resolution.retrieval.field_aware_hybrid import (
-    FieldAwareHybridIndex,
     WEIGHT_PROFILES,
+    FieldAwareHybridIndex,
     model_codes,
     specifications,
 )
