@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,8 @@ def _write_markdown(path: Path, results: dict[str, Any]) -> None:
         "",
         f"**Protocol:** {results['protocol_id']}",
         f"**Test run:** {results['test_run_id']}",
+        f"**Scientific decision:** {results['scientific_decision']['decision']}",
+        f"**Primary model:** {results['scientific_decision']['primary_model']}",
         "",
         "This is a source-domain generalisation experiment. A hostname is not proof of a legal merchant or marketplace identity.",
         "Prices are observed historical snapshots; currencies are not converted and no forecasting/live-monitoring claim is made.",
@@ -118,6 +121,175 @@ def _write_markdown(path: Path, results: dict[str, Any]) -> None:
     )
     path.write_text("\n".join(lines), encoding="utf-8")
 
+
+
+def _select_validation_champion(models: list[dict[str, Any]]) -> dict[str, Any]:
+    """Select one primary model family and seed without inspecting test outcomes."""
+    by_family: dict[str, list[dict[str, Any]]] = {}
+    for row in models:
+        family = re.sub(r"_seed\d+$", "", str(row["model"]))
+        by_family.setdefault(family, []).append(row)
+    if not by_family:
+        raise ValueError("No model produced a validation-fitted decision policy.")
+    family_summary = []
+    for family, rows in by_family.items():
+        costs = [
+            float(row["decision_policy"]["validation_cost_per_pair"])
+            for row in rows
+        ]
+        pr_values = [
+            float(row["validation_metrics"]["pr_auc"])
+            for row in rows
+            if row["validation_metrics"].get("pr_auc") is not None
+        ]
+        family_summary.append(
+            {
+                "family": family,
+                "mean_validation_cost": float(np.mean(costs)),
+                "mean_validation_pr_auc": float(np.mean(pr_values)) if pr_values else None,
+                "seed_count": len(rows),
+            }
+        )
+    family_summary.sort(
+        key=lambda row: (
+            row["mean_validation_cost"],
+            -(row["mean_validation_pr_auc"] or 0.0),
+            row["family"],
+        )
+    )
+    selected_family = family_summary[0]["family"]
+    seed_rows = by_family[selected_family]
+    seed_rows.sort(
+        key=lambda row: (
+            float(row["decision_policy"]["validation_cost_per_pair"]),
+            -(float(row["validation_metrics"]["pr_auc"] or 0.0)),
+            int(row["training_seed"] or 0),
+        )
+    )
+    selected = seed_rows[0]
+    return {
+        "model": selected["model"],
+        "family": selected_family,
+        "training_seed": selected["training_seed"],
+        "selection_basis": "minimum mean validation expected decision cost by family; then minimum individual seed cost; validation PR-AUC is the tie-break",
+        "test_outcomes_used": False,
+        "family_validation_summary": family_summary,
+    }
+
+
+def _scientific_decision(
+    models: list[dict[str, Any]],
+    champion_name: str,
+    test_offers: list[Any],
+    test_domains: set[str],
+) -> dict[str, Any]:
+    """Apply the pre-registered pass/fail thresholds to the validation-selected model."""
+    champion = next((row for row in models if row["model"] == champion_name), None)
+    if champion is None:
+        raise ValueError("Validation-selected champion is absent from test results.")
+    entity_domains: dict[str, set[str]] = {}
+    for offer in test_offers:
+        if offer.product_entity_id:
+            entity_domains.setdefault(offer.product_entity_id, set()).add(offer.source_domain)
+    cross_domain_groups = sum(len(domains) >= 2 for domains in entity_domains.values())
+
+    pair = champion["test_pairwise"]
+    interval = (
+        pair.get("product_group_bootstrap", {})
+        .get("intervals", {})
+        .get("precision")
+    )
+    precision_lower = interval.get("lower_95") if isinstance(interval, dict) else None
+    cluster = champion["cluster_quality"]
+    price = champion["same_currency_price_quality"]
+    candidate = champion["candidate_recall"].get("candidate_recall")
+    criteria = [
+        {
+            "criterion": "at_least_three_locked_test_domains",
+            "required": 3,
+            "observed": len(test_domains),
+            "passed": len(test_domains) >= 3,
+        },
+        {
+            "criterion": "at_least_30_cross_domain_product_groups",
+            "required": 30,
+            "observed": cross_domain_groups,
+            "passed": cross_domain_groups >= 30,
+        },
+        {
+            "criterion": "candidate_recall",
+            "required": 0.95,
+            "observed": candidate,
+            "passed": candidate is not None and candidate >= 0.95,
+        },
+        {
+            "criterion": "automatic_match_precision",
+            "required": 0.99,
+            "observed": pair.get("automatic_match_precision"),
+            "passed": pair.get("automatic_match_precision", 0.0) >= 0.99,
+        },
+        {
+            "criterion": "automatic_match_precision_product_group_bootstrap_lower_95",
+            "required": 0.95,
+            "observed": precision_lower,
+            "passed": precision_lower is not None and precision_lower >= 0.95,
+        },
+        {
+            "criterion": "automatic_match_coverage",
+            "required": 0.01,
+            "observed": pair.get("automatic_match_coverage"),
+            "passed": pair.get("automatic_match_coverage", 0.0) >= 0.01,
+        },
+        {
+            "criterion": "cluster_pairwise_precision",
+            "required": 0.99,
+            "observed": cluster.get("pairwise_precision"),
+            "passed": cluster.get("pairwise_precision", 0.0) >= 0.99,
+        },
+        {
+            "criterion": "cluster_pairwise_recall",
+            "required": 0.50,
+            "observed": cluster.get("pairwise_recall"),
+            "passed": cluster.get("pairwise_recall", 0.0) >= 0.50,
+        },
+        {
+            "criterion": "same_currency_price_pair_precision",
+            "required": 0.99,
+            "observed": price.get("precision"),
+            "passed": price.get("precision", 0.0) >= 0.99,
+        },
+        {
+            "criterion": "same_currency_price_pair_recall",
+            "required": 0.50,
+            "observed": price.get("recall"),
+            "passed": price.get("recall", 0.0) >= 0.50,
+        },
+        {
+            "criterion": "eligible_priced_offer_coverage",
+            "required": 0.05,
+            "observed": price.get("eligible_priced_offer_coverage"),
+            "passed": (
+                price.get("eligible_priced_offer_coverage") is not None
+                and price["eligible_priced_offer_coverage"] >= 0.05
+            ),
+        },
+    ]
+    passed = all(bool(row["passed"]) for row in criteria)
+    return {
+        "decision": "GO" if passed else "NO_GO",
+        "primary_model": champion_name,
+        "selection_method": "validation_only",
+        "criteria": criteria,
+        "failed_criteria": [row["criterion"] for row in criteria if not row["passed"]],
+        "interpretation": (
+            "The pre-registered primary model meets the minimum evidence threshold for "
+            "cross-source product matching and same-currency observed-price comparison."
+            if passed
+            else "The pre-registered primary model did not meet every minimum evidence threshold. "
+            "Do not claim reliable cross-source matching or trustworthy price comparisons."
+        ),
+        "decision_scope": "research benchmark only; not a production/live-price guarantee",
+    }
 
 def _fit(args: argparse.Namespace) -> None:
     output = Path(args.output_dir)
@@ -282,6 +454,9 @@ def _fit(args: argparse.Namespace) -> None:
             }
         )
 
+    champion = _select_validation_champion(validation_results["models"])
+    frozen["validation_champion"] = champion
+    validation_results["validation_champion"] = champion
     frozen["policies_frozen"] = True
     frozen["test_labels_loaded"] = False
     save_json(policy_path, frozen)
@@ -384,6 +559,7 @@ def _test(args: argparse.Namespace) -> None:
         depth=int(lock["candidate_depth"]),
     )
     outputs = []
+    champion_name = str(frozen["validation_champion"]["model"])
     for entry in registry["models"]:
         name = str(entry["model"])
         policy_entry = frozen["policies"][name]
@@ -407,8 +583,15 @@ def _test(args: argparse.Namespace) -> None:
             artifact_info=entry,
             bootstrap_replicates=args.bootstrap_replicates,
         )
+        result["primary_validation_selected"] = name == champion_name
         outputs.append(result)
 
+    decision = _scientific_decision(
+        outputs,
+        champion_name,
+        test_offers,
+        test_domains,
+    )
     report = {
         "protocol_id": PRE_REGISTERED_PROTOCOL["protocol_id"],
         "test_run_id": hashlib.sha256(
@@ -419,6 +602,8 @@ def _test(args: argparse.Namespace) -> None:
         "test_offer_count": len(test_offers),
         "test_domain_count": len(test_domains),
         "test_domains": sorted(test_domains),
+        "validation_champion": frozen["validation_champion"],
+        "scientific_decision": decision,
         "models": outputs,
         "test_runtime_seconds": time.perf_counter() - started,
         "independent_marketplace_identity_present": all(
