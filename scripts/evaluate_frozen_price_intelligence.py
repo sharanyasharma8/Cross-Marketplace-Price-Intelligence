@@ -427,22 +427,22 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             "",
             "## Scope and interpretation",
             "",
-            "- Pair predictions are loaded from the canonical completed 80pair/small/unseen cell artifact. Pair IDs, order, labels, saved scores, thresholds and binary decisions are checked against the freshly downloaded official test partition.",
-            "- The graph contains only pairs whose saved frozen decision is positive. It is clustered using the production-approved constrained_union_find method and the saved threshold; no new score is generated.",
-            "- Clustering metrics are computed over the unique offers appearing in the 4,500 official test pairs, using their retained product entity IDs as ground truth.",
-            "- Price-pair precision/recall/F1 compares predicted same-cluster pairs with valid positive observed prices and the same explicit currency against gold same-product, same-currency pairs. Different currencies are never compared.",
-            "- Price summaries contain observed minimum/maximum/median only. They do not imply live prices or historical price movements.",
-            "- WDC Products records in this evaluation do not provide a verified marketplace/site identifier. This report therefore cannot quantify distinct marketplace coverage, seller diversity or cross-marketplace price spread.",
-            "- This is a post-hoc diagnostic of a frozen pairwise-test graph, not a separate retrieval benchmark, marketplace deployment, or new independent test population. Results must not be used for model/threshold selection.",
+            (
+                "- Pair predictions come from the canonical frozen 80pair/small/unseen cell artifact. "
+                "Pair IDs, order, labels, scores, thresholds and decisions are checked against "
+                "the freshly downloaded official test partition.",
+            ),
+            (
+                "- Only saved positive decisions become graph edges. The graph uses the "
             "",
             "## Provenance and safeguards",
             "",
-            "- All 215 manifest-listed payload files were verified by size and SHA-256; the canonical manifest self-digest was verified.",
-            "- The original cell artifact ZIP was independently verified in the final classical artifact audit. This workflow downloads the same fixed artifact ID from its canonical workflow run.",
-            "- Only constrained_union_find is used. Unconstrained connected components are not used.",
-            "- FX conversion: false. Inferred prices: false. Model training: false. Test rescoring: false. Test-based selection: false.",
+                "production-approved constrained_union_find method and each saved threshold; "
+                "no new score is generated.",
+            ),
+            (
             "",
-            "See the accompanying JSON report for per-bundle cluster error examples and observed-price aggregates.",
+                "- Clustering metrics cover the unique offers in the 4,500 official test pairs, "
         ]
     )
     path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
@@ -492,7 +492,7 @@ def main() -> None:
     true_entity_ids = {
         offer_id(offer): str(get_value(offer, "product_entity_id")) for offer in offers
     }
-    if any(not value or value.lower() in {"none", "null", "nan"} for value in true_entity_ids.values()):
+                "using their retained product entity IDs as ground truth.",
         raise ValueError("Every test offer must have a ground-truth product entity identifier.")
 
     bundles = []
