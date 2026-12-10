@@ -7,11 +7,12 @@ import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
 from product_resolution.marketplace_eval.splits import PairRecord
+from product_resolution.schema import PairwiseExample
 
 
 @dataclass
@@ -40,6 +41,24 @@ class FittedMatcher:
         return np.asarray(self.model.predict_scores(rows), dtype=np.float64)
 
     def metadata(self) -> dict[str, Any]:
+        details: dict[str, Any] = {}
+        if self.kind == "classical" and self.model is not None:
+            details = {
+                "algorithm": getattr(self.model, "model_name", None),
+                "parameters": getattr(self.model, "parameters", {}),
+                "feature_profile": getattr(self.model, "feature_profile", "baseline"),
+                "feature_names": list(getattr(self.model, "feature_names", ())),
+            }
+        elif self.kind == "transformer" and self.model is not None:
+            config = getattr(self.model, "model_config", None)
+            if config is not None:
+                details = {
+                    "model_config": config.to_dict(),
+                    "parameter_count": sum(
+                        int(parameter.numel())
+                        for parameter in self.model.parameters()
+                    ),
+                }
         return {
             "model": self.name,
             "kind": self.kind,
@@ -48,6 +67,7 @@ class FittedMatcher:
             "training_seconds": self.fit_seconds,
             "artifact_path": self.artifact_path,
             "artifact_size_bytes": artifact_size(self.artifact_path),
+            "model_details": details,
         }
 
 
@@ -104,17 +124,25 @@ def fit_classical_matchers(
             try:
                 if family == "rf":
                     if profile == "baseline":
-                        model = fit_random_forest(train_rows, validation_rows, seed=seed)
+                        model = fit_random_forest(
+                            cast(list[PairwiseExample], train_rows),
+                            cast(list[PairwiseExample], validation_rows),
+                            seed=seed,
+                        )
                     else:
                         model = fit_random_forest(
-                            train_rows,
-                            validation_rows,
+                            cast(list[PairwiseExample], train_rows),
+                            cast(list[PairwiseExample], validation_rows),
                             seed=seed,
                             feature_profile=profile,
                         )
                 else:
                     if profile == "baseline":
-                        model = fit_xgboost(train_rows, validation_rows, seed=seed)
+                        model = fit_xgboost(
+                            cast(list[PairwiseExample], train_rows),
+                            cast(list[PairwiseExample], validation_rows),
+                            seed=seed,
+                        )
                     else:
                         model = fit_xgboost(
                             train_rows,
@@ -205,8 +233,8 @@ def fit_transformer_matchers(
                 summary = _train_one(
                     scorer,
                     name,
-                    train_rows,
-                    validation_rows,
+                    cast(list[PairwiseExample], train_rows),
+                    cast(list[PairwiseExample], validation_rows),
                     destination,
                     model_config,
                     training_config,
