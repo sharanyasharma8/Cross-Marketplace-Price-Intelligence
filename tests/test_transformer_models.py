@@ -21,6 +21,7 @@ from product_resolution.models.common import (
     WDC_PRODUCTS_DISTILBERT_REVISION,
     TransformerModelConfig,
     offer_identity_text,
+    validate_backbone_revision,
     validate_reusable_checkpoint_configuration,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
@@ -163,6 +164,21 @@ def _checkpoint_reuse_case() -> tuple[dict[str, object], dict[str, object], dict
         "resolved_revision": WDC_PRODUCTS_DISTILBERT_REVISION,
     }
     return requested_model, saved_training, metadata
+
+
+def test_remote_backbone_loading_requires_immutable_revision(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="requires an immutable commit revision"):
+        validate_backbone_revision("distilbert-base-uncased", None)
+    with pytest.raises(ValueError, match="immutable 40-character commit SHAs"):
+        validate_backbone_revision("distilbert-base-uncased", "main")
+
+    validate_backbone_revision(
+        "distilbert-base-uncased",
+        WDC_PRODUCTS_DISTILBERT_REVISION,
+    )
+    local_checkpoint = tmp_path / "local-backbone"
+    local_checkpoint.mkdir()
+    validate_backbone_revision(str(local_checkpoint), None)
 
 
 def test_reusable_checkpoint_accepts_legacy_null_revision_with_verified_resolution() -> None:
