@@ -20,10 +20,10 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
-from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlsplit
 
