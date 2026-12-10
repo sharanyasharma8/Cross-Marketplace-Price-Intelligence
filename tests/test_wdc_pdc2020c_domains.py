@@ -277,12 +277,30 @@ def test_additional_validation_archives_expand_benchmark_offer_union(tmp_path: P
     _write_multi_archive(
         multiclass,
         [
-            {"id": "a", "cluster_id": "p1", "label": "p1", "unseen": False,
-             "price": "9.99", "priceCurrency": "USD"},
-            {"id": "b", "cluster_id": "p1", "label": "p1", "unseen": False,
-             "price": "10.99", "priceCurrency": "USD"},
-            {"id": "c", "cluster_id": "p2", "label": "p2", "unseen": True,
-             "price": "5.00", "priceCurrency": "EUR"},
+            {
+                "id": "a",
+                "cluster_id": "p1",
+                "label": "p1",
+                "unseen": False,
+                "price": "9.99",
+                "priceCurrency": "USD",
+            },
+            {
+                "id": "b",
+                "cluster_id": "p1",
+                "label": "p1",
+                "unseen": False,
+                "price": "10.99",
+                "priceCurrency": "USD",
+            },
+            {
+                "id": "c",
+                "cluster_id": "p2",
+                "label": "p2",
+                "unseen": True,
+                "price": "5.00",
+                "priceCurrency": "EUR",
+            },
         ],
     )
     val_pair = tmp_path / "val_pair.zip"
