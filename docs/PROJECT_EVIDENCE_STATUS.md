@@ -1,136 +1,107 @@
-# Project evidence and integration status
+# Project evidence status and release acceptance
 
-**Snapshot:** 9 December 2026. Latest code integration commit: `4da0181d5e324d0a252b85b1fe63b783fa8da8a1`. Exact-head integration CI [run 48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy, lightweight tests and FAISS exactness. Latest evidence/documentation commit: `0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d`; its exact-head CI [run 48299323791](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299323791) also passed on Python 3.11 and 3.12. PR #10 merged at `430e625117f688b886eee5c1fe4b308f8b178f3e`; the first integration CI on that merge commit caught one invalid synthetic fixture marked seen. The fixture was changed to truly unseen entity membership in `4da0181`; production validators were not relaxed. The existing classical empirical run [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) remains attached to pre-merge code head `48f98111814156afd970c16333fa89bbcba517a1`: three unseen cells were running and six queued at last inspection. The integrated WDC Products unseen evaluation [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) remains in progress on predecessor integration head `626c936d837cea4ef05d191d9cbce31b4f8baeea`; no result is inferred.
+**Audit date:** 10 December 2026  
+**Repository:** `sharanyasharma8/Cross-Marketplace-Price-Intelligence`  
+**Integration branch:** `integration/end-to-end-v1`  
+**Integration HEAD:** `fd04f90fbfd78a7714ad521be7bc1195337e996e`  
+**Final integration PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open and draft against `main`.  
+**Main HEAD:** `0eb1532f21bf63e092b3b8befd8193f3527fe5e1` (unchanged; no merge to main).
 
-This project distinguishes four kinds of evidence:
-- **Implementation:** code and workflow definitions exist.
-- **Offline verification:** unit/integration tests using synthetic records or lightweight local fixtures pass.
-- **Official-data integrity checks:** real archive members and split relationships are inspected.
-- **Empirical benchmark results:** an official or explicitly derived population is scored and complete run evidence is retained.
+## Executive acceptance decision
 
-A passing offline test suite is not an empirical benchmark result. A report-recovery workflow is not a new model experiment. A successful workflow status means that the job completed, not that model performance was acceptable.
+The integration branch contains the accepted data foundation, shared contracts, retrieval/resolution implementation, classical benchmark and its final nine-cell evidence audit, Transformer provenance hardening, conservative observed-price safeguards, and archive extraction/cache hardening.
 
-## Shared integration state
+The nine source-integrity-passed WDC Products unseen configurations have completed empirical artifact verification. The 18 seen/half-seen configurations remain blocked by source-level overlap. This does **not** complete the 27-cell design and does not justify a production matcher claim.
 
-- Shared branch: integration/end-to-end-v1.
-- Code integration head: 4da0181d5e324d0a252b85b1fe63b783fa8da8a1, following PR #10's two-parent merge and an unseen-test fixture correction. Latest documentation/evidence branch head: 0c2c9ce2f8bd0a10c032cc7d7e1f4343d48f6f9d.
-- PR #2 is **open and draft**, with integration/end-to-end-v1 as head and main as base. It has not been merged.
-- Main remains at 0eb1532f21bf63e092b3b8befd8193f3527fe5e1. No direct merge to main has been performed.
-- PR #7, #12, #8, #9 and #10 are merged into the shared integration branch. PR #6 is closed unmerged as superseded after its unique manual training workflow was migrated.
-- Exact-head CI for the code integration head passed in run 48299033688, and exact-head CI for the subsequent docs/status commit passed in run 48299323791. The WDC Products evaluation on predecessor head 626c936 is still in progress and is not yet an empirical result.
+Exact integration-tip CI [48550938912](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48550938912) passed on HEAD `fd04f90...`:
+- Python 3.11: lockfile validation and install, pinned classical/PyTorch/Transformer runtimes, Ruff lint, Ruff format check, strict mypy, **332 passed, 1 skipped**.
+- Python 3.12: the same checks, **332 passed, 1 skipped**.
+- Dedicated FAISS/NumPy retrieval parity: **1 passed**.
 
-## PR #7: WDC Products data foundation
+The skip is the optional FAISS-dependent test within the lightweight suite; the separate FAISS parity job installed the backend and passed. The duplicate-ZIP regression test intentionally emits one warning while creating a duplicate member.
 
-[PR #7](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/7) is merged.
+**Release decision: NOT READY for a final product/release claim.** The remaining gate is a successful focused WDC unseen-data acceptance run on this exact integration HEAD, plus a documented clean-checkout/data reproduction smoke test. The empirical evidence also contains material negative results and scope limits that must remain explicit. PR #2 remains draft; main is untouched.
 
-- Branch: integration/account1-data-quality.
-- Head at merge: b18b299d0521baa6dfc359f34ebcc07fbae9ebe1.
-- Merge commit: ceb7a7d77f1dfbb65f66c96134e284808549712a.
-- Exact-head CI [run 48151317498](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48151317498) passed.
+## Requirement-to-evidence matrix
 
-The official source investigation [run 48144220917](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917) inspected all 27 pairwise configurations: three corner-case percentages (20/50/80), three development sizes (small/medium/large) and three evaluation modes (seen/half-seen/unseen). All 27 were inspected with no incomplete configurations, no partition-selection errors, no source-to-loader identifier mismatch and no pair-ID construction mismatch.
+| Original acceptance area | Implementation / workflow | Tests and empirical evidence | Current status | Remaining limitation / exact acceptance |
+|---|---|---|---|---|
+| Official source integrity and approved evaluation modes | PR #7; `src/product_resolution/download.py`, `loader.py`, `validation.py`; `config/pairwise_manifest.json`; source investigation workflow 48144220917 | All 27 configuration definitions inspected. Nine unseen passed offer-ID, pair-ID, unordered-pair disjointness and unseen membership. Eighteen seen/half-seen were rejected for original cross-split overlap. | **Pass for the nine unseen eligibility decision.** | The 18 blocked configurations remain ineligible and unscored. No source rows were deleted, filtered, reassigned, regenerated or rewritten. Original archive source bytes are not publisher-authenticated by the pinned hashes. |
+| Archive extraction and cache integrity | PR #16; `src/product_resolution/download.py`; `tests/test_download.py` | Atomic sibling marker creation; exact cache file/directory inventory and SHA verification; regressions for a legitimate `.extracted.tmp` member, file/directory conflicts, casefold/Unicode collisions, extra files, duplicate marker JSON keys, symlink injection and partial extraction cleanup. PR #16 exact CI 48341290877 passed on Python 3.11/3.12 and FAISS parity. | **Pass.** | The focused official-source acceptance is separately required on final integration HEAD; an older source acceptance is not substituted for it. |
+| Shared identity-only feature contract | PR #12; schema, canonicalization, retrieval and feature builders | `OfferFeatures` is exactly brand, title and description; identifiers, labels, price/currency, source/split metadata and other leakage fields remain outside predictive features. Focused 80pair/small/unseen acceptance 48283357320 passed on an earlier exact configuration. | **Implementation and earlier focused acceptance pass.** | Repeat focused data acceptance on final integration HEAD after all merges. |
+| Classical nine-cell unseen benchmark | PR #10 implementation; `.github/workflows/classical-unseen-benchmark.yml`; workflow 48292182515; final audit/report in this repository | Nine cell ZIPs independently audited; every ZIP hash/CRC, 216-member / 215-payload inventory, manifest self-digest, payload hashes, provenance, run signatures, 16 bundles, frozen thresholds and recomputed metrics passed. Final aggregate has 9/9 selected cells, zero missing/invalid and 27-cell `full_matrix_complete=false`. | **Pass for empirical artifact verification of the nine approved unseen cells.** | Full 27-cell design is not complete because 18 cells remain blocked. Original WDC archive ZIP bytes were not independently re-downloaded/rehashed during the cell-artifact audit. |
+| Classical scorecard and scientific interpretation | `docs/CLASSICAL_UNSEEN_RESULTS.md`; `reports/validation/classical_unseen_final_artifact_audit.json` and `.md` | 108 learned-model/seed bundles (4 models × 9 cells × 3 seeds) plus 36 exact-rule bundles = 144. Test observations are grouped into three shared paired populations (20%, 50%, 80%). | **Pass; final audit integrated in PR #17.** | Do not treat nine cells or three seeds as independent test samples. No statistical significance claim is supported. Descriptive variability only. |
+| WDC Block candidate generation | `.github/workflows/wdc-block-benchmark.yml`; `docs/WDC_BLOCK_EVALUATION_AUDIT.md`; supplementary PR #13 research disposition | K=50 word+character TF-IDF: 96.95% validation and 96.58% derived query-disjoint held-out pair completeness. K=200 lexical/hybrid: 130/131 validation pairs = 99.24%; derived-test 495/497. | **Measured outcome documented; target not met.** | Both K=50 and K=200 miss the 99.5% validation target. K=200's derived test uses the same query-disjoint population as K=50, not a new untouched official holdout. PR #13 is closed unmerged. WDC Block is candidate generation, not WDC Products resolution. |
+| Transformer revision/checkpoint and evaluation safeguards | PRs #15 and #19; `docs/TRANSFORMER_MODELS.md`; `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` | DistilBERT immutable revision `12040accade4e8a0f71eabdb258fecc2e7e948be`; RoBERTa comparison revision `e2da8e2f811d1448a5b465c236feacd80ffbac7b`. Checkpoint/model/tokenizer/config and source hashes are verified. Calibration and decision thresholds are validation-only and persisted before deferred test load. | **Implementation and regression checks pass.** | Historical report/manifest hash mismatch is preserved and excluded from reproducibility-verified acceptance; do not claim that the old report is reproducibility verified. |
+| Transformer product-resolution performance | WDC Products pairwise historical run 48295418480 and reconciliation artifact | Candidate retrieval found 213/500 positive test pairs at K=50 (42.6%). Zero automatic matches; selective pairwise precision/recall/F1 zero; 1,861 review and 2,639 reject decisions; 1,000 singleton clusters for 500 true entities; B-cubed F1 0.6667, pairwise clustering F1 zero. | **Negative finding, not a successful match.** | No successful product resolution, production readiness, or generalisation to the other eight unseen cells can be claimed from this historical 80pair/small run. |
+| Observed-price intelligence | `src/product_resolution/price_intelligence/`, `src/product_resolution/pipeline.py`, PR #15 clustering safeguards | Currency-safe aggregation downstream of conservative constrained clustering; duplicate offer snapshots must agree on identity text, observed price, currency and seller. Price-bearing pipelines reject unconstrained connected-components clustering. | **Safeguards integrated and regression-tested.** | Uses observed offer snapshots only. No FX conversion, fabricated seller counts, inferred historical prices, or claim of a live marketplace price feed. |
+| Exact-head software acceptance | `.github/workflows/ci.yml`; integration workflow 48550938912 | Fresh checkout, lockfile validation, locked install, pinned classical/PyTorch/Transformer runtimes, Ruff lint/format, strict mypy, lightweight pytest and separate FAISS/NumPy parity. Python 3.11: 332 passed, 1 skipped. Python 3.12: 332 passed, 1 skipped. FAISS parity: 1 passed. | **Pass on exact integration HEAD `fd04f90...`.** | Green offline CI verifies software behaviour, not model quality, source authenticity, or full data reproduction. |
+| Focused official unseen-data acceptance | `.github/workflows/wdc-focused-data-acceptance.yml` | Workflow asserts 80pair/small/unseen archive hash/CRC, row counts, label counts, partition hashes, split disjointness, unseen entity membership, canonical schema and identity-only features. | **Pending on final integration HEAD.** | No successful run on `fd04f90...` is verified. Do not substitute workflow existence or older-run evidence. |
+| Clean-checkout reproduction and documentation audit | README, Makefile, `pyproject.toml`, lockfiles, workflow scripts and report paths | CI proves clean checkout, locked environment installation and offline checks. README gives install, test, acquisition, validation and workflow commands. | **Partially verified.** | The separate documented official-data acquisition/profile/reproduction smoke has not been run end-to-end on the final integration HEAD. |
+| Project release documentation and integration sequence | PR #14: `README.md`, this file, `docs/INTEGRATION_SEQUENCE.md` | Documentation update is restricted to these three Account 1-owned paths; workstream technical reports remain with their owners. | **In final update on PR #14.** | PR #14 exact-head CI and integration merge follow the final file revisions. |
 
-- **Nine unseen configurations passed** offer-ID, pair-ID and unordered-pair disjointness.
-- **Eighteen configurations are blocked:** all nine seen and all nine half-seen cells contain source-level cross-partition overlap already present in the official archive members.
-- No source records were deleted, filtered, regenerated, rewritten or reassigned.
-- Investigation artifact: [16207807777](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917/artifacts/16207807777).
+## Integrated workstream chronology
 
-The investigation workflow itself has a failure conclusion because its integrity gate correctly reports the 18 source-overlap cells. The investigation still completed all 27 cells and uploaded row-level evidence. Do not describe the workflow as green, but do not misrepresent its expected integrity rejection as an incomplete investigation.
+| PR | Scope | Merge commit on integration |
+|---|---|---|
+| #7 | Official WDC Products data investigation and data integrity | `ceb7a7d77f1dfbb65f66c96134e284808549712a` |
+| #12 | Shared identity-only contract and unseen safeguards | `3cd0351fc98627040ee987e0033c9d2d8badd761` |
+| #8 | Retrieval, resolution, clustering and observed-price foundation | `babf4e6f47e0f9b1f2120b8b73c356445f520425` |
+| #9 | Transformer implementation, comparison and report recovery | `626c936d837cea4ef05d191d9cbce31b4f8baeea` |
+| #10 | Classical baselines, resumable nine-cell unseen benchmark and artifacts | `430e625117f688b886eee5c1fe4b308f8b178f3e` |
+| #16 | Archive extraction marker collision and cache integrity hardening | `c55faee0ade137038bb00a46bd209d3d17a99159` |
+| #15 | Immutable Transformer revision/checkpoint, validation policy and price-clustering safeguards | `9e44fee7ab183f661150f57d6df299dd46def8c9` |
+| #19 | Additional Transformer source provenance and legacy checkpoint protections | `5687fb1fbf477445eb076ffed890450bf9c29240` |
+| #17 | Final classical nine-cell independent artifact audit and report | `fd04f90fbfd78a7714ad521be7bc1195337e996e` |
 
-A separate seen-mode WDC Products attempt [run 48153629561](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629561) was rejected before training/scoring because train and test shared four offer IDs: 40482961, 5700486, 82648755 and 87668280. This is a data-integrity rejection, not a model-performance result.
+PR #13 was closed unmerged at Account 2's recommendation; its K=200 results remain supplementary and below target. PR #6 was closed as superseded after its unique training workflow was retained for manual dispatch. No PR has been merged into `main`.
 
-The complete 27-cell grid remains the documented source-integrity design. Only the nine unseen cells are eligible for empirical scoring. The original source records remain unchanged.
+## Classical unseen matrix detail
 
-## PR #12: shared schema and leakage safeguards
+Canonical matrix workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), source revision `48f98111814156afd970c16333fa89bbcba517a1`.
 
-[PR #12](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/12) is merged.
+Final aggregate artifact ID `16307568445`, ZIP SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`, matrix signature `65c4ad6e2a08e73462ace5954c7f97c3a959a8511cfb8555d8800f2827d7eac0`. Final 80_large cell artifact ID `16309785189`, ZIP SHA-256 `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6`.
 
-- Branch: maintenance/identity-and-docs-audit.
-- Head at merge: 90faef3824159009c169e69fb15949f7bfc39313.
-- Merge commit: 3cd0351fc98627040ee987e0033c9d2d8badd761.
-- Exact-head CI [run 48286025321](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48286025321) passed on Python 3.11 and 3.12, including Ruff lint/format, strict mypy and 156 tests per runtime.
-- Strict official-data acceptance [run 48283357320](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48283357320) passed for 80pair/small/unseen. It verified archive/CRC and split provenance, unseen splits, zero offer/pair overlap and the feature allow-list; it checked 19,000 offer-endpoint occurrences and did not train or score a model.
+The final scorecard records the four learned model families (word TF-IDF, character TF-IDF, Magellan Random Forest, XGBoost) at seeds 42, 123, and 2026 in all nine cells, plus the four exact rules (brand, brand-and-title, model number, title). Test F1 ranges across cell/seed records are descriptive:
+- Word TF-IDF: 0.289–0.355.
+- Character TF-IDF: 0.311–0.394.
+- Magellan Random Forest: 0.370–0.528.
+- XGBoost: 0.350–0.555.
+- Exact-match rules: 0–0.232.
 
-The current contract was rechecked in the merged tree:
-- OfferFeatures has exactly brand, title and description.
-- Only the identity predictive feature profile is supported.
-- Price/currency remain on source Offer for audit and observed-price analysis, not on OfferFeatures.
-- IDs, entity IDs, labels, source fields and split metadata are outside the predictive representation.
-- canonicalize.serialize_features, classical structured features and retrieval identity features use the same three-field allow-list.
-- WDC Products pairwise evaluation defaults to unseen and rejects seen/half-seen evaluation.
+The cells share three test populations. The three 20% test files share partition SHA `dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8` and ordered pair-ID/label digest `d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee`. The 50% cells share partition SHA `b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e` and population digest `4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2`. The 80% cells share partition SHA `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297` and population digest `5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a`.
 
-The original Ruff formatting issue in tests/test_leakage.py is resolved. The live PR #12 exact-head CI passed; its old failed formatting snapshot is not a current blocker.
+Therefore comparisons among development sizes within a percentage family are paired. Do not treat cells or seeds as independent test samples; no statistical significance claims are made.
 
-The checked-in config/pairwise_manifest.json was also hardened in this refresh to carry the explicit evaluation: unseen value and source SHA-256 values required by the current pairwise CLI.
+Original WDC archive ZIP bytes were not independently re-downloaded/rehashed during the final cell-artifact audit. Archive hashes are provenance pins cross-checked against the source-integrity evidence and cell manifests, not publisher-authenticated signatures. The manifest `artifact_signature` is a canonical SHA-256 self-digest, not a cryptographic signature.
 
-## PR #8: retrieval, resolution and price intelligence
+## Transformer historical evidence and disposition
 
-[PR #8](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/8) is **merged**.
+The WDC Products Transformer is pinned to DistilBERT commit `12040accade4e8a0f71eabdb258fecc2e7e948be`; RoBERTa comparison runs pin `e2da8e2f811d1448a5b465c236feacd80ffbac7b`. Reuse logic verifies exact architecture/training configuration, revision metadata, training summary, checkpoint/model state and tokenizer/backbone hashes. Legacy null revision metadata is accepted only through the narrow verified-resolved-revision exception. Calibration and match/review/reject policy selection use validation only and are frozen before test is opened.
 
-- Branch: account2/retrieval-resolution-hardening-v2.
-- Head at merge: d2b79007d6bc393f021e1c709054eaf9db7c3686.
-- Merge commit: babf4e6f47e0f9b1f2120b8b73c356445f520425.
-- Exact-head CI [run 48294162442](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48294162442) passed on Python 3.11 and 3.12, including lint, formatting, mypy, lightweight tests and FAISS exactness.
+The historical report bytes have SHA-256 `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5`, while the original detached manifest recorded `4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a`. The original report/manifest have been retained unchanged. `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` records the evidence as `historical_unreconciled_excluded_from_reproducibility_verified_acceptance`. No retraining, recalibration, retuning, test reopening, or test rescoring was used to disguise this discrepancy.
 
-### Completed official-data evidence
+The historical empirical result remains negative: 213 of 500 positives retrieved at K=50; no automatic match; selective pairwise precision, recall and F1 all zero; 1,861 review and 2,639 reject decisions; 1,000 singleton clusters for 500 true entities. B-cubed F1 0.6667 does not compensate for zero pairwise clustering F1. No product-resolution success is claimed.
 
-Two runs completed the same eligible WDC Products 80pair/small/unseen cell on predecessor code revisions:
-- [Run 48292826420](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292826420), code head abd6413a05261ed4b81501dd286349f9cd4a9984, artifact [16279374492](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292826420/artifacts/16279374492), artifact ZIP SHA-256 6b8495ed8916d5f78ec946093998f4ab0033e77fce5b56512151c3261926b3a9, report JSON SHA-256 7c5aff4d666c83f43818aef77034126a664f66b067dd26688ee7ef315c79bf7f.
-- [Run 48292996003](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292996003), code head d2bcfc9d704bd1e48244500261cbf0826d7f6b2f, artifact [16279193629](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292996003/artifacts/16279193629), artifact ZIP SHA-256 d7c5d59e43a5ef0153387bbeaf1a9ef28a0117fa04dccb1332f85768394fdb0b, report JSON SHA-256 7e0386be0e3d638d87005a7aa42db5a844560b2fbd738838d11ed1c182b8ba85.
+## Price-intelligence boundaries
 
-Both artifacts report the same measured result:
-- Configuration: 80pair/small/unseen; 2,500 train pairs, 2,500 validation pairs and 4,500 held-out test pairs.
-- Official archive SHA-256: b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a.
-- Train SHA-256: 1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6.
-- Validation SHA-256: 892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8.
-- Unseen test SHA-256: 258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297.
-- Test selective pairwise precision, recall and F1 were all **0**. The decision policy produced zero automatic matches, 1,861 manual-review pairs and 2,639 rejects.
-- Clustering produced 1,000 predicted clusters for 500 true entities. B-cubed precision/recall/F1 were 1.0/0.5/0.6667; pairwise precision/recall/F1 were all 0. This is a severe over-segmentation outcome, not a successful resolution result.
+Raw `Offer` records retain observed price and currency for provenance and aggregation. Predictive features do not. Aggregation is by resolved entity and currency; no FX exchange or conversion is applied. There are no fabricated counts of sellers, inferred historical prices, or current/live price assertions. Duplicate offer IDs with conflicting identity, amount, currency or seller snapshots fail closed. The price-bearing pipeline rejects unconstrained connected-components clustering; conservative constrained union-find or complete linkage is required.
 
-The reused checkpoints came from workflow 48116085488 / artifact 16198399535. Their historical training metadata carried the label seen, but the evidence preserves matching approved train/validation source hashes and test_loaded_during_training=false; checkpoint selection used validation PR-AUC. The later unseen workflows independently verified the unseen test hash and opened/scored it only after checkpoint verification. Keep the historical label caveat visible. These duplicate runs represent one configuration, not two cells and not completion of the nine unseen configurations.
+## Exact integration-tip CI
 
-## PR #9: Transformer integration and comparison
+[Run 48550938912](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48550938912) ran on exact integration HEAD `fd04f90...`:
+- Python 3.11 quality job: checkout, lockfile and dependency installation, Ruff lint, formatting, strict mypy, 332 passed / 1 skipped.
+- Python 3.12 quality job: same, 332 passed / 1 skipped.
+- FAISS exact job: optional FAISS installed; exact retrieval parity against NumPy fallback passed.
 
-[PR #9](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/9) is **merged**.
+The suite's optional FAISS-dependent test is skipped in the lightweight environment, but the separate dedicated FAISS job installs FAISS and passes the parity check.
 
-- Branch: integration/account-4-transformer-workflow.
-- Head at merge: b5b7fccc0dcc359b383474ec18cafd8adda94563.
-- Merge commit: 626c936d837cea4ef05d191d9cbce31b4f8baeea.
-- Exact-head CI [run 48294623051](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48294623051) passed on Python 3.11 and 3.12, including lint, format, mypy, lightweight tests and FAISS exactness.
+## Remaining final acceptance gates
 
-The original Transformer comparison [run 48152872502](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48152872502) produced model/checkpoint and comparison/prediction artifacts but failed during Markdown report generation. Report-only recovery [run 48285035760](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48285035760) inspected the existing artifacts and regenerated the report. It did not train a model, fit calibration, select thresholds or rescore held-out test data. Retain both the initial report-generation failure and the later report-only recovery in the evidence chain.
+1. Run `.github/workflows/wdc-focused-data-acceptance.yml` on exact final integration HEAD `fd04f90...` and archive its report/summary. It must validate the official 80pair archive, ZIP CRC/hash, row and label counts, all three partition hashes, unseen membership, cross-split offer/pair disjointness and identity-only schema.
+2. Perform the README's documented clean-checkout install and official-data acquisition/profile smoke on the same final tip. CI already proves clean checkout, locked environment installation and offline tests, but not that full data acquisition/reproduction path.
+3. Confirm all referenced report/audit paths resolve and no obsolete interim audit or outdated matrix status remains presented as current.
+4. After PR #14 exact-head CI and review, merge only into `integration/end-to-end-v1`; rerun exact-head integration CI and record the final resulting SHA.
+5. Keep PR #2 draft until focused data acceptance and clean-checkout reproduction gates are complete. Do not merge to `main` without explicit authorization.
 
-## PR #10: classical baseline integration
-
-[PR #10](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/10) is **merged into integration/end-to-end-v1**.
-
-- Branch: `evaluation/classical-baselines-audit`.
-- Head at merge: `48f98111814156afd970c16333fa89bbcba517a1`.
-- Merge commit: `430e625117f688b886eee5c1fe4b308f8b178f3e`, with prior integration head `290af9e04a5eae69ab058ab345d9003de9e6a17d` as first parent and PR #10 head as second parent.
-- PR #10 exact-head CI [run 48292182518](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182518) passed Python 3.11 and 3.12, including Ruff lint/format, strict mypy and lightweight regression tests.
-- The initial integration-merge CI [48298557976](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48298557976) failed because one synthetic test fixture was marked seen. The fixture was corrected to unseen with disjoint test entity IDs in commit `4da0181d5e324d0a252b85b1fe63b783fa8da8a1`; production split validation was unchanged. Current exact-head CI [48299033688](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299033688) passed on both Python versions.
-
-The merged changes include the full 27-variant benchmark design, configuration validation, the nine-cell unseen-only selector, pinned archive/partition provenance verification, resumable per-cell execution, signed manifests and hash-checked artifact aggregation, per-cell workflows, artifact-review tooling, metrics/report generation and expanded regression tests.
-
-**Scoring remains restricted to nine unseen variants.** The 27-cell design includes all seen/half-seen/unseen modes for documentation and integrity review, but the CLI selector requires exactly unseen. Shared pairwise validation also rejects seen/half-seen scoring. The 18 overlapping seen/half-seen variants remain blocked.
-
-The existing empirical workflow [run 48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) belongs to PR #10 head `48f98111814156afd970c16333fa89bbcba517a1`. Its regression/static jobs passed and its nine unseen cell jobs were launched. The last observed state was three cells in progress and six queued; no complete aggregate, verified nine-cell scorecard or empirical classical result is available. The workflow's top-level state remained queued even though three matrix jobs were active. Do not treat a partial run as completion or change empirical metrics.
-
-The integration preserves the current retrieval/Transformer work from PRs #8/#9; the classical files were integrated as a two-parent merge, with the PR #10 branch supplying its 17 owned file changes. No direct merge to `main` was performed.
-
-## Older PRs and branch hygiene
-
-- PR #1 is closed unmerged. All of its changed paths are represented in the current integration tree through the newer retrieval/resolution and price-intelligence implementation.
-- PR #3 is closed unmerged. All of its changed paths are represented in the current integration tree, including the newer classical implementation. This does not imply classical empirical completion.
-- PR #5 is closed unmerged. All of its changed paths are represented in the current integration tree, including the WDC Block runner and evaluation.
-- PR #6's model/config/script/test paths are represented by the merged Transformer implementation. Its only unique file, .github/workflows/train-transformer.yml, was migrated in commit e759addeeb7a698c3764d2fe6932dd191b11f235 as a manual-dispatch-only workflow. It does not automatically start training on pushes. Exact-head CI [48296981536](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48296981536) passed, and PR #6 is now closed unmerged as superseded.
-
-## Remaining release work
-
-1. Complete exact-head CI for the PR #10 merge commit 430e625117f688b886eee5c1fe4b308f8b178f3e and fix any integration-only regression without weakening the contracts.
-2. Complete the already-started nine-cell unseen classical workflow and verify every cell artifact hash before publishing an aggregate.
-3. Review the in-progress integration-head WDC Products run [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480) after it finishes; do not infer its outcome from its current status.
-4. Run final focused unseen-data acceptance on the final integration tip.
-5. Keep PR #2 open/draft until the CI, empirical evidence and release review are complete.
-
-No seen or half-seen WDC Products model result was produced. No source record was deleted or reassigned. No empirical metric was changed by this integration/documentation refresh.
+**Current recommendation remains NOT READY for a product-quality or production release claim.** The code integration and offline suite are green, the eligible classical empirical artifacts are verified, but the focused final-tip data gate and reproduction smoke remain open. The 18 blocked cells and negative WDC Block/Transformer outcomes remain part of the accepted evidence, not hidden release exceptions.
