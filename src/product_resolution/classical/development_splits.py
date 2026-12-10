@@ -24,9 +24,7 @@ def extract_development_members(
     reuse a stale extraction containing held-out data.
     """
     suffixes = (".json", ".jsonl", ".json.gz", ".jsonl.gz")
-    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
-        config.corner_case_percent
-    ]
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[config.corner_case_percent]
     size_marker = config.development_size
     selected: dict[str, list[tuple[zipfile.ZipInfo, str]]] = {
         "train": [],
@@ -52,9 +50,7 @@ def extract_development_members(
                 continue
             if "train" in normalized:
                 selected["train"].append((info, member_name))
-            elif any(
-                token in normalized for token in ("validation", "valid", "val", "dev")
-            ):
+            elif any(token in normalized for token in ("validation", "valid", "val", "dev")):
                 selected["validation"].append((info, member_name))
 
         for split, matches in selected.items():

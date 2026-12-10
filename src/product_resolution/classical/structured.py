@@ -55,9 +55,7 @@ _PROFILE_GROUPS: dict[str, tuple[str, ...]] = {
     "typed_pack": FEATURE_GROUPS["pack"],
     "typed_variants": FEATURE_GROUPS["variants"],
 }
-_ALL_TYPED = tuple(
-    name for group in FEATURE_GROUPS.values() for name in group
-)
+_ALL_TYPED = tuple(name for group in FEATURE_GROUPS.values() for name in group)
 _PROFILE_ATTRIBUTES: dict[str, tuple[str, ...]] = {
     **_PROFILE_GROUPS,
     "typed_all": _ALL_TYPED,
@@ -75,15 +73,11 @@ _PROFILE_ATTRIBUTES: dict[str, tuple[str, ...]] = {
 }
 _PROFILE_ATTRIBUTES.update(
     {
-        f"typed_without_{attribute}": tuple(
-            name for name in _ALL_TYPED if name != attribute
-        )
+        f"typed_without_{attribute}": tuple(name for name in _ALL_TYPED if name != attribute)
         for attribute in _ALL_TYPED
     }
 )
-_PROFILE_ATTRIBUTES.update(
-    {f"typed_only_{attribute}": (attribute,) for attribute in _ALL_TYPED}
-)
+_PROFILE_ATTRIBUTES.update({f"typed_only_{attribute}": (attribute,) for attribute in _ALL_TYPED})
 _PROFILE_ATTRIBUTES["typed_without_brand"] = _ALL_TYPED
 _TYPED_STATES = tuple(state.value for state in COMPARISON_STATES)
 

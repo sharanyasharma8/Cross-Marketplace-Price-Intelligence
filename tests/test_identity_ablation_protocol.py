@@ -33,12 +33,12 @@ def test_development_ablation_extracts_only_train_and_validation_members(tmp_pat
         "50cc50_small_train.jsonl.gz",
         "50cc50_small_validation.jsonl.gz",
     ]
-    assert (
-        extracted_root / "50pair" / "50cc50_small_train.jsonl.gz"
-    ).read_bytes() == members["50cc50_small_train.jsonl.gz"]
-    assert (
-        extracted_root / "50pair" / "50cc50_small_validation.jsonl.gz"
-    ).read_bytes() == members["50cc50_small_validation.jsonl.gz"]
+    assert (extracted_root / "50pair" / "50cc50_small_train.jsonl.gz").read_bytes() == members[
+        "50cc50_small_train.jsonl.gz"
+    ]
+    assert (extracted_root / "50pair" / "50cc50_small_validation.jsonl.gz").read_bytes() == members[
+        "50cc50_small_validation.jsonl.gz"
+    ]
 
 
 def test_development_ablation_rejects_ambiguous_matching_members(tmp_path: Path) -> None:

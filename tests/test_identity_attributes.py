@@ -25,9 +25,7 @@ from product_resolution.schema import (
 
 
 def _attrs(title: str | None, brand: str | None = "Acme", description: str | None = None):
-    return extract_identity_attributes(
-        {"brand": brand, "title": title, "description": description}
-    )
+    return extract_identity_attributes({"brand": brand, "title": title, "description": description})
 
 
 def _offer(
@@ -195,9 +193,7 @@ def test_pack_quantity_and_synonyms_normalize() -> None:
 def test_pack_quantity_conflict_is_explicit() -> None:
     left = _attrs("Acme batteries 2-pack")
     right = _attrs("Acme batteries 4 pieces")
-    assert compare_attribute(left, right, "pack_quantity").state == (
-        ComparisonState.CONTRADICTION
-    )
+    assert compare_attribute(left, right, "pack_quantity").state == (ComparisonState.CONTRADICTION)
 
 
 def test_generation_synonyms_normalize() -> None:
@@ -215,9 +211,7 @@ def test_model_family_and_variant_tier_separate_pro_max_variants() -> None:
         ComparisonState.EXACT_AGREEMENT,
         ComparisonState.NORMALIZED_AGREEMENT,
     }
-    assert compare_attribute(left, right, "variant_tier").state == (
-        ComparisonState.CONTRADICTION
-    )
+    assert compare_attribute(left, right, "variant_tier").state == (ComparisonState.CONTRADICTION)
 
 
 def test_generic_marketing_pro_is_ambiguous_not_a_hard_variant_difference() -> None:
@@ -249,9 +243,7 @@ def test_accessory_synonyms_resolve_to_same_product_type() -> None:
 def test_connectivity_is_compared_but_not_hard_vetoed_by_default() -> None:
     left = _attrs("Router Wi-Fi 6")
     right = _attrs("Router WiFi 7")
-    assert compare_attribute(left, right, "connectivity").state == (
-        ComparisonState.CONTRADICTION
-    )
+    assert compare_attribute(left, right, "connectivity").state == (ComparisonState.CONTRADICTION)
 
 
 def test_missing_attribute_is_not_contradiction() -> None:

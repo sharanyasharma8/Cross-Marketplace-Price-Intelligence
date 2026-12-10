@@ -220,9 +220,7 @@ def _evaluate(
             for index, pair in enumerate(validation)
             if labels[index] == 0 and pair.is_hard_negative is hard
         ]
-        negative_detail[group]["mean_score"] = (
-            float(np.mean(scores[indexes])) if indexes else None
-        )
+        negative_detail[group]["mean_score"] = float(np.mean(scores[indexes])) if indexes else None
         negative_detail[group]["threshold"] = threshold
 
     errors = error_examples(validation, labels, scores, threshold)
@@ -326,13 +324,9 @@ def _attribute_diagnostics(
             )
             by_class[group][state] += 1
         output[attribute] = {
-            "state_counts": {
-                state.value: int(counts[state.value]) for state in COMPARISON_STATES
-            },
+            "state_counts": {state.value: int(counts[state.value]) for state in COMPARISON_STATES},
             "by_label_and_negative_type": {
-                group: {
-                    state.value: int(values[state.value]) for state in COMPARISON_STATES
-                }
+                group: {state.value: int(values[state.value]) for state in COMPARISON_STATES}
                 for group, values in by_class.items()
             },
         }
@@ -576,7 +570,11 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 class_weight=tfidf_settings.get("class_weight", "balanced"),
             )
             item = _evaluate(
-                model_name, model, validation, seed, time.perf_counter() - started,
+                model_name,
+                model,
+                validation,
+                seed,
+                time.perf_counter() - started,
                 attribute_states,
             )
             runs_by_model.setdefault(model_name, []).append(item)
@@ -593,7 +591,11 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 feature_profile=profile,
             )
             item = _evaluate(
-                model_name, model, validation, seed, time.perf_counter() - started,
+                model_name,
+                model,
+                validation,
+                seed,
+                time.perf_counter() - started,
                 attribute_states,
             )
             runs_by_model.setdefault(model_name, []).append(item)
@@ -610,7 +612,11 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 feature_profile=profile,
             )
             item = _evaluate(
-                model_name, model, validation, seed, time.perf_counter() - started,
+                model_name,
+                model,
+                validation,
+                seed,
+                time.perf_counter() - started,
                 attribute_states,
             )
             runs_by_model.setdefault(model_name, []).append(item)
@@ -632,7 +638,12 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
             feature_profile=profile,
         )
         single_attribute[f"fixed_rf__{profile}"] = _evaluate(
-            f"fixed_rf__{profile}", model, validation, 42, 0.0, attribute_states
+            f"fixed_rf__{profile}",
+            model,
+            validation,
+            42,
+            0.0,
+            attribute_states,
         )
     fixed_full = single_attribute["fixed_rf__typed_all"]
     for attribute in ATTRIBUTE_NAMES:
@@ -648,7 +659,12 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
             feature_profile=profile,
         )
         single_attribute[f"without__{attribute}"] = _evaluate(
-            f"without__{attribute}", model, validation, 42, 0.0, attribute_states
+            f"without__{attribute}",
+            model,
+            validation,
+            42,
+            0.0,
+            attribute_states,
         )
     single_attribute["fixed_typed_all_reference"] = fixed_full["validation"]
 

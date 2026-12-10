@@ -36,10 +36,7 @@ class StructuredModel:
         values = getattr(self.classifier, "feature_importances_", None)
         if values is None:
             return {}
-        return {
-            name: float(value)
-            for name, value in zip(self.feature_names, values, strict=True)
-        }
+        return {name: float(value) for name, value in zip(self.feature_names, values, strict=True)}
 
 
 def _check_training_labels(

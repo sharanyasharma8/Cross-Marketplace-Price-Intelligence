@@ -52,10 +52,23 @@ class IdentityAttributes:
 
 
 ATTRIBUTE_NAMES = (
-    "brand", "model_number", "storage_gb", "ram_gb", "capacity_gb",
-    "screen_size_mm", "dimensions_mm", "weight_g", "battery_capacity_mah",
-    "voltage_v", "power_w", "frequency_hz", "pack_quantity", "generation",
-    "product_type", "variant_tier", "connectivity",
+    "brand",
+    "model_number",
+    "storage_gb",
+    "ram_gb",
+    "capacity_gb",
+    "screen_size_mm",
+    "dimensions_mm",
+    "weight_g",
+    "battery_capacity_mah",
+    "voltage_v",
+    "power_w",
+    "frequency_hz",
+    "pack_quantity",
+    "generation",
+    "product_type",
+    "variant_tier",
+    "connectivity",
 )
 MODEL_ATTRIBUTES = ("model_number",)
 SPEC_ATTRIBUTES = (
