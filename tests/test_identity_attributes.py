@@ -501,6 +501,7 @@ def test_galaxy_s24_plus_and_base_have_distinct_model_numbers() -> None:
     plus = _attrs("Samsung Galaxy S24+ smartphone")
     assert compare_attribute(base, plus, "model_number").state == (ComparisonState.CONTRADICTION)
 
+
 def test_product_type_synonyms_do_not_self_conflict() -> None:
     mobile = _attrs("Acme mobile phone")
     smartphone = _attrs("Acme smartphone")
