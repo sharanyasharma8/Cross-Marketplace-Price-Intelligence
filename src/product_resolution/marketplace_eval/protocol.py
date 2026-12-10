@@ -55,6 +55,10 @@ PRE_REGISTERED_PROTOCOL: dict[str, Any] = {
         "hard_negative": "different gold entities among TF-IDF candidate pairs",
         "random_negative": "independently sampled different-entity pairs from distinct domains",
         "negative_strata_reported_separately": True,
+        "test_candidate_negative_strata": {
+            "hard": "retrieved different-entity pairs with TF-IDF similarity >= 0.12",
+            "low_similarity": "retrieved different-entity pairs with TF-IDF similarity < 0.12",
+        },
         "default_negatives_per_positive": 2,
         "maximum_positive_pairs_per_entity": 100,
         "training_pair_seed": 20261210,
@@ -90,6 +94,7 @@ PRE_REGISTERED_PROTOCOL: dict[str, Any] = {
     "scientific_acceptance_criteria": {
         "minimum_locked_test_product_groups": 30,
         "minimum_locked_test_source_domains": 3,
+        "minimum_locked_test_hard_negatives": 30,
         "candidate_recall": 0.95,
         "automatic_match_precision": 0.99,
         "automatic_match_precision_product_group_bootstrap_lower_95": 0.95,
