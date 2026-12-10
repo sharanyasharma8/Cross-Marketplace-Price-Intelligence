@@ -217,6 +217,16 @@ def _scientific_decision(
             "passed": cross_domain_groups >= 30,
         },
         {
+            "criterion": "at_least_30_held_out_hard_negatives",
+            "required": 30,
+            "observed": pair.get("negative_strata_breakdown", {}).get("hard", {}).get(
+                "negative_count", 0
+            ),
+            "passed": pair.get("negative_strata_breakdown", {}).get("hard", {}).get(
+                "negative_count", 0
+            ) >= 30,
+        },
+        {
             "criterion": "candidate_recall",
             "required": 0.95,
             "observed": candidate,
@@ -349,6 +359,14 @@ def _fit(args: argparse.Namespace) -> None:
         negatives_per_positive=2,
         max_pairs_per_product=100,
     )
+    training_negative_strata = {
+        "hard": sum(row.negative_stratum == "hard" for row in train_pairs),
+        "random": sum(row.negative_stratum == "random" for row in train_pairs),
+    }
+    if not training_negative_strata["hard"] or not training_negative_strata["random"]:
+        raise ValueError(
+            "The training population must retain both hard and independently sampled random negatives."
+        )
     validation_candidates = retrieve_cross_domain_candidates(
         validation_offers,
         depth=selected_depth,
@@ -448,8 +466,7 @@ def _fit(args: argparse.Namespace) -> None:
         "validation_candidate_pair_count": len(validation_pairs),
         "training_pair_count": len(train_pairs),
         "training_negative_strata": {
-            "hard": sum(row.negative_stratum == "hard" for row in train_pairs),
-            "random": sum(row.negative_stratum == "random" for row in train_pairs),
+            **training_negative_strata,
         },
         "policies": {},
     }
