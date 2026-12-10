@@ -29,7 +29,7 @@ from product_resolution.models.common import (
     TransformerModelConfig,
     validate_reusable_checkpoint_configuration,
 )
-from scripts.run_pairwise_experiment import (
+from product_resolution.models.legacy_checkpoint import (
     LEGACY_WDC_CHECKPOINT_FILE_SHA256,
     LEGACY_WDC_TRAINING_SUMMARY_SHA256,
 )
