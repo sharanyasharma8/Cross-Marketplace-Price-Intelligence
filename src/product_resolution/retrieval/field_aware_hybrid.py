@@ -154,8 +154,7 @@ class FieldAwareHybridIndex:
         self.by_id = dict(zip(self.ids, self.records, strict=True))
 
         self.indexes = {
-            name: self._fit_field_index(name)
-            for name in ("title", "brand", "description")
+            name: self._fit_field_index(name) for name in ("title", "brand", "description")
         }
         self.indexes["identity_fallback"] = TfidfIndex().fit(self.records)
         self.indexes["rare_token"] = BM25Index(with_trigrams=True).fit(self.records)
