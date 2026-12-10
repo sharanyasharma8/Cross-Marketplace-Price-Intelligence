@@ -220,6 +220,88 @@ def test_distilbert_comparison_requires_validation_selection_evidence() -> None:
             )
 
 
+def test_distilbert_legacy_revision_exception_requires_independent_resolution() -> None:
+    revision = "12040accade4e8a0f71eabdb258fecc2e7e948be"
+    metadata = {
+        "requested_revision": None,
+        "resolved_revision": revision,
+    }
+    saved_config = {"revision": None}
+    summary_model = {"checkpoint_revision": revision}
+    comparison_runner._verify_distilbert_legacy_revision(
+        metadata,
+        saved_config,
+        summary_model,
+        revision,
+    )
+
+    invalid_cases = (
+        ({**metadata, "requested_revision": "main"}, saved_config, summary_model),
+        (metadata, {"revision": revision}, summary_model),
+        (metadata, saved_config, {"checkpoint_revision": "0" * 40}),
+    )
+    for invalid_metadata, invalid_config, invalid_summary in invalid_cases:
+        with pytest.raises(ValueError):
+            comparison_runner._verify_distilbert_legacy_revision(
+                invalid_metadata,
+                invalid_config,
+                invalid_summary,
+                revision,
+            )
+
+
+def test_distilbert_reuse_requires_matching_train_validation_hashes_and_test_exclusion() -> None:
+    dataset = {
+        "partitions": {
+            "train": {"sha256": "a" * 64},
+            "validation": {"sha256": "b" * 64},
+        }
+    }
+    provenance = {
+        "train": {"source_sha256": ["a" * 64]},
+        "validation": {"source_sha256": ["b" * 64]},
+        "test_loaded": False,
+    }
+    run_summary = {
+        "test_split_loaded": False,
+        "dataset_provenance": {
+            "train": {"source_sha256": ["a" * 64], "split": "train"},
+            "validation": {"source_sha256": ["b" * 64], "split": "validation"},
+            "test_loaded": False,
+        },
+    }
+    comparison_runner._verify_distilbert_training_provenance(
+        provenance,
+        run_summary,
+        dataset,
+    )
+
+    bad_source = {
+        **provenance,
+        "validation": {"source_sha256": ["c" * 64]},
+    }
+    with pytest.raises(ValueError, match="validation provenance"):
+        comparison_runner._verify_distilbert_training_provenance(
+            bad_source,
+            run_summary,
+            dataset,
+        )
+
+    bad_summary = {
+        **run_summary,
+        "dataset_provenance": {
+            **run_summary["dataset_provenance"],
+            "test_loaded": True,
+        },
+    }
+    with pytest.raises(ValueError, match="test was unopened"):
+        comparison_runner._verify_distilbert_training_provenance(
+            provenance,
+            bad_summary,
+            dataset,
+        )
+
+
 def test_shared_scorer_runs_on_local_roberta_backbone() -> None:
     transformers = pytest.importorskip("transformers")
     config = transformers.RobertaConfig(
