@@ -16,7 +16,7 @@ import sys
 import time
 from collections import Counter
 from difflib import SequenceMatcher
-from importlib import import_module
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from typing import Any, cast
 
@@ -33,7 +33,15 @@ from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
-baseline = cast(Any, import_module("scripts.run_wdc_block_small"))
+_baseline_spec = spec_from_file_location(
+    "wdc_block_small_baseline",
+    Path(__file__).with_name("run_wdc_block_small.py"),
+)
+if _baseline_spec is None or _baseline_spec.loader is None:
+    raise RuntimeError("Could not load the existing WDC Block baseline runner.")
+_baseline_module = module_from_spec(_baseline_spec)
+_baseline_spec.loader.exec_module(_baseline_module)
+baseline = cast(Any, _baseline_module)
 
 PROTOCOL = "source_test_preserving_v1"
 VALIDATION_TARGET = 0.995
