@@ -9,8 +9,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
+import os
+import platform
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -46,6 +50,46 @@ from product_resolution.marketplace_eval.splits import (
     retrieve_cross_domain_candidates,
 )
 
+
+
+def _runtime_environment() -> dict[str, Any]:
+    """Capture execution environment and relevant package versions."""
+    packages = (
+        "numpy",
+        "scikit-learn",
+        "scipy",
+        "torch",
+        "transformers",
+        "tokenizers",
+        "xgboost",
+        "joblib",
+    )
+    versions: dict[str, str | None] = {}
+    for package in packages:
+        try:
+            versions[package] = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            versions[package] = None
+    torch_details: dict[str, Any] = {}
+    try:
+        import torch
+
+        torch_details = {
+            "cuda_available": bool(torch.cuda.is_available()),
+            "cuda_version": torch.version.cuda,
+            "device_count": int(torch.cuda.device_count()),
+        }
+    except ImportError:
+        torch_details = {"cuda_available": False, "torch_installed": False}
+    return {
+        "python_version": sys.version,
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "package_versions": versions,
+        "torch": torch_details,
+    }
 
 def _parse_seeds(value: str) -> list[int]:
     try:
@@ -472,6 +516,7 @@ def _fit(args: argparse.Namespace) -> None:
     }
     validation_results: dict[str, Any] = {
         "protocol_id": PRE_REGISTERED_PROTOCOL["protocol_id"],
+        "runtime_environment": _runtime_environment(),
         "split": {
             "domain_counts": {
                 name: sum(value == name for value in split.assignments.values())
@@ -720,6 +765,7 @@ def _test(args: argparse.Namespace) -> None:
     )
     report = {
         "protocol_id": PRE_REGISTERED_PROTOCOL["protocol_id"],
+        "runtime_environment": _runtime_environment(),
         "test_run_id": hashlib.sha256(
             (lock["test_offer_population_sha256"] + sha256_file(policy_path)).encode("utf-8")
         ).hexdigest()[:16],
@@ -792,6 +838,7 @@ def _test(args: argparse.Namespace) -> None:
         "code_sha256": {
             path.name: sha256_file(path) for path in code_files if path.is_file()
         },
+        "runtime_environment": report["runtime_environment"],
         "test_attempt": "single_use_completed",
         "test_report_path": str(report_path),
         "test_labels_opened_after_policy_freeze": True,
