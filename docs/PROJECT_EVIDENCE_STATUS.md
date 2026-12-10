@@ -4,7 +4,7 @@
 **Repository:** `sharanyasharma8/Cross-Marketplace-Price-Intelligence`  
 **Integration branch:** `integration/end-to-end-v1`  
 **Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
-**Main HEAD:** `30f0af93794faf019f63d56968422183ec60ef47`.  
+**PR #2 release merge commit:** `30f0af93794faf019f63d56968422183ec60ef47`.  
 **Pre-merge integration HEAD:** `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
 The published default branch is `main`; its current release merge commit is recorded above. The integration branch remains available as the pre-release integration lineage.
@@ -74,6 +74,10 @@ The focused final acceptance downloaded and rehashed the official 80pair archive
 ## Integrated workstreams
 
 The current integration branch includes the accepted work from PRs #7 (source integrity), #12 (identity-only contracts), #8 (retrieval/resolution/clustering/price foundation), #9 (Transformer implementation and comparison), #10 (classical benchmark implementation), #16 (archive/cache integrity), #15 (Transformer/report/price-clustering hardening), #18 (duplicate-offer conflict handling), #19 (Transformer provenance gates), #17 (final nine-cell independent audit), #14 (project documentation), #20 (complete classical scorecard and expanded artifact audit), #22 (all-alias duplicate-offer integrity), and #23 (frozen downstream price-grouping evaluation), and #24 (post-evaluation release documentation). PR #13 was closed unmerged because its supplementary K=200 result did not meet the target; PR #6 was closed as superseded with its unique workflow retained for manual dispatch. These integrations target `integration/end-to-end-v1`, not `main`.
+
+## Repository governance
+
+The repository is public but currently has no `LICENSE` file; public visibility alone does not grant others permission to reuse the code. The `main` and integration branches are not protected by required review or status-check rules. PR #2 was merged after exact-head CI and this evidence review, but it had no independent human review approval or inline review comments. These are governance limitations, not software-test failures.
 
 ## Release disposition
 
