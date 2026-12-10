@@ -74,8 +74,67 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check available runner disk
         run: df -h
-      - name: Stream PDC2020-C, canonical WDC tasks and additional validation archives
-        run: python scripts/audit_wdc_pdc2020c_domains.py --download
+      - name: Inspect official supplemental validation archive formats
+        run: |
+          python - <<'PY'
+          import csv
+          import gzip
+          import json
+          import tempfile
+          import urllib.request
+          import zipfile
+          from pathlib import Path
+
+          base = "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products"
+          with tempfile.TemporaryDirectory() as temporary:
+              for name in ("val_pair", "val_multi"):
+                  archive_path = Path(temporary) / f"{name}.zip"
+                  urllib.request.urlretrieve(f"{base}/{name}.zip", archive_path)
+                  with zipfile.ZipFile(archive_path) as archive:
+                      print({"archive": archive_path.name, "bytes": archive_path.stat().st_size})
+                      for info in archive.infolist():
+                          if info.is_dir():
+                              continue
+                          with archive.open(info) as member:
+                              prefix = member.read(65536)
+                          is_gzip = prefix[:2] == b"\x1f\x8b"
+                          decoded = gzip.decompress(prefix) if False else prefix
+                          if is_gzip:
+                              with archive.open(info) as member:
+                                  with gzip.GzipFile(fileobj=member) as stream:
+                                      sample = stream.read(65536)
+                          else:
+                              sample = decoded
+                          schema = {"kind": "unknown", "keys": []}
+                          stripped = sample.lstrip()
+                          try:
+                              parsed = json.loads(sample)
+                              first = parsed[0] if isinstance(parsed, list) and parsed else parsed
+                              if isinstance(first, dict):
+                                  schema = {"kind": "json-array-or-object", "keys": sorted(first)}
+                              else:
+                                  schema = {"kind": "json-array-or-scalar", "type": type(first).__name__}
+                          except (ValueError, UnicodeDecodeError):
+                              first_line = sample.splitlines()[0] if sample else b""
+                              try:
+                                  parsed = json.loads(first_line)
+                                  if isinstance(parsed, dict):
+                                      schema = {"kind": "jsonl", "keys": sorted(parsed)}
+                              except (ValueError, UnicodeDecodeError):
+                                  try:
+                                      header = next(csv.reader([first_line.decode("utf-8")]))
+                                      schema = {"kind": "csv-or-delimited", "columns": header}
+                                  except (UnicodeDecodeError, StopIteration):
+                                      pass
+                          print({
+                              "member": info.filename,
+                              "uncompressed_bytes": info.file_size,
+                              "compressed_bytes": info.compress_size,
+                              "gzip": is_gzip,
+                              "prefix_hex": prefix[:8].hex(),
+                              "schema": schema,
+                          })
+          PY
       - name: Upload derived source-domain audit only
         uses: actions/upload-artifact@v4
         with:
