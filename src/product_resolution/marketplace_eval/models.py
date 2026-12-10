@@ -163,6 +163,7 @@ def fit_transformer_matchers(
         TrainingConfig,
         _pairwise_logits,
         _train_one,
+        set_training_seed,
     )
 
     backbones = (
@@ -186,6 +187,8 @@ def fit_transformer_matchers(
             name = f"{short_name}_cross_encoder_seed{seed}"
             started = time.perf_counter()
             try:
+                # Seed before constructing the model so the randomly initialized head is controlled too.
+                set_training_seed(seed)
                 model_config = TransformerModelConfig(
                     model_checkpoint=checkpoint,
                     revision=revision,
