@@ -53,6 +53,7 @@ class CandidateRecord:
     retrieval_score: float
     query_domain: str
     candidate_domain: str
+    retrieval_rank: int = 1
 
 
 def _pair_id(left: MarketplaceOffer, right: MarketplaceOffer) -> str:
@@ -143,50 +144,94 @@ def validate_domain_split(offers: list[MarketplaceOffer], split: DomainSplit) ->
         raise ValueError("Source domains leak across train, validation, and test.")
 
 
+def retrieve_cross_domain_candidates_with_stats(
+    offers: list[MarketplaceOffer],
+    *,
+    depth: int = 50,
+) -> tuple[list[CandidateRecord], dict[str, Any]]:
+    """Build one partition-local TF-IDF index and query only other source domains."""
+    if depth < 1:
+        raise ValueError("Candidate retrieval depth must be positive.")
+    if not offers:
+        return [], {
+            "candidate_count": 0,
+            "query_count": 0,
+            "index_fit_seconds": 0.0,
+            "search_seconds": 0.0,
+            "index_memory_bytes": 0,
+        }
+    started = time.perf_counter()
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
+    if len(offer_by_id) != len(offers):
+        raise ValueError("Source-scoped offer IDs must be unique before candidate retrieval.")
+    domain_offer_ids: dict[str, set[str]] = defaultdict(set)
+    for offer in offers:
+        domain_offer_ids[offer.source_domain].add(offer.canonical_offer_id)
+
+    index = TfidfIndex().fit([offer.to_model_offer() for offer in offers])
+    fit_seconds = index.fit_seconds
+    strongest: dict[tuple[str, str], CandidateRecord] = {}
+    search_started = time.perf_counter()
+    for query in offers:
+        blocked = domain_offer_ids[query.source_domain]
+        for rank, row in enumerate(
+            index.search(query.to_model_offer(), k=depth, exclude_ids=blocked),
+            start=1,
+        ):
+            candidate_id = str(row["offer_id"])
+            query_id = query.canonical_offer_id
+            candidate = CandidateRecord(
+                query_id=query_id,
+                candidate_id=candidate_id,
+                retrieval_score=float(row["score"]),
+                query_domain=query.source_domain,
+                candidate_domain=offer_by_id[candidate_id].source_domain,
+                retrieval_rank=rank,
+            )
+            key = tuple(sorted((query_id, candidate_id)))
+            previous = strongest.get(key)
+            # For a union of directed top-k lists, the best rank in either
+            # direction defines whether this undirected pair is retrieved.
+            if previous is None or (
+                candidate.retrieval_rank,
+                -candidate.retrieval_score,
+                candidate.query_id,
+            ) < (
+                previous.retrieval_rank,
+                -previous.retrieval_score,
+                previous.query_id,
+            ):
+                strongest[key] = candidate
+    search_seconds = time.perf_counter() - search_started
+    rows = sorted(
+        strongest.values(),
+        key=lambda row: (
+            row.retrieval_rank,
+            -row.retrieval_score,
+            row.query_id,
+            row.candidate_id,
+        ),
+    )
+    return rows, {
+        "candidate_count": len(rows),
+        "query_count": len(offers),
+        "index_fit_seconds": fit_seconds,
+        "search_seconds": search_seconds,
+        "total_seconds": time.perf_counter() - started,
+        "index_memory_bytes": index.memory_bytes,
+        "index_record_count": len(index.records),
+        "maximum_candidates_per_query": depth,
+    }
+
+
 def retrieve_cross_domain_candidates(
     offers: list[MarketplaceOffer],
     *,
     depth: int = 50,
 ) -> list[CandidateRecord]:
-    """Use the existing TF-IDF index, with an external-domain catalogue per query host."""
-    if depth < 1:
-        raise ValueError("Candidate retrieval depth must be positive.")
-    if not offers:
-        return []
-    by_domain: dict[str, list[MarketplaceOffer]] = defaultdict(list)
-    for offer in offers:
-        by_domain[offer.source_domain].append(offer)
-    strongest: dict[tuple[str, str], CandidateRecord] = {}
-    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
-    for query_domain in sorted(by_domain):
-        queries = by_domain[query_domain]
-        catalogue = [
-            offer for domain, values in by_domain.items()
-            if domain != query_domain for offer in values
-        ]
-        if not catalogue:
-            continue
-        index = TfidfIndex().fit([offer.to_model_offer() for offer in catalogue])
-        for query in queries:
-            for row in index.search(query.to_model_offer(), k=depth):
-                candidate = row["offer"]
-                candidate_id = str(row["offer_id"])
-                query_id = query.canonical_offer_id
-                key = tuple(sorted((query_id, candidate_id)))
-                item = CandidateRecord(
-                    query_id=query_id,
-                    candidate_id=candidate_id,
-                    retrieval_score=float(row["score"]),
-                    query_domain=query_domain,
-                    candidate_domain=offer_by_id[candidate_id].source_domain,
-                )
-                previous = strongest.get(key)
-                if previous is None or item.retrieval_score > previous.retrieval_score:
-                    strongest[key] = item
-    return sorted(
-        strongest.values(),
-        key=lambda row: (-row.retrieval_score, row.query_id, row.candidate_id),
-    )
+    """Return the deduplicated union of each query's cross-domain top-k candidates."""
+    rows, _ = retrieve_cross_domain_candidates_with_stats(offers, depth=depth)
+    return rows
 
 
 def _all_positive_pairs(
