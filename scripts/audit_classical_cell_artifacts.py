@@ -89,6 +89,44 @@ def sha256_file(path: pathlib.Path) -> str:
     return digest.hexdigest()
 
 
+
+
+def validate_github_artifact_metadata(entry: dict[str, Any]) -> dict[str, Any]:
+    """Fail closed when the downloaded cell ZIP disagrees with GitHub artifact metadata."""
+    artifact_id = entry.get("artifact_id")
+    require(
+        isinstance(artifact_id, int) and not isinstance(artifact_id, bool) and artifact_id > 0,
+        "GitHub artifact ID must be a positive integer",
+    )
+    expected_sha256 = entry.get("expected_zip_sha256")
+    require(
+        isinstance(expected_sha256, str) and re.fullmatch(r"[0-9a-f]{64}", expected_sha256),
+        f"artifact {artifact_id}: expected ZIP SHA-256 is malformed",
+    )
+    github_digest = entry.get("github_artifact_digest")
+    require(
+        github_digest == f"sha256:{expected_sha256}",
+        f"artifact {artifact_id}: GitHub artifact digest metadata mismatch",
+    )
+    expected_size = entry.get("artifact_size_bytes")
+    require(
+        isinstance(expected_size, int) and not isinstance(expected_size, bool) and expected_size > 0,
+        f"artifact {artifact_id}: GitHub artifact size metadata is invalid",
+    )
+    archive_path = pathlib.Path(str(entry.get("path", "")))
+    require(archive_path.is_file(), f"artifact {artifact_id}: downloaded ZIP not found")
+    actual_size = archive_path.stat().st_size
+    require(
+        actual_size == expected_size,
+        f"artifact {artifact_id}: downloaded ZIP size {actual_size} differs from GitHub metadata {expected_size}",
+    )
+    return {
+        "artifact_zip_size_bytes": actual_size,
+        "github_artifact_digest": github_digest,
+        "github_artifact_size_matches": True,
+    }
+
+
 def canonical_sha256(value: Any) -> str:
     payload = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
         "utf-8"
@@ -842,7 +880,7 @@ def main() -> None:
         "--artifacts-json",
         type=pathlib.Path,
         required=True,
-        help="JSON array: path, artifact_id, artifact_name, expected_zip_sha256, expected_variant",
+        help="JSON array with local path, GitHub artifact ID/name/size/digest, expected ZIP SHA-256 and cell variant",
     )
     parser.add_argument(
         "--expected-partitions-json",
@@ -873,17 +911,18 @@ def main() -> None:
     failures = []
     for entry in entries:
         try:
-            audits.append(
-                audit_cell(
-                    entry["path"],
-                    int(entry["artifact_id"]),
-                    entry["artifact_name"],
-                    entry["expected_zip_sha256"],
-                    entry["expected_variant"],
-                    expected_source,
-                    args.source_archive_dir,
-                )
+            github_metadata = validate_github_artifact_metadata(entry)
+            cell_audit = audit_cell(
+                entry["path"],
+                int(entry["artifact_id"]),
+                entry["artifact_name"],
+                entry["expected_zip_sha256"],
+                entry["expected_variant"],
+                expected_source,
+                args.source_archive_dir,
             )
+            cell_audit.update(github_metadata)
+            audits.append(cell_audit)
         except Exception as exc:  # preserve per-artifact failure evidence and continue auditing
             failures.append(
                 {

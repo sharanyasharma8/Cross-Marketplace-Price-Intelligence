@@ -228,5 +228,107 @@
         }
       }
     }
+  },
+  "canonical_matrix_artifacts": {
+    "workflow_run_id": 48292182515,
+    "workflow_run_head_sha": "48f98111814156afd970c16333fa89bbcba517a1",
+    "workflow_run_conclusion": "success",
+    "aggregate": {
+      "artifact_id": 16307568445,
+      "artifact_name": "classical-unseen-aggregate-48292182515",
+      "size_bytes": 60350500,
+      "sha256": "fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716",
+      "github_artifact_digest": "sha256:fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716"
+    },
+    "cells": [
+      {
+        "variant": "20_small_unseen",
+        "artifact_id": 16284015614,
+        "artifact_name": "classical-unseen-cell-48292182515-20_small_unseen",
+        "size_bytes": 30182824,
+        "sha256": "39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28",
+        "github_artifact_digest": "sha256:39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614"
+      },
+      {
+        "variant": "20_medium_unseen",
+        "artifact_id": 16283319000,
+        "artifact_name": "classical-unseen-cell-48292182515-20_medium_unseen",
+        "size_bytes": 48217583,
+        "sha256": "eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57",
+        "github_artifact_digest": "sha256:eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000"
+      },
+      {
+        "variant": "20_large_unseen",
+        "artifact_id": 16292867942,
+        "artifact_name": "classical-unseen-cell-48292182515-20_large_unseen",
+        "size_bytes": 114552193,
+        "sha256": "cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd",
+        "github_artifact_digest": "sha256:cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942"
+      },
+      {
+        "variant": "50_small_unseen",
+        "artifact_id": 16289254282,
+        "artifact_name": "classical-unseen-cell-48292182515-50_small_unseen",
+        "size_bytes": 35637035,
+        "sha256": "3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d",
+        "github_artifact_digest": "sha256:3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282"
+      },
+      {
+        "variant": "50_medium_unseen",
+        "artifact_id": 16291804230,
+        "artifact_name": "classical-unseen-cell-48292182515-50_medium_unseen",
+        "size_bytes": 49018306,
+        "sha256": "eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9",
+        "github_artifact_digest": "sha256:eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230"
+      },
+      {
+        "variant": "50_large_unseen",
+        "artifact_id": 16304121793,
+        "artifact_name": "classical-unseen-cell-48292182515-50_large_unseen",
+        "size_bytes": 122983913,
+        "sha256": "587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea",
+        "github_artifact_digest": "sha256:587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793"
+      },
+      {
+        "variant": "80_small_unseen",
+        "artifact_id": 16299090953,
+        "artifact_name": "classical-unseen-cell-48292182515-80_small_unseen",
+        "size_bytes": 40479891,
+        "sha256": "bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d",
+        "github_artifact_digest": "sha256:bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953"
+      },
+      {
+        "variant": "80_medium_unseen",
+        "artifact_id": 16303595902,
+        "artifact_name": "classical-unseen-cell-48292182515-80_medium_unseen",
+        "size_bytes": 53246268,
+        "sha256": "090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975",
+        "github_artifact_digest": "sha256:090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902"
+      },
+      {
+        "variant": "80_large_unseen",
+        "artifact_id": 16309785189,
+        "artifact_name": "classical-unseen-cell-48292182515-80_large_unseen",
+        "size_bytes": 129797124,
+        "sha256": "00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6",
+        "github_artifact_digest": "sha256:00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6",
+        "artifact_url": "https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189"
+      }
+    ],
+    "official_archive_urls": {
+      "20pair": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip",
+      "50pair": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip",
+      "80pair": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip"
+    },
+    "source_archive_bytes_independently_verified": false,
+    "source_archive_verification_note": "Official WDC archive URLs are identified, but fresh source ZIP bytes could not be downloaded in this environment. Their source archive hashes/sizes are provenance cross-checks only, not independent publisher-byte verification."
   }
 }

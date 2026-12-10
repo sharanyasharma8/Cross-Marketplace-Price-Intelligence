@@ -1,211 +1,1084 @@
-# Classical WDC Products unseen baseline results
+# Classical WDC Products benchmark — final unseen results and independent evidence
 
-**Status: COMPLETE for the nine approved unseen configurations only.** This does not complete the 27-cell evaluation design.
+**Status: final nine-cell unseen evidence independently verified.** The canonical workflow completed all nine eligible unseen cells and the final `--require-complete` aggregation. This report is built from the generated aggregate artifact, then extended with an independently recomputed per-seed appendix and artifact-level verification.
 
-- Canonical matrix workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515), source revision `48f98111814156afd970c16333fa89bbcba517a1`.
-- Final aggregate artifact: `16307568445` (ZIP SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`).
-- Matrix signature: `65c4ad6e2a08e73462ace5954c7f97c3a959a8511cfb8555d8800f2827d7eac0`.
-- Seeds: 42, 123, 2026. Each test split contains 4,500 pairs (500 positive, 4,000 negative).
-- 9/9 unseen configs completed; 18 seen/half-seen configs blocked; 27-cell full matrix not complete.
+- Canonical workflow: [run 48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — completed successfully.
+- Final aggregate artifact: [16307568445](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+- Aggregate job: `148479811211` — successful.
+- Selected configurations completed: **9 / 9**. This is an evaluation-mode subset; the complete 27-cell matrix remains incomplete.
+- Independent audit record: [`reports/validation/classical_unseen_final_artifact_audit.json`](../reports/validation/classical_unseen_final_artifact_audit.json).
 
-## Scope and scientific safeguards
+## Executive interpretation
 
-Only 20/50/80% × small/medium/large unseen configurations are scored. Predictive inputs are brand, title and description only. IDs, labels, split/source metadata, hard-negative flags, price and currency are excluded. Model/vocabulary fitting is train-only. Candidate/model selection, early stopping, calibration and thresholds are validation-only. Test is opened only after the model and policy are frozen. No test tuning or champion selection is performed.
+The learned tree baselines (Magellan-style Random Forest and XGBoost) generally deliver stronger held-out discrimination and positive-class F1/AP than the simple text TF-IDF baselines, but at a major training and inference cost. The TF-IDF baselines run much faster and are useful as transparent, reproducible lexical comparators, but their false-positive burden increases on difficult unseen/hard-negative pairs. Random Forest and XGBoost remain expensive relative to the text models; their advantage is not consistent enough across all nine cells to justify a universal champion designation.
 
-## Held-out test population dependence
+The deterministic exact-match rules are narrow fallbacks, not broad matchers: exact title and exact brand-plus-title return no positive predictions in these test splits; brand-only and model-number matching have low recall. In particular, model-number matching has useful precision on some cases but still misses most positive pairs.
 
-Each development-size trio at a given corner-case percentage shares the same exact held-out test partition and ordered pair-ID/label population. These are paired configuration comparisons; nine configurations are not nine independent test samples. Do not pool the nine cells as independent observations. Three seeds provide descriptive variability only and do not support statistical significance claims.
+These results support offline baseline comparison and error analysis only. They **do not establish production-safe automatic entity matching**, safe automated merge decisions, or generalization beyond the WDC Products unseen benchmark. Keep human review, calibrated operating constraints, blocking/candidate-generation safeguards and a separately validated decision policy in any practical downstream system.
 
-| Paired group | Cells sharing the population | Test partition SHA-256 | Ordered pair-ID/label SHA-256 |
+## Acceptance and independent audit
+
+All nine downloaded cell ZIPs were independently checked against the GitHub Actions artifact IDs, names, published sizes and SHA-256 digests; ZIP CRC; duplicate member names; safe archive paths; exact file manifest; each file's byte size and SHA-256; strict JSON parsing; canonical manifest SHA-256 self-digest; cell and archive identity; source partition path/hash/row-count provenance; feature allow-list; three seeds; four models; four rules; checkpoints; all 16 prediction bundles; validation-selected threshold reuse; threshold/prediction consistency; recomputed confusion matrices, supports, denominators, precision, recall, F1, average precision, ROC-AUC, FPR/FNR; and seed summary means/sample SDs.
+
+The manifest's `artifact_signature` is treated solely as a **canonical SHA-256 self-digest**, not a cryptographic signature. The detailed audit JSON retains each cell's artifact ID, name, byte size, SHA-256, partition references, population digest and all per-seed metrics.
+
+### Canonical cell artifact inventory
+
+| Cell | Artifact ID | ZIP size (bytes) | SHA-256 |
+|---|---:|---:|---|
+| 20_large_unseen | [16292867942](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` |
+| 20_medium_unseen | [16283319000](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` |
+| 20_small_unseen | [16284015614](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` |
+| 50_large_unseen | [16304121793](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` |
+| 50_medium_unseen | [16291804230](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` |
+| 50_small_unseen | [16289254282](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` |
+| 80_large_unseen | [16309785189](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` |
+| 80_medium_unseen | [16303595902](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` |
+| 80_small_unseen | [16299090953](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` |
+
+### Aggregate artifact integrity
+
+Aggregate artifact ID `16307568445`, name `classical-unseen-aggregate-48292182515`, size `60,350,500` bytes, SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`; ZIP CRC passed, duplicate-member count zero, seven-member inventory exact. It contains the generated markdown report, matrix manifest, exact-match result JSON, and four learned-model result JSON files. The matrix manifest reports `status=complete`, nine of nine expected configurations, no missing or invalid variants, `test_used_for_model_selection=false`, and `full_matrix_complete=false` for the 27-cell design.
+
+## Test population dependence
+
+The independent prediction audit computed ordered test pair-ID/label digests from each cell's 16 prediction bundles. It confirms the following three population groups. The 80% large cell shares the same test partition and ordered pair-ID/label digest as the 80% small and medium cells, so the actual artifacts show all three 80% development-size variants are paired on the same held-out records.
+
+| Test population | Cells sharing it | Test partition SHA-256 | Ordered pair-ID / label digest |
 |---|---|---|---|
-| 20% | 20_small, 20_medium, 20_large | `dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8` | `d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee` |
-| 50% | 50_small, 50_medium, 50_large | `b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e` | `4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2` |
-| 80% | 80_small, 80_medium, 80_large | `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297` | `5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a` |
+| 80% unseen | 80_large_unseen, 80_medium_unseen, 80_small_unseen | `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297` | `5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a` |
+| 50% unseen | 50_large_unseen, 50_medium_unseen, 50_small_unseen | `b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e` | `4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2` |
+| 20% unseen | 20_large_unseen, 20_medium_unseen, 20_small_unseen | `dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8` | `d2a89013281ce13e2d9e461ec3a1b0cd6925c42749eb95ac9c465a6ec5f1c6ee` |
 
-## Learned baseline per-cell, per-seed scorecard
+Do not pool rows across these groups. Within a group, configuration comparisons are paired on the same test records; across groups the test populations differ. The nine configurations and three seeds must not be counted as nine or three independent test populations. The macro summaries below are unweighted descriptive averages of the nine cell-level seed means, not inferential estimates.
 
-Test metrics below are computed at validation-selected thresholds. F1, average precision (AP) and ROC-AUC are test metrics. Validation F1 is shown to make the validation-selected operating point visible.
+## Unweighted descriptive macro summary
 
-| Cell | Model | Seed | Precision | Recall | Test F1 | Test AP | Test ROC-AUC | Validation F1 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 20_small_unseen | word_tfidf | 42 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.5799 |
-| 20_small_unseen | word_tfidf | 123 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.5799 |
-| 20_small_unseen | word_tfidf | 2026 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.5799 |
-| 20_small_unseen | character_tfidf | 42 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.5844 |
-| 20_small_unseen | character_tfidf | 123 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.5844 |
-| 20_small_unseen | character_tfidf | 2026 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.5844 |
-| 20_small_unseen | magellan_random_forest | 42 | 0.3514 | 0.7260 | 0.4736 | 0.5109 | 0.8819 | 0.5858 |
-| 20_small_unseen | magellan_random_forest | 123 | 0.3854 | 0.7200 | 0.5021 | 0.5177 | 0.8842 | 0.5821 |
-| 20_small_unseen | magellan_random_forest | 2026 | 0.2961 | 0.8380 | 0.4376 | 0.5075 | 0.8835 | 0.5817 |
-| 20_small_unseen | xgboost | 42 | 0.3559 | 0.7480 | 0.4823 | 0.5344 | 0.8829 | 0.5995 |
-| 20_small_unseen | xgboost | 123 | 0.3462 | 0.7000 | 0.4633 | 0.5141 | 0.8761 | 0.5967 |
-| 20_small_unseen | xgboost | 2026 | 0.3615 | 0.6840 | 0.4730 | 0.4953 | 0.8744 | 0.5894 |
-| 20_medium_unseen | word_tfidf | 42 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.5176 |
-| 20_medium_unseen | word_tfidf | 123 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.5176 |
-| 20_medium_unseen | word_tfidf | 2026 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.5176 |
-| 20_medium_unseen | character_tfidf | 42 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.4992 |
-| 20_medium_unseen | character_tfidf | 123 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.4992 |
-| 20_medium_unseen | character_tfidf | 2026 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.4992 |
-| 20_medium_unseen | magellan_random_forest | 42 | 0.4630 | 0.5760 | 0.5134 | 0.5414 | 0.8889 | 0.5199 |
-| 20_medium_unseen | magellan_random_forest | 123 | 0.4829 | 0.5380 | 0.5090 | 0.5404 | 0.8892 | 0.5238 |
-| 20_medium_unseen | magellan_random_forest | 2026 | 0.4938 | 0.5560 | 0.5230 | 0.5588 | 0.8935 | 0.5219 |
-| 20_medium_unseen | xgboost | 42 | 0.4021 | 0.6740 | 0.5037 | 0.5365 | 0.8870 | 0.5249 |
-| 20_medium_unseen | xgboost | 123 | 0.4785 | 0.6240 | 0.5417 | 0.5734 | 0.8935 | 0.5185 |
-| 20_medium_unseen | xgboost | 2026 | 0.4018 | 0.6380 | 0.4930 | 0.5216 | 0.8825 | 0.5172 |
-| 20_large_unseen | word_tfidf | 42 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.4995 |
-| 20_large_unseen | word_tfidf | 123 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.4995 |
-| 20_large_unseen | word_tfidf | 2026 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.4995 |
-| 20_large_unseen | character_tfidf | 42 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.4604 |
-| 20_large_unseen | character_tfidf | 123 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.4604 |
-| 20_large_unseen | character_tfidf | 2026 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.4604 |
-| 20_large_unseen | magellan_random_forest | 42 | 0.4673 | 0.5720 | 0.5144 | 0.5392 | 0.8915 | 0.4886 |
-| 20_large_unseen | magellan_random_forest | 123 | 0.4924 | 0.5180 | 0.5049 | 0.5586 | 0.8946 | 0.4824 |
-| 20_large_unseen | magellan_random_forest | 2026 | 0.4965 | 0.5640 | 0.5281 | 0.5586 | 0.8955 | 0.4839 |
-| 20_large_unseen | xgboost | 42 | 0.4929 | 0.6280 | 0.5523 | 0.5830 | 0.8982 | 0.4876 |
-| 20_large_unseen | xgboost | 123 | 0.5118 | 0.6060 | 0.5549 | 0.5729 | 0.8988 | 0.4883 |
-| 20_large_unseen | xgboost | 2026 | 0.5416 | 0.5340 | 0.5378 | 0.5716 | 0.8991 | 0.4859 |
-| 50_small_unseen | word_tfidf | 42 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.5652 |
-| 50_small_unseen | word_tfidf | 123 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.5652 |
-| 50_small_unseen | word_tfidf | 2026 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.5652 |
-| 50_small_unseen | character_tfidf | 42 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.5668 |
-| 50_small_unseen | character_tfidf | 123 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.5668 |
-| 50_small_unseen | character_tfidf | 2026 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.5668 |
-| 50_small_unseen | magellan_random_forest | 42 | 0.2863 | 0.7620 | 0.4162 | 0.4082 | 0.8609 | 0.6106 |
-| 50_small_unseen | magellan_random_forest | 123 | 0.3039 | 0.7300 | 0.4292 | 0.4146 | 0.8611 | 0.6147 |
-| 50_small_unseen | magellan_random_forest | 2026 | 0.2829 | 0.7700 | 0.4138 | 0.4108 | 0.8603 | 0.6046 |
-| 50_small_unseen | xgboost | 42 | 0.3373 | 0.6880 | 0.4526 | 0.4466 | 0.8637 | 0.6150 |
-| 50_small_unseen | xgboost | 123 | 0.3130 | 0.7300 | 0.4382 | 0.4574 | 0.8641 | 0.6178 |
-| 50_small_unseen | xgboost | 2026 | 0.2658 | 0.7320 | 0.3900 | 0.4219 | 0.8499 | 0.6099 |
-| 50_medium_unseen | word_tfidf | 42 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.4966 |
-| 50_medium_unseen | word_tfidf | 123 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.4966 |
-| 50_medium_unseen | word_tfidf | 2026 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.4966 |
-| 50_medium_unseen | character_tfidf | 42 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.4707 |
-| 50_medium_unseen | character_tfidf | 123 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.4707 |
-| 50_medium_unseen | character_tfidf | 2026 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.4707 |
-| 50_medium_unseen | magellan_random_forest | 42 | 0.3866 | 0.6100 | 0.4732 | 0.4452 | 0.8714 | 0.5150 |
-| 50_medium_unseen | magellan_random_forest | 123 | 0.3938 | 0.6080 | 0.4780 | 0.4407 | 0.8704 | 0.5104 |
-| 50_medium_unseen | magellan_random_forest | 2026 | 0.3645 | 0.6480 | 0.4665 | 0.4449 | 0.8687 | 0.5123 |
-| 50_medium_unseen | xgboost | 42 | 0.4075 | 0.5680 | 0.4745 | 0.4632 | 0.8688 | 0.5239 |
-| 50_medium_unseen | xgboost | 123 | 0.4048 | 0.5780 | 0.4761 | 0.4643 | 0.8686 | 0.5259 |
-| 50_medium_unseen | xgboost | 2026 | 0.3606 | 0.6440 | 0.4623 | 0.4639 | 0.8672 | 0.5233 |
-| 50_large_unseen | word_tfidf | 42 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.4664 |
-| 50_large_unseen | word_tfidf | 123 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.4664 |
-| 50_large_unseen | word_tfidf | 2026 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.4664 |
-| 50_large_unseen | character_tfidf | 42 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.4314 |
-| 50_large_unseen | character_tfidf | 123 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.4314 |
-| 50_large_unseen | character_tfidf | 2026 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.4314 |
-| 50_large_unseen | magellan_random_forest | 42 | 0.4442 | 0.4860 | 0.4642 | 0.4430 | 0.8671 | 0.4843 |
-| 50_large_unseen | magellan_random_forest | 123 | 0.4083 | 0.5120 | 0.4543 | 0.4345 | 0.8608 | 0.4818 |
-| 50_large_unseen | magellan_random_forest | 2026 | 0.4192 | 0.5140 | 0.4618 | 0.4439 | 0.8673 | 0.4841 |
-| 50_large_unseen | xgboost | 42 | 0.4377 | 0.5620 | 0.4921 | 0.4858 | 0.8761 | 0.4992 |
-| 50_large_unseen | xgboost | 123 | 0.4501 | 0.5320 | 0.4876 | 0.4857 | 0.8754 | 0.5022 |
-| 50_large_unseen | xgboost | 2026 | 0.4821 | 0.4840 | 0.4830 | 0.4856 | 0.8749 | 0.4962 |
-| 80_small_unseen | word_tfidf | 42 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.5412 |
-| 80_small_unseen | word_tfidf | 123 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.5412 |
-| 80_small_unseen | word_tfidf | 2026 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.5412 |
-| 80_small_unseen | character_tfidf | 42 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.5393 |
-| 80_small_unseen | character_tfidf | 123 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.5393 |
-| 80_small_unseen | character_tfidf | 2026 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.5393 |
-| 80_small_unseen | magellan_random_forest | 42 | 0.2514 | 0.6980 | 0.3697 | 0.3228 | 0.8169 | 0.5680 |
-| 80_small_unseen | magellan_random_forest | 123 | 0.2712 | 0.6520 | 0.3831 | 0.3252 | 0.8188 | 0.5753 |
-| 80_small_unseen | magellan_random_forest | 2026 | 0.2577 | 0.7160 | 0.3790 | 0.3167 | 0.8180 | 0.5686 |
-| 80_small_unseen | xgboost | 42 | 0.2395 | 0.7440 | 0.3624 | 0.3262 | 0.8120 | 0.5702 |
-| 80_small_unseen | xgboost | 123 | 0.2209 | 0.8420 | 0.3500 | 0.3286 | 0.8159 | 0.5671 |
-| 80_small_unseen | xgboost | 2026 | 0.2397 | 0.8180 | 0.3708 | 0.3319 | 0.8180 | 0.5722 |
-| 80_medium_unseen | word_tfidf | 42 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.3941 |
-| 80_medium_unseen | word_tfidf | 123 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.3941 |
-| 80_medium_unseen | word_tfidf | 2026 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.3941 |
-| 80_medium_unseen | character_tfidf | 42 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.3973 |
-| 80_medium_unseen | character_tfidf | 123 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.3973 |
-| 80_medium_unseen | character_tfidf | 2026 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.3973 |
-| 80_medium_unseen | magellan_random_forest | 42 | 0.2878 | 0.6620 | 0.4012 | 0.3827 | 0.8367 | 0.4615 |
-| 80_medium_unseen | magellan_random_forest | 123 | 0.2954 | 0.6280 | 0.4018 | 0.3839 | 0.8363 | 0.4563 |
-| 80_medium_unseen | magellan_random_forest | 2026 | 0.2881 | 0.6460 | 0.3985 | 0.3871 | 0.8359 | 0.4577 |
-| 80_medium_unseen | xgboost | 42 | 0.3247 | 0.5760 | 0.4153 | 0.3929 | 0.8417 | 0.4730 |
-| 80_medium_unseen | xgboost | 123 | 0.3302 | 0.5600 | 0.4154 | 0.3938 | 0.8434 | 0.4708 |
-| 80_medium_unseen | xgboost | 2026 | 0.3223 | 0.6060 | 0.4208 | 0.3939 | 0.8442 | 0.4720 |
-| 80_large_unseen | word_tfidf | 42 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.3539 |
-| 80_large_unseen | word_tfidf | 123 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.3539 |
-| 80_large_unseen | word_tfidf | 2026 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.3539 |
-| 80_large_unseen | character_tfidf | 42 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.3262 |
-| 80_large_unseen | character_tfidf | 123 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.3262 |
-| 80_large_unseen | character_tfidf | 2026 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.3262 |
-| 80_large_unseen | magellan_random_forest | 42 | 0.3580 | 0.5120 | 0.4214 | 0.3633 | 0.8403 | 0.4363 |
-| 80_large_unseen | magellan_random_forest | 123 | 0.3494 | 0.5640 | 0.4315 | 0.3779 | 0.8465 | 0.4415 |
-| 80_large_unseen | magellan_random_forest | 2026 | 0.3672 | 0.5640 | 0.4448 | 0.3741 | 0.8458 | 0.4390 |
-| 80_large_unseen | xgboost | 42 | 0.3569 | 0.5560 | 0.4347 | 0.3960 | 0.8513 | 0.4532 |
-| 80_large_unseen | xgboost | 123 | 0.3516 | 0.5400 | 0.4259 | 0.4000 | 0.8520 | 0.4486 |
-| 80_large_unseen | xgboost | 2026 | 0.3688 | 0.5060 | 0.4266 | 0.3947 | 0.8508 | 0.4538 |
+| Model | Unweighted macro precision | Recall | F1 | AP / PR-AUC | ROC-AUC | Fit sec | Test inference sec | ms/pair | pairs/sec |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Character-only TF-IDF + Logistic Regression | 0.2410 | 0.7349 | 0.3565 | 0.2746 | 0.7998 | 14.41 | 5.32 | 1.183 | 868.2 |
+| Word-only TF-IDF + Logistic Regression | 0.2143 | 0.6656 | 0.3207 | 0.2277 | 0.7450 | 2.14 | 0.73 | 0.162 | 6330.5 |
+| Magellan-style Random Forest | 0.3683 | 0.6256 | 0.4516 | 0.4427 | 0.8624 | 629.53 | 284.55 | 63.232 | 17.4 |
+| XGBoost | 0.3743 | 0.6334 | 0.4585 | 0.4606 | 0.8641 | 618.03 | 284.57 | 63.237 | 17.4 |
 
-## Deterministic exact-rule scorecard
+## Per-seed comparative results and runtime
 
-Exact rules are one deterministic run per cell; there is no seed dimension.
+The following values are read from the generated model-level aggregate JSON outputs. Each row is one seed-specific held-out evaluation; thresholds were selected on validation and are reported here as frozen values. No test-set threshold tuning occurred.
 
-| Cell | Rule | Precision | Recall | F1 | AP | ROC-AUC |
-|---|---|---:|---:|---:|---:|---:|
-| 20_small_unseen | brand | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 |
-| 20_small_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 20_small_unseen | model_number | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 |
-| 20_small_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 20_medium_unseen | brand | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 |
-| 20_medium_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 20_medium_unseen | model_number | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 |
-| 20_medium_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 20_large_unseen | brand | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 |
-| 20_large_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 20_large_unseen | model_number | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 |
-| 20_large_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_small_unseen | brand | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 |
-| 50_small_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_small_unseen | model_number | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 |
-| 50_small_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_medium_unseen | brand | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 |
-| 50_medium_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_medium_unseen | model_number | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 |
-| 50_medium_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_large_unseen | brand | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 |
-| 50_large_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 50_large_unseen | model_number | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 |
-| 50_large_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_small_unseen | brand | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 |
-| 80_small_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_small_unseen | model_number | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 |
-| 80_small_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_medium_unseen | brand | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 |
-| 80_medium_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_medium_unseen | model_number | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 |
-| 80_medium_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_large_unseen | brand | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 |
-| 80_large_unseen | brand_and_title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
-| 80_large_unseen | model_number | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 |
-| 80_large_unseen | title | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 |
+| Cell | Model | Seed | Precision | Recall | F1 | AP / PR-AUC | ROC-AUC | Threshold | Fit sec | Test inference sec | ms/pair | pairs/sec |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20_large_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.709002 | 4.090 | 0.663 | 0.1474 | 6783.19 |
+| 20_large_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.709002 | 4.055 | 0.660 | 0.1467 | 6818.12 |
+| 20_large_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2517 | 0.5880 | 0.3525 | 0.2737 | 0.7855 | 0.709002 | 4.131 | 0.658 | 0.1462 | 6840.54 |
+| 20_large_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.654807 | 26.449 | 4.589 | 1.0198 | 980.62 |
+| 20_large_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.654807 | 27.304 | 4.678 | 1.0396 | 961.91 |
+| 20_large_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.3013 | 0.5580 | 0.3913 | 0.3375 | 0.8302 | 0.654807 | 27.494 | 4.459 | 0.9909 | 1009.19 |
+| 20_large_unseen | Magellan-style Random Forest | 42 | 0.4673 | 0.5720 | 0.5144 | 0.5392 | 0.8915 | 0.593333 | 1374.112 | 182.896 | 40.6435 | 24.60 |
+| 20_large_unseen | Magellan-style Random Forest | 123 | 0.4924 | 0.5180 | 0.5049 | 0.5586 | 0.8946 | 0.644496 | 1386.185 | 183.666 | 40.8146 | 24.50 |
+| 20_large_unseen | Magellan-style Random Forest | 2026 | 0.4965 | 0.5640 | 0.5281 | 0.5586 | 0.8955 | 0.629260 | 1386.037 | 183.270 | 40.7268 | 24.55 |
+| 20_large_unseen | XGBoost | 42 | 0.4929 | 0.6280 | 0.5523 | 0.5830 | 0.8982 | 0.654969 | 1352.558 | 182.877 | 40.6392 | 24.61 |
+| 20_large_unseen | XGBoost | 123 | 0.5118 | 0.6060 | 0.5549 | 0.5729 | 0.8988 | 0.673836 | 1361.001 | 183.757 | 40.8349 | 24.49 |
+| 20_large_unseen | XGBoost | 2026 | 0.5416 | 0.5340 | 0.5378 | 0.5716 | 0.8991 | 0.715379 | 1361.799 | 182.946 | 40.6547 | 24.60 |
+| 20_medium_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.774303 | 1.666 | 0.654 | 0.1453 | 6880.62 |
+| 20_medium_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.774303 | 1.687 | 0.663 | 0.1473 | 6788.24 |
+| 20_medium_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2506 | 0.6100 | 0.3553 | 0.2694 | 0.7779 | 0.774303 | 1.686 | 0.639 | 0.1420 | 7041.88 |
+| 20_medium_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.656079 | 10.526 | 4.541 | 1.0092 | 990.87 |
+| 20_medium_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.656079 | 10.855 | 4.597 | 1.0216 | 978.90 |
+| 20_medium_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2864 | 0.6300 | 0.3937 | 0.3316 | 0.8259 | 0.656079 | 10.784 | 4.384 | 0.9743 | 1026.36 |
+| 20_medium_unseen | Magellan-style Random Forest | 42 | 0.4630 | 0.5760 | 0.5134 | 0.5414 | 0.8889 | 0.420000 | 494.222 | 181.237 | 40.2749 | 24.83 |
+| 20_medium_unseen | Magellan-style Random Forest | 123 | 0.4829 | 0.5380 | 0.5090 | 0.5404 | 0.8892 | 0.443333 | 496.256 | 181.207 | 40.2683 | 24.83 |
+| 20_medium_unseen | Magellan-style Random Forest | 2026 | 0.4938 | 0.5560 | 0.5230 | 0.5588 | 0.8935 | 0.520225 | 495.754 | 180.604 | 40.1343 | 24.92 |
+| 20_medium_unseen | XGBoost | 42 | 0.4021 | 0.6740 | 0.5037 | 0.5365 | 0.8870 | 0.544597 | 488.436 | 181.820 | 40.4045 | 24.75 |
+| 20_medium_unseen | XGBoost | 123 | 0.4785 | 0.6240 | 0.5417 | 0.5734 | 0.8935 | 0.653764 | 488.787 | 180.973 | 40.2162 | 24.87 |
+| 20_medium_unseen | XGBoost | 2026 | 0.4018 | 0.6380 | 0.4930 | 0.5216 | 0.8825 | 0.551955 | 488.375 | 180.737 | 40.1638 | 24.90 |
+| 20_small_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.599312 | 1.014 | 0.683 | 0.1518 | 6589.77 |
+| 20_small_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.599312 | 1.077 | 0.717 | 0.1594 | 6273.26 |
+| 20_small_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2227 | 0.7640 | 0.3449 | 0.2674 | 0.7824 | 0.599312 | 0.994 | 0.689 | 0.1531 | 6532.27 |
+| 20_small_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.520528 | 6.250 | 4.787 | 1.0638 | 940.03 |
+| 20_small_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.520528 | 6.711 | 4.937 | 1.0971 | 911.48 |
+| 20_small_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2395 | 0.8080 | 0.3695 | 0.3308 | 0.8285 | 0.520528 | 5.993 | 4.596 | 1.0214 | 979.04 |
+| 20_small_unseen | Magellan-style Random Forest | 42 | 0.3514 | 0.7260 | 0.4736 | 0.5109 | 0.8819 | 0.406821 | 319.843 | 217.000 | 48.2222 | 20.74 |
+| 20_small_unseen | Magellan-style Random Forest | 123 | 0.3854 | 0.7200 | 0.5021 | 0.5177 | 0.8842 | 0.429155 | 321.157 | 216.870 | 48.1934 | 20.75 |
+| 20_small_unseen | Magellan-style Random Forest | 2026 | 0.2961 | 0.8380 | 0.4376 | 0.5075 | 0.8835 | 0.332323 | 321.596 | 217.316 | 48.2924 | 20.71 |
+| 20_small_unseen | XGBoost | 42 | 0.3559 | 0.7480 | 0.4823 | 0.5344 | 0.8829 | 0.603143 | 316.624 | 217.107 | 48.2459 | 20.73 |
+| 20_small_unseen | XGBoost | 123 | 0.3462 | 0.7000 | 0.4633 | 0.5141 | 0.8761 | 0.601325 | 317.866 | 216.481 | 48.1070 | 20.79 |
+| 20_small_unseen | XGBoost | 2026 | 0.3615 | 0.6840 | 0.4730 | 0.4953 | 0.8744 | 0.567049 | 317.501 | 216.658 | 48.1462 | 20.77 |
+| 50_large_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.683812 | 3.711 | 0.637 | 0.1415 | 7068.12 |
+| 50_large_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.683812 | 3.603 | 0.648 | 0.1440 | 6945.19 |
+| 50_large_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2273 | 0.5560 | 0.3227 | 0.2234 | 0.7454 | 0.683812 | 3.429 | 0.669 | 0.1487 | 6724.25 |
+| 50_large_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.580132 | 25.579 | 4.771 | 1.0603 | 943.16 |
+| 50_large_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.580132 | 24.862 | 4.915 | 1.0922 | 915.55 |
+| 50_large_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2586 | 0.6480 | 0.3697 | 0.2642 | 0.8039 | 0.580132 | 23.868 | 5.171 | 1.1492 | 870.18 |
+| 50_large_unseen | Magellan-style Random Forest | 42 | 0.4442 | 0.4860 | 0.4642 | 0.4430 | 0.8671 | 0.648570 | 1067.521 | 252.464 | 56.1030 | 17.82 |
+| 50_large_unseen | Magellan-style Random Forest | 123 | 0.4083 | 0.5120 | 0.4543 | 0.4345 | 0.8608 | 0.606112 | 1071.141 | 252.337 | 56.0749 | 17.83 |
+| 50_large_unseen | Magellan-style Random Forest | 2026 | 0.4192 | 0.5140 | 0.4618 | 0.4439 | 0.8673 | 0.622509 | 1070.876 | 252.443 | 56.0985 | 17.83 |
+| 50_large_unseen | XGBoost | 42 | 0.4377 | 0.5620 | 0.4921 | 0.4858 | 0.8761 | 0.661035 | 1048.198 | 252.897 | 56.1993 | 17.79 |
+| 50_large_unseen | XGBoost | 123 | 0.4501 | 0.5320 | 0.4876 | 0.4857 | 0.8754 | 0.681087 | 1052.328 | 252.599 | 56.1330 | 17.81 |
+| 50_large_unseen | XGBoost | 2026 | 0.4821 | 0.4840 | 0.4830 | 0.4856 | 0.8749 | 0.706051 | 1053.783 | 251.931 | 55.9846 | 17.86 |
+| 50_medium_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.673255 | 1.747 | 0.702 | 0.1561 | 6407.73 |
+| 50_medium_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.673255 | 1.852 | 0.810 | 0.1800 | 5554.65 |
+| 50_medium_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2163 | 0.5680 | 0.3133 | 0.2213 | 0.7418 | 0.673255 | 1.827 | 0.786 | 0.1746 | 5726.30 |
+| 50_medium_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.588377 | 11.900 | 5.429 | 1.2064 | 828.91 |
+| 50_medium_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.588377 | 13.602 | 6.111 | 1.3579 | 736.41 |
+| 50_medium_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2529 | 0.6480 | 0.3638 | 0.2658 | 0.8035 | 0.588377 | 13.306 | 6.319 | 1.4041 | 712.18 |
+| 50_medium_unseen | Magellan-style Random Forest | 42 | 0.3866 | 0.6100 | 0.4732 | 0.4452 | 0.8714 | 0.452948 | 470.136 | 294.319 | 65.4043 | 15.29 |
+| 50_medium_unseen | Magellan-style Random Forest | 123 | 0.3938 | 0.6080 | 0.4780 | 0.4407 | 0.8704 | 0.457765 | 474.224 | 293.343 | 65.1874 | 15.34 |
+| 50_medium_unseen | Magellan-style Random Forest | 2026 | 0.3645 | 0.6480 | 0.4665 | 0.4449 | 0.8687 | 0.421937 | 475.357 | 295.646 | 65.6992 | 15.22 |
+| 50_medium_unseen | XGBoost | 42 | 0.4075 | 0.5680 | 0.4745 | 0.4632 | 0.8688 | 0.634622 | 463.357 | 295.846 | 65.7436 | 15.21 |
+| 50_medium_unseen | XGBoost | 123 | 0.4048 | 0.5780 | 0.4761 | 0.4643 | 0.8686 | 0.635660 | 465.439 | 293.967 | 65.3260 | 15.31 |
+| 50_medium_unseen | XGBoost | 2026 | 0.3606 | 0.6440 | 0.4623 | 0.4639 | 0.8672 | 0.575137 | 465.409 | 295.861 | 65.7469 | 15.21 |
+| 50_small_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.579179 | 1.081 | 0.858 | 0.1907 | 5244.66 |
+| 50_small_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.579179 | 1.127 | 0.823 | 0.1829 | 5466.20 |
+| 50_small_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.2069 | 0.7300 | 0.3224 | 0.2295 | 0.7469 | 0.579179 | 1.129 | 0.843 | 0.1873 | 5337.80 |
+| 50_small_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.490486 | 6.387 | 6.168 | 1.3706 | 729.63 |
+| 50_small_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.490486 | 6.803 | 5.807 | 1.2904 | 774.98 |
+| 50_small_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2194 | 0.8540 | 0.3491 | 0.2723 | 0.8041 | 0.490486 | 7.117 | 5.914 | 1.3142 | 760.91 |
+| 50_small_unseen | Magellan-style Random Forest | 42 | 0.2863 | 0.7620 | 0.4162 | 0.4082 | 0.8609 | 0.368170 | 365.816 | 402.915 | 89.5366 | 11.17 |
+| 50_small_unseen | Magellan-style Random Forest | 123 | 0.3039 | 0.7300 | 0.4292 | 0.4146 | 0.8611 | 0.392574 | 366.851 | 401.384 | 89.1964 | 11.21 |
+| 50_small_unseen | Magellan-style Random Forest | 2026 | 0.2829 | 0.7700 | 0.4138 | 0.4108 | 0.8603 | 0.355050 | 368.519 | 404.192 | 89.8204 | 11.13 |
+| 50_small_unseen | XGBoost | 42 | 0.3373 | 0.6880 | 0.4526 | 0.4466 | 0.8637 | 0.620270 | 362.988 | 404.369 | 89.8598 | 11.13 |
+| 50_small_unseen | XGBoost | 123 | 0.3130 | 0.7300 | 0.4382 | 0.4574 | 0.8641 | 0.573685 | 362.419 | 400.905 | 89.0900 | 11.22 |
+| 50_small_unseen | XGBoost | 2026 | 0.2658 | 0.7320 | 0.3900 | 0.4219 | 0.8499 | 0.467059 | 364.144 | 403.026 | 89.5614 | 11.17 |
+| 80_large_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.597871 | 3.050 | 0.498 | 0.1107 | 9036.07 |
+| 80_large_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.597871 | 3.229 | 0.594 | 0.1321 | 7572.63 |
+| 80_large_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.1935 | 0.5700 | 0.2889 | 0.1801 | 0.6977 | 0.597871 | 3.158 | 0.576 | 0.1280 | 7813.72 |
+| 80_large_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.505589 | 20.054 | 4.646 | 1.0325 | 968.52 |
+| 80_large_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.505589 | 24.083 | 4.105 | 0.9121 | 1096.31 |
+| 80_large_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2191 | 0.6520 | 0.3280 | 0.2213 | 0.7641 | 0.505589 | 21.135 | 3.972 | 0.8826 | 1132.96 |
+| 80_large_unseen | Magellan-style Random Forest | 42 | 0.3580 | 0.5120 | 0.4214 | 0.3633 | 0.8403 | 0.563333 | 850.300 | 224.559 | 49.9020 | 20.04 |
+| 80_large_unseen | Magellan-style Random Forest | 123 | 0.3494 | 0.5640 | 0.4315 | 0.3779 | 0.8465 | 0.554081 | 828.061 | 229.021 | 50.8935 | 19.65 |
+| 80_large_unseen | Magellan-style Random Forest | 2026 | 0.3672 | 0.5640 | 0.4448 | 0.3741 | 0.8458 | 0.567424 | 846.143 | 227.951 | 50.6559 | 19.74 |
+| 80_large_unseen | XGBoost | 42 | 0.3569 | 0.5560 | 0.4347 | 0.3960 | 0.8513 | 0.603326 | 826.313 | 229.070 | 50.9044 | 19.64 |
+| 80_large_unseen | XGBoost | 123 | 0.3516 | 0.5400 | 0.4259 | 0.4000 | 0.8520 | 0.607009 | 820.365 | 228.762 | 50.8361 | 19.67 |
+| 80_large_unseen | XGBoost | 2026 | 0.3688 | 0.5060 | 0.4266 | 0.3947 | 0.8508 | 0.630213 | 796.146 | 225.610 | 50.1356 | 19.95 |
+| 80_medium_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.483710 | 1.911 | 0.860 | 0.1912 | 5230.24 |
+| 80_medium_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.483710 | 2.012 | 0.913 | 0.2030 | 4926.99 |
+| 80_medium_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.1855 | 0.7160 | 0.2947 | 0.1903 | 0.7129 | 0.483710 | 1.819 | 0.947 | 0.2104 | 4753.89 |
+| 80_medium_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.406138 | 12.935 | 6.310 | 1.4022 | 713.14 |
+| 80_medium_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.406138 | 13.776 | 6.715 | 1.4922 | 670.13 |
+| 80_medium_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.2067 | 0.8500 | 0.3326 | 0.2230 | 0.7684 | 0.406138 | 12.525 | 7.402 | 1.6450 | 607.90 |
+| 80_medium_unseen | Magellan-style Random Forest | 42 | 0.2878 | 0.6620 | 0.4012 | 0.3827 | 0.8367 | 0.385419 | 505.086 | 428.170 | 95.1489 | 10.51 |
+| 80_medium_unseen | Magellan-style Random Forest | 123 | 0.2954 | 0.6280 | 0.4018 | 0.3839 | 0.8363 | 0.403947 | 509.786 | 425.194 | 94.4875 | 10.58 |
+| 80_medium_unseen | Magellan-style Random Forest | 2026 | 0.2881 | 0.6460 | 0.3985 | 0.3871 | 0.8359 | 0.390094 | 508.845 | 425.428 | 94.5396 | 10.58 |
+| 80_medium_unseen | XGBoost | 42 | 0.3247 | 0.5760 | 0.4153 | 0.3929 | 0.8417 | 0.591417 | 498.104 | 427.781 | 95.0625 | 10.52 |
+| 80_medium_unseen | XGBoost | 123 | 0.3302 | 0.5600 | 0.4154 | 0.3938 | 0.8434 | 0.599504 | 500.306 | 425.124 | 94.4720 | 10.59 |
+| 80_medium_unseen | XGBoost | 2026 | 0.3223 | 0.6060 | 0.4208 | 0.3939 | 0.8442 | 0.577328 | 500.774 | 426.004 | 94.6675 | 10.56 |
+| 80_small_unseen | Word-only TF-IDF + Logistic Regression | 42 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.327279 | 0.921 | 0.819 | 0.1819 | 5496.47 |
+| 80_small_unseen | Word-only TF-IDF + Logistic Regression | 123 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.327279 | 0.938 | 0.805 | 0.1788 | 5592.50 |
+| 80_small_unseen | Word-only TF-IDF + Logistic Regression | 2026 | 0.1745 | 0.8880 | 0.2917 | 0.1941 | 0.7151 | 0.327279 | 0.938 | 0.821 | 0.1825 | 5479.09 |
+| 80_small_unseen | Character-only TF-IDF + Logistic Regression | 42 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.337785 | 6.095 | 6.168 | 1.3708 | 729.52 |
+| 80_small_unseen | Character-only TF-IDF + Logistic Regression | 123 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.337785 | 6.257 | 6.091 | 1.3535 | 738.82 |
+| 80_small_unseen | Character-only TF-IDF + Logistic Regression | 2026 | 0.1853 | 0.9660 | 0.3110 | 0.2249 | 0.7697 | 0.337785 | 6.376 | 6.137 | 1.3639 | 733.21 |
+| 80_small_unseen | Magellan-style Random Forest | 42 | 0.2514 | 0.6980 | 0.3697 | 0.3228 | 0.8169 | 0.384735 | 207.422 | 376.525 | 83.6723 | 11.95 |
+| 80_small_unseen | Magellan-style Random Forest | 123 | 0.2712 | 0.6520 | 0.3831 | 0.3252 | 0.8188 | 0.408039 | 208.173 | 375.846 | 83.5213 | 11.97 |
+| 80_small_unseen | Magellan-style Random Forest | 2026 | 0.2577 | 0.7160 | 0.3790 | 0.3167 | 0.8180 | 0.379110 | 207.903 | 376.926 | 83.7613 | 11.94 |
+| 80_small_unseen | XGBoost | 42 | 0.2395 | 0.7440 | 0.3624 | 0.3262 | 0.8120 | 0.438775 | 204.309 | 374.982 | 83.3293 | 12.00 |
+| 80_small_unseen | XGBoost | 123 | 0.2209 | 0.8420 | 0.3500 | 0.3286 | 0.8159 | 0.323339 | 204.997 | 375.283 | 83.3961 | 11.99 |
+| 80_small_unseen | XGBoost | 2026 | 0.2397 | 0.8180 | 0.3708 | 0.3319 | 0.8180 | 0.388495 | 204.484 | 375.907 | 83.5348 | 11.97 |
 
-## Independent artifact audit
+## Official source archives and provenance limitation
 
-All nine per-cell artifacts were independently audited by Account 1. Each ZIP passed GitHub artifact SHA-256 and ZIP CRC verification, duplicate and unsafe-member checks, exact 216-member/215-payload inventory, canonical manifest self-digest checks, per-file size/hash checks, run/result/progress identity, source and split provenance pins, approved model/seed/rule inventory, 16 prediction bundles, ordered pair/label consistency, threshold validation and test-prediction consistency, and recomputation of held-out confusion metrics, F1, AP and ROC-AUC. Manifest `artifact_signature` is a canonical SHA-256 self-digest, not a cryptographic signature.
+The official [WDC Products benchmark download page](https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html) links the pairwise archive ZIPs at the following Mannheim URLs:
 
-| Cell | Artifact ID | ZIP bytes | ZIP SHA-256 | Status |
-|---|---:|---:|---|---|
-| 20_small_unseen | 16284015614 | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` | PASS |
-| 20_medium_unseen | 16283319000 | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` | PASS |
-| 20_large_unseen | 16292867942 | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` | PASS |
-| 50_small_unseen | 16289254282 | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` | PASS |
-| 50_medium_unseen | 16291804230 | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` | PASS |
-| 50_large_unseen | 16304121793 | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` | PASS |
-| 80_small_unseen | 16299090953 | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` | PASS |
-| 80_medium_unseen | 16303595902 | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` | PASS |
-| 80_large_unseen | 16309785189 | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` | PASS |
+- [20pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip)
+- [50pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip)
+- [80pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip)
 
-## Source and partition provenance
+I attempted a direct byte download of the official 20pair archive in this environment; the retrieval failed before source bytes were available. Therefore the three original WDC archive ZIPs were **not** independently re-downloaded and rehashed in this closeout. Their recorded SHA-256 hashes, sizes and archive identity agree with the independently inspected PR #7 source-integrity artifact and with every relevant cell artifact. This is cross-artifact provenance agreement, not a second publisher-byte verification. The official download page does not publish upstream archive checksums.
 
-Source reference: WDC source-integrity investigation workflow `48144220917`, artifact `16207807777` (`wdc-pairwise-investigation-40`), SHA-256 `ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc`. Archive pins are 20pair 20,500,888 bytes / `7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25`; 50pair 22,112,083 bytes / `57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d`; 80pair 21,985,075 bytes / `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`.
+The independent partition reference is workflow run `48144220917`, source revision `3538db4142fac2c71fcfabb170b5330c766ee375`, artifact `16207807777` (`wdc-pairwise-investigation-40`), size `21,342,847` bytes, SHA-256 `ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc` (ZIP CRC passed). Its nine unseen partition records match the cell artifacts' exact source paths, row counts and SHA-256 digests. The same source investigation identifies 18 seen/half-seen configurations as integrity-blocked due offer/pair overlap; they remain unscored and unmodified.
 
-**Provenance limitation:** the original source archive ZIP bytes were not independently re-downloaded and rehashed during this cell artifact audit. The archive digests and byte sizes are cross-checked to the separate source-integrity artifact and each cell’s pinned provenance; they are provenance digests, not publisher-authenticated signatures.
+## Scientific design and limitations
 
-## Interpretation and limitations
+- Nine eligible unseen configurations only: 20%, 50%, 80% corner-case levels × small, medium, large development sizes.
+- Exactly three seeds: 42, 123, 2026.
+- Learned baselines: separate word-only TF-IDF + Logistic Regression, character-only TF-IDF + Logistic Regression, Magellan-style Random Forest and XGBoost.
+- Exact-match rules: brand, brand-and-title, model-number and title.
+- Predictive feature allow-list: brand, title and description. Offer IDs, pair IDs, labels, price/currency, source/split metadata and hard-negative indicators are excluded from predictive inputs.
+- Training-only fitting; validation-only selection, early stopping and thresholds; frozen held-out test scoring.
+- No retraining, threshold retuning, partition changes, filtering or synthetic data in this closeout. The canonical completed artifacts are inspected only.
+- Three seeds give descriptive run variability, not a basis for significance claims.
+- WDC labels are generated from identifier clustering and should be interpreted within the benchmark's known label-noise context; the published WDC description reports manual-review noise estimates. See the official benchmark paper/page for context.
 
-The scorecard is descriptive. Learned model results show development-size and model-family differences, but the shared paired test populations and only three seeds prevent independent-sample or significance interpretations. Exact rules are deterministic baselines. Thresholds and model selection are validation-only; test metrics are final descriptive evaluation, not tuning objectives. The 18 seen/half-seen configurations remain blocked because of original source overlap. No scores are reported for them, and no source data was filtered or relabelled to make them eligible.
+## Baseline usefulness and operational recommendation
 
-## Reproduction and evidence files
+- **Word-only TF-IDF + Logistic Regression:** retain as the fastest, transparent lexical reference and a sensible first-pass comparator. It is not a safe automatic matcher: its test precision and hard-negative false-positive burden make thresholded matches unsuitable as unattended merge decisions.
+- **Character-only TF-IDF + Logistic Regression:** retain as a complementary text baseline for token spelling, formatting and character-level variants. Its stronger lexical discrimination comes with higher inference cost than word-only TF-IDF, and its errors still require review.
+- **Magellan-style Random Forest:** useful as an offline structured-feature benchmark and potential second-stage rescoring candidate where latency is less constrained. Its higher discrimination than TF-IDF is offset by substantially heavier fitting and inference and by residual false positives/false negatives.
+- **XGBoost:** useful as an offline comparison and diagnostic model for nonlinear interactions in the approved identity-derived features. It is not established as a universal winner; any small metric edge is descriptive across three seeds and paired shared test sets, not a significance result.
+- **Exact-match rules:** preserve as narrow deterministic fallbacks only. Exact title and brand-plus-title are too restrictive on these unseen pairs; brand and model-number rules show limited recall despite some useful precision. They should not be used alone as broad entity-resolution policies.
 
-Use the canonical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515). The aggregate artifact `16307568445` contains the detailed generated report, matrix manifest, and separate JSON outputs for exact rules, word TF-IDF, character TF-IDF, Magellan Random Forest and XGBoost. The aggregate reports 9/9 selected variants, no missing/invalid variants, and `full_matrix_complete=false` for the 27-cell definition.
+**Recommendation:** keep the text models as reproducible fast baselines, use the tree models only for offline comparison or controlled candidate rescoring, and retain human review plus separately validated decision policies for any downstream action. Do not promote any model to automatic matching or automatic entity merge.
+
+## Generated nine-cell report
+
+The scorecard below is included verbatim from the `CLASSICAL_UNSEEN_RESULTS.md` generated inside aggregate artifact `16307568445`. It includes the full per-cell scorecards, timing and throughput, partition provenance, hard-negative versus random-negative diagnostics, representative actual held-out error examples and protocol notes.
+
+---
+
+# Classical WDC Products pairwise baseline results
+
+- Matrix signature: 65c4ad6e2a08e73462ace5954c7f97c3a959a8511cfb8555d8800f2827d7eac0
+- Run scope: evaluation-mode subset
+- Evaluation modes executed: unseen
+- Selected configurations completed: 9 / 9
+- Official full-matrix configurations: 27
+- Full 27-cell matrix completed: no
+- Random seeds: 42, 123, 2026
+- Test partitions are scored only after all learned-model selection and thresholds are frozen.
+
+This is an explicitly scoped subset experiment, not completion of the 27-cell matrix.
+The full matrix definition remains 3 corner-case proportions × 3 development sizes × 3 evaluation modes.
+
+## Why unseen mode was selected
+
+Only the nine unseen configurations are included. The independent WDC data-quality assessment found all nine unseen partitions pass cross-split offer/pair disjointness. The nine seen and nine half-seen configurations contain cross-partition overlaps. Those 18 cells are excluded; no records are filtered, reassigned or regenerated.
+For each selected cell, unseen entity membership is revalidated against train plus validation. Pairwise row integrity and all train/validation/test overlap checks are repeated before fitting.
+
+## Held-out test comparison
+
+| Variant | Baseline | N | Positive / negative support | Predicted positive / negative | TN / FP / FN / TP | Precision | Recall | F1 | PR-AUC (AP) | ROC-AUC | FPR | FNR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 20_large_unseen | exact:brand | 4500 | 500 / 4000 | 263 / 4237 | 3792 / 208 / 445 / 55 | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 | 0.0520 | 0.8900 |
+| 20_large_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_large_unseen | exact:model_number | 4500 | 500 / 4000 | 94 / 4406 | 3975 / 25 / 431 / 69 | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 | 0.0063 | 0.8620 |
+| 20_large_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_large_unseen | character_tfidf | 4500 | 500 / 4000 | 926.0000 ± 0.0000 / 3574.0000 ± 0.0000 | 3353.0000 ± 0.0000 / 647.0000 ± 0.0000 / 221.0000 ± 0.0000 / 279.0000 ± 0.0000 | 0.3013 ± 0.0000 | 0.5580 ± 0.0000 | 0.3913 ± 0.0000 | 0.3375 ± 0.0000 | 0.8302 ± 0.0000 | 0.1618 ± 0.0000 | 0.4420 ± 0.0000 |
+| 20_large_unseen | magellan_random_forest | 4500 | 500 / 4000 | 568.6667 ± 43.0039 / 3931.3333 ± 43.0039 | 3707.0000 ± 30.1164 / 293.0000 ± 30.1164 / 224.3333 ± 14.5717 / 275.6667 ± 14.5717 | 0.4854 ± 0.0158 | 0.5513 ± 0.0291 | 0.5158 ± 0.0117 | 0.5521 ± 0.0112 | 0.8939 ± 0.0021 | 0.0732 ± 0.0075 | 0.4487 ± 0.0291 |
+| 20_large_unseen | word_tfidf | 4500 | 500 / 4000 | 1168.0000 ± 0.0000 / 3332.0000 ± 0.0000 | 3126.0000 ± 0.0000 / 874.0000 ± 0.0000 / 206.0000 ± 0.0000 / 294.0000 ± 0.0000 | 0.2517 ± 0.0000 | 0.5880 ± 0.0000 | 0.3525 ± 0.0000 | 0.2737 ± 0.0000 | 0.7855 ± 0.0000 | 0.2185 ± 0.0000 | 0.4120 ± 0.0000 |
+| 20_large_unseen | xgboost | 4500 | 500 / 4000 | 574.0000 ± 73.6682 / 3926.0000 ± 73.6682 | 3720.6667 ± 49.2172 / 279.3333 ± 49.2172 / 205.3333 ± 24.5832 / 294.6667 ± 24.5832 | 0.5154 ± 0.0245 | 0.5893 ± 0.0492 | 0.5483 ± 0.0093 | 0.5758 ± 0.0063 | 0.8987 ± 0.0004 | 0.0698 ± 0.0123 | 0.4107 ± 0.0492 |
+| 20_medium_unseen | exact:brand | 4500 | 500 / 4000 | 263 / 4237 | 3792 / 208 / 445 / 55 | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 | 0.0520 | 0.8900 |
+| 20_medium_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_medium_unseen | exact:model_number | 4500 | 500 / 4000 | 94 / 4406 | 3975 / 25 / 431 / 69 | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 | 0.0063 | 0.8620 |
+| 20_medium_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_medium_unseen | character_tfidf | 4500 | 500 / 4000 | 1100.0000 ± 0.0000 / 3400.0000 ± 0.0000 | 3215.0000 ± 0.0000 / 785.0000 ± 0.0000 / 185.0000 ± 0.0000 / 315.0000 ± 0.0000 | 0.2864 ± 0.0000 | 0.6300 ± 0.0000 | 0.3937 ± 0.0000 | 0.3316 ± 0.0000 | 0.8259 ± 0.0000 | 0.1963 ± 0.0000 | 0.3700 ± 0.0000 |
+| 20_medium_unseen | magellan_random_forest | 4500 | 500 / 4000 | 580.6667 ± 35.9212 / 3919.3333 ± 35.9212 | 3697.6667 ± 27.4651 / 302.3333 ± 27.4651 / 221.6667 ± 9.5044 / 278.3333 ± 9.5044 | 0.4799 ± 0.0156 | 0.5567 ± 0.0190 | 0.5151 ± 0.0072 | 0.5469 ± 0.0103 | 0.8905 ± 0.0026 | 0.0756 ± 0.0069 | 0.4433 ± 0.0190 |
+| 20_medium_unseen | word_tfidf | 4500 | 500 / 4000 | 1217.0000 ± 0.0000 / 3283.0000 ± 0.0000 | 3088.0000 ± 0.0000 / 912.0000 ± 0.0000 / 195.0000 ± 0.0000 / 305.0000 ± 0.0000 | 0.2506 ± 0.0000 | 0.6100 ± 0.0000 | 0.3553 ± 0.0000 | 0.2694 ± 0.0000 | 0.7779 ± 0.0000 | 0.2280 ± 0.0000 | 0.3900 ± 0.0000 |
+| 20_medium_unseen | xgboost | 4500 | 500 / 4000 | 761.3333 ± 97.2077 / 3738.6667 ± 97.2077 | 3561.3333 ± 86.4311 / 438.6667 ± 86.4311 / 177.3333 ± 12.8970 / 322.6667 ± 12.8970 | 0.4275 ± 0.0442 | 0.6453 ± 0.0258 | 0.5128 ± 0.0256 | 0.5438 ± 0.0267 | 0.8877 ± 0.0055 | 0.1097 ± 0.0216 | 0.3547 ± 0.0258 |
+| 20_small_unseen | exact:brand | 4500 | 500 / 4000 | 263 / 4237 | 3792 / 208 / 445 / 55 | 0.2091 | 0.1100 | 0.1442 | 0.1219 | 0.5290 | 0.0520 | 0.8900 |
+| 20_small_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_small_unseen | exact:model_number | 4500 | 500 / 4000 | 94 / 4406 | 3975 / 25 / 431 / 69 | 0.7340 | 0.1380 | 0.2323 | 0.1971 | 0.5659 | 0.0063 | 0.8620 |
+| 20_small_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 20_small_unseen | character_tfidf | 4500 | 500 / 4000 | 1687.0000 ± 0.0000 / 2813.0000 ± 0.0000 | 2717.0000 ± 0.0000 / 1283.0000 ± 0.0000 / 96.0000 ± 0.0000 / 404.0000 ± 0.0000 | 0.2395 ± 0.0000 | 0.8080 ± 0.0000 | 0.3695 ± 0.0000 | 0.3308 ± 0.0000 | 0.8285 ± 0.0000 | 0.3207 ± 0.0000 | 0.1920 ± 0.0000 |
+| 20_small_unseen | magellan_random_forest | 4500 | 500 / 4000 | 1127.3333 ± 253.9967 / 3372.6667 ± 253.9967 | 3253.3333 ± 221.1998 / 746.6667 ± 221.1998 / 119.3333 ± 33.2315 / 380.6667 ± 33.2315 | 0.3443 ± 0.0451 | 0.7613 ± 0.0665 | 0.4711 ± 0.0323 | 0.5120 ± 0.0052 | 0.8832 ± 0.0012 | 0.1867 ± 0.0553 | 0.2387 ± 0.0665 |
+| 20_small_unseen | word_tfidf | 4500 | 500 / 4000 | 1715.0000 ± 0.0000 / 2785.0000 ± 0.0000 | 2667.0000 ± 0.0000 / 1333.0000 ± 0.0000 / 118.0000 ± 0.0000 / 382.0000 ± 0.0000 | 0.2227 ± 0.0000 | 0.7640 ± 0.0000 | 0.3449 ± 0.0000 | 0.2674 ± 0.0000 | 0.7824 ± 0.0000 | 0.3332 ± 0.0000 | 0.2360 ± 0.0000 |
+| 20_small_unseen | xgboost | 4500 | 500 / 4000 | 1002.6667 ± 52.9937 / 3497.3333 ± 52.9937 | 3352.6667 ± 38.3710 / 647.3333 ± 38.3710 / 144.6667 ± 16.6533 / 355.3333 ± 16.6533 | 0.3545 ± 0.0078 | 0.7107 ± 0.0333 | 0.4729 ± 0.0095 | 0.5146 ± 0.0196 | 0.8778 ± 0.0045 | 0.1618 ± 0.0096 | 0.2893 ± 0.0333 |
+| 50_large_unseen | exact:brand | 4500 | 500 / 4000 | 247 / 4253 | 3802 / 198 / 451 / 49 | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 | 0.0495 | 0.9020 |
+| 50_large_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_large_unseen | exact:model_number | 4500 | 500 / 4000 | 123 / 4377 | 3938 / 62 / 439 / 61 | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 | 0.0155 | 0.8780 |
+| 50_large_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_large_unseen | character_tfidf | 4500 | 500 / 4000 | 1253.0000 ± 0.0000 / 3247.0000 ± 0.0000 | 3071.0000 ± 0.0000 / 929.0000 ± 0.0000 / 176.0000 ± 0.0000 / 324.0000 ± 0.0000 | 0.2586 ± 0.0000 | 0.6480 ± 0.0000 | 0.3697 ± 0.0000 | 0.2642 ± 0.0000 | 0.8039 ± 0.0000 | 0.2322 ± 0.0000 | 0.3520 ± 0.0000 |
+| 50_large_unseen | magellan_random_forest | 4500 | 500 / 4000 | 595.6667 ± 42.7239 / 3904.3333 ± 42.7239 | 3656.3333 ± 35.1615 / 343.6667 ± 35.1615 / 248.0000 ± 7.8102 / 252.0000 ± 7.8102 | 0.4239 ± 0.0184 | 0.5040 ± 0.0156 | 0.4601 ± 0.0052 | 0.4405 ± 0.0052 | 0.8651 ± 0.0037 | 0.0859 ± 0.0088 | 0.4960 ± 0.0156 |
+| 50_large_unseen | word_tfidf | 4500 | 500 / 4000 | 1223.0000 ± 0.0000 / 3277.0000 ± 0.0000 | 3055.0000 ± 0.0000 / 945.0000 ± 0.0000 / 222.0000 ± 0.0000 / 278.0000 ± 0.0000 | 0.2273 ± 0.0000 | 0.5560 ± 0.0000 | 0.3227 ± 0.0000 | 0.2234 ± 0.0000 | 0.7454 ± 0.0000 | 0.2362 ± 0.0000 | 0.4440 ± 0.0000 |
+| 50_large_unseen | xgboost | 4500 | 500 / 4000 | 578.3333 ± 70.8543 / 3921.6667 ± 70.8543 | 3684.6667 ± 51.1892 / 315.3333 ± 51.1892 / 237.0000 ± 19.6723 / 263.0000 ± 19.6723 | 0.4566 ± 0.0229 | 0.5260 ± 0.0393 | 0.4876 ± 0.0045 | 0.4857 ± 0.0001 | 0.8755 ± 0.0006 | 0.0788 ± 0.0128 | 0.4740 ± 0.0393 |
+| 50_medium_unseen | exact:brand | 4500 | 500 / 4000 | 247 / 4253 | 3802 / 198 / 451 / 49 | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 | 0.0495 | 0.9020 |
+| 50_medium_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_medium_unseen | exact:model_number | 4500 | 500 / 4000 | 123 / 4377 | 3938 / 62 / 439 / 61 | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 | 0.0155 | 0.8780 |
+| 50_medium_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_medium_unseen | character_tfidf | 4500 | 500 / 4000 | 1281.0000 ± 0.0000 / 3219.0000 ± 0.0000 | 3043.0000 ± 0.0000 / 957.0000 ± 0.0000 / 176.0000 ± 0.0000 / 324.0000 ± 0.0000 | 0.2529 ± 0.0000 | 0.6480 ± 0.0000 | 0.3638 ± 0.0000 | 0.2658 ± 0.0000 | 0.8035 ± 0.0000 | 0.2392 ± 0.0000 | 0.3520 ± 0.0000 |
+| 50_medium_unseen | magellan_random_forest | 4500 | 500 / 4000 | 816.6667 ± 63.2166 / 3683.3333 ± 63.2166 | 3494.3333 ± 52.0032 / 505.6667 ± 52.0032 / 189.0000 ± 11.2694 / 311.0000 ± 11.2694 | 0.3816 ± 0.0153 | 0.6220 ± 0.0225 | 0.4726 ± 0.0058 | 0.4436 ± 0.0025 | 0.8701 ± 0.0014 | 0.1264 ± 0.0130 | 0.3780 ± 0.0225 |
+| 50_medium_unseen | word_tfidf | 4500 | 500 / 4000 | 1313.0000 ± 0.0000 / 3187.0000 ± 0.0000 | 2971.0000 ± 0.0000 / 1029.0000 ± 0.0000 / 216.0000 ± 0.0000 / 284.0000 ± 0.0000 | 0.2163 ± 0.0000 | 0.5680 ± 0.0000 | 0.3133 ± 0.0000 | 0.2213 ± 0.0000 | 0.7418 ± 0.0000 | 0.2572 ± 0.0000 | 0.4320 ± 0.0000 |
+| 50_medium_unseen | xgboost | 4500 | 500 / 4000 | 768.0000 ± 108.5864 / 3732.0000 ± 108.5864 | 3530.3333 ± 87.9621 / 469.6667 ± 87.9621 / 201.6667 ± 20.6478 / 298.3333 ± 20.6478 | 0.3909 ± 0.0263 | 0.5967 ± 0.0413 | 0.4710 ± 0.0076 | 0.4638 ± 0.0006 | 0.8682 ± 0.0009 | 0.1174 ± 0.0220 | 0.4033 ± 0.0413 |
+| 50_small_unseen | exact:brand | 4500 | 500 / 4000 | 247 / 4253 | 3802 / 198 / 451 / 49 | 0.1984 | 0.0980 | 0.1312 | 0.1197 | 0.5242 | 0.0495 | 0.9020 |
+| 50_small_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_small_unseen | exact:model_number | 4500 | 500 / 4000 | 123 / 4377 | 3938 / 62 / 439 / 61 | 0.4959 | 0.1220 | 0.1958 | 0.1581 | 0.5533 | 0.0155 | 0.8780 |
+| 50_small_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 50_small_unseen | character_tfidf | 4500 | 500 / 4000 | 1946.0000 ± 0.0000 / 2554.0000 ± 0.0000 | 2481.0000 ± 0.0000 / 1519.0000 ± 0.0000 / 73.0000 ± 0.0000 / 427.0000 ± 0.0000 | 0.2194 ± 0.0000 | 0.8540 ± 0.0000 | 0.3491 ± 0.0000 | 0.2723 ± 0.0000 | 0.8041 ± 0.0000 | 0.3797 ± 0.0000 | 0.1460 ± 0.0000 |
+| 50_small_unseen | magellan_random_forest | 4500 | 500 / 4000 | 1297.6667 ± 85.0490 / 3202.3333 ± 85.0490 | 3079.3333 ± 74.4670 / 920.6667 ± 74.4670 / 123.0000 ± 10.5830 / 377.0000 ± 10.5830 | 0.2910 ± 0.0113 | 0.7540 ± 0.0212 | 0.4197 ± 0.0083 | 0.4112 ± 0.0032 | 0.8608 ± 0.0004 | 0.2302 ± 0.0186 | 0.2460 ± 0.0212 |
+| 50_small_unseen | word_tfidf | 4500 | 500 / 4000 | 1764.0000 ± 0.0000 / 2736.0000 ± 0.0000 | 2601.0000 ± 0.0000 / 1399.0000 ± 0.0000 / 135.0000 ± 0.0000 / 365.0000 ± 0.0000 | 0.2069 ± 0.0000 | 0.7300 ± 0.0000 | 0.3224 ± 0.0000 | 0.2295 ± 0.0000 | 0.7469 ± 0.0000 | 0.3498 ± 0.0000 | 0.2700 ± 0.0000 |
+| 50_small_unseen | xgboost | 4500 | 500 / 4000 | 1187.6667 ± 179.4835 / 3312.3333 ± 179.4835 | 3170.6667 ± 169.2877 / 829.3333 ± 169.2877 / 141.6667 ± 12.4231 / 358.3333 ± 12.4231 | 0.3054 ± 0.0363 | 0.7167 ± 0.0248 | 0.4269 ± 0.0328 | 0.4420 ± 0.0182 | 0.8592 ± 0.0081 | 0.2073 ± 0.0423 | 0.2833 ± 0.0248 |
+| 80_large_unseen | exact:brand | 4500 | 500 / 4000 | 250 / 4250 | 3797 / 203 / 453 / 47 | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 | 0.0508 | 0.9060 |
+| 80_large_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_large_unseen | exact:model_number | 4500 | 500 / 4000 | 131 / 4369 | 3915 / 85 / 454 / 46 | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 | 0.0213 | 0.9080 |
+| 80_large_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_large_unseen | character_tfidf | 4500 | 500 / 4000 | 1488.0000 ± 0.0000 / 3012.0000 ± 0.0000 | 2838.0000 ± 0.0000 / 1162.0000 ± 0.0000 / 174.0000 ± 0.0000 / 326.0000 ± 0.0000 | 0.2191 ± 0.0000 | 0.6520 ± 0.0000 | 0.3280 ± 0.0000 | 0.2213 ± 0.0000 | 0.7641 ± 0.0000 | 0.2905 ± 0.0000 | 0.3480 ± 0.0000 |
+| 80_large_unseen | magellan_random_forest | 4500 | 500 / 4000 | 763.3333 ± 46.1772 / 3736.6667 ± 46.1772 | 3510.0000 ± 33.1813 / 490.0000 ± 33.1813 / 226.6667 ± 15.0111 / 273.3333 ± 15.0111 | 0.3582 ± 0.0089 | 0.5467 ± 0.0300 | 0.4326 ± 0.0117 | 0.3718 ± 0.0076 | 0.8442 ± 0.0034 | 0.1225 ± 0.0083 | 0.4533 ± 0.0300 |
+| 80_large_unseen | word_tfidf | 4500 | 500 / 4000 | 1473.0000 ± 0.0000 / 3027.0000 ± 0.0000 | 2812.0000 ± 0.0000 / 1188.0000 ± 0.0000 / 215.0000 ± 0.0000 / 285.0000 ± 0.0000 | 0.1935 ± 0.0000 | 0.5700 ± 0.0000 | 0.2889 ± 0.0000 | 0.1801 ± 0.0000 | 0.6977 ± 0.0000 | 0.2970 ± 0.0000 | 0.4300 ± 0.0000 |
+| 80_large_unseen | xgboost | 4500 | 500 / 4000 | 744.3333 ± 50.8167 / 3755.6667 ± 50.8167 | 3522.6667 ± 38.4231 / 477.3333 ± 38.4231 / 233.0000 ± 12.7671 / 267.0000 ± 12.7671 | 0.3591 ± 0.0088 | 0.5340 ± 0.0255 | 0.4291 ± 0.0049 | 0.3969 ± 0.0028 | 0.8514 ± 0.0006 | 0.1193 ± 0.0096 | 0.4660 ± 0.0255 |
+| 80_medium_unseen | exact:brand | 4500 | 500 / 4000 | 250 / 4250 | 3797 / 203 / 453 / 47 | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 | 0.0508 | 0.9060 |
+| 80_medium_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_medium_unseen | exact:model_number | 4500 | 500 / 4000 | 131 / 4369 | 3915 / 85 / 454 / 46 | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 | 0.0213 | 0.9080 |
+| 80_medium_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_medium_unseen | character_tfidf | 4500 | 500 / 4000 | 2056.0000 ± 0.0000 / 2444.0000 ± 0.0000 | 2369.0000 ± 0.0000 / 1631.0000 ± 0.0000 / 75.0000 ± 0.0000 / 425.0000 ± 0.0000 | 0.2067 ± 0.0000 | 0.8500 ± 0.0000 | 0.3326 ± 0.0000 | 0.2230 ± 0.0000 | 0.7684 ± 0.0000 | 0.4078 ± 0.0000 | 0.1500 ± 0.0000 |
+| 80_medium_unseen | magellan_random_forest | 4500 | 500 / 4000 | 1111.3333 ± 44.2982 / 3388.6667 ± 44.2982 | 3211.3333 ± 35.9212 / 788.6667 ± 35.9212 / 177.3333 ± 8.5049 / 322.6667 ± 8.5049 | 0.2905 ± 0.0043 | 0.6453 ± 0.0170 | 0.4005 ± 0.0017 | 0.3846 ± 0.0023 | 0.8363 ± 0.0004 | 0.1972 ± 0.0090 | 0.3547 ± 0.0170 |
+| 80_medium_unseen | word_tfidf | 4500 | 500 / 4000 | 1930.0000 ± 0.0000 / 2570.0000 ± 0.0000 | 2428.0000 ± 0.0000 / 1572.0000 ± 0.0000 / 142.0000 ± 0.0000 / 358.0000 ± 0.0000 | 0.1855 ± 0.0000 | 0.7160 ± 0.0000 | 0.2947 ± 0.0000 | 0.1903 ± 0.0000 | 0.7129 ± 0.0000 | 0.3930 ± 0.0000 | 0.2840 ± 0.0000 |
+| 80_medium_unseen | xgboost | 4500 | 500 / 4000 | 891.6667 ± 46.1772 / 3608.3333 ± 46.1772 | 3398.6667 ± 34.5591 / 601.3333 ± 34.5591 / 209.6667 ± 11.6762 / 290.3333 ± 11.6762 | 0.3257 ± 0.0040 | 0.5807 ± 0.0234 | 0.4172 ± 0.0032 | 0.3935 ± 0.0006 | 0.8431 ± 0.0013 | 0.1503 ± 0.0086 | 0.4193 ± 0.0234 |
+| 80_small_unseen | exact:brand | 4500 | 500 / 4000 | 250 / 4250 | 3797 / 203 / 453 / 47 | 0.1880 | 0.0940 | 0.1253 | 0.1183 | 0.5216 | 0.0508 | 0.9060 |
+| 80_small_unseen | exact:brand_and_title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_small_unseen | exact:model_number | 4500 | 500 / 4000 | 131 / 4369 | 3915 / 85 / 454 / 46 | 0.3511 | 0.0920 | 0.1458 | 0.1332 | 0.5354 | 0.0213 | 0.9080 |
+| 80_small_unseen | exact:title | 4500 | 500 / 4000 | 0 / 4500 | 4000 / 0 / 500 / 0 | 0.0000 | 0.0000 | 0.0000 | 0.1111 | 0.5000 | 0.0000 | 1.0000 |
+| 80_small_unseen | character_tfidf | 4500 | 500 / 4000 | 2606.0000 ± 0.0000 / 1894.0000 ± 0.0000 | 1877.0000 ± 0.0000 / 2123.0000 ± 0.0000 / 17.0000 ± 0.0000 / 483.0000 ± 0.0000 | 0.1853 ± 0.0000 | 0.9660 ± 0.0000 | 0.3110 ± 0.0000 | 0.2249 ± 0.0000 | 0.7697 ± 0.0000 | 0.5308 ± 0.0000 | 0.0340 ± 0.0000 |
+| 80_small_unseen | magellan_random_forest | 4500 | 500 / 4000 | 1326.3333 ± 107.6770 / 3173.6667 ± 107.6770 | 3018.0000 ± 91.8858 / 982.0000 ± 91.8858 / 155.6667 ± 16.5025 / 344.3333 ± 16.5025 | 0.2601 ± 0.0101 | 0.6887 ± 0.0330 | 0.3773 ± 0.0069 | 0.3216 ± 0.0043 | 0.8179 ± 0.0009 | 0.2455 ± 0.0230 | 0.3113 ± 0.0330 |
+| 80_small_unseen | word_tfidf | 4500 | 500 / 4000 | 2544.0000 ± 0.0000 / 1956.0000 ± 0.0000 | 1900.0000 ± 0.0000 / 2100.0000 ± 0.0000 / 56.0000 ± 0.0000 / 444.0000 ± 0.0000 | 0.1745 ± 0.0000 | 0.8880 ± 0.0000 | 0.2917 ± 0.0000 | 0.1941 ± 0.0000 | 0.7151 ± 0.0000 | 0.5250 ± 0.0000 | 0.1120 ± 0.0000 |
+| 80_small_unseen | xgboost | 4500 | 500 / 4000 | 1721.6667 ± 177.0207 / 2778.3333 ± 177.0207 | 2679.0000 ± 153.4145 / 1321.0000 ± 153.4145 / 99.3333 ± 25.5408 / 400.6667 ± 25.5408 | 0.2334 ± 0.0108 | 0.8013 ± 0.0511 | 0.3611 ± 0.0105 | 0.3289 ± 0.0028 | 0.8153 ± 0.0031 | 0.3302 ± 0.0384 | 0.1987 ± 0.0511 |
+
+## Runtime and throughput
+
+Fit time includes model/vectorizer fitting, validation candidate selection and threshold selection. Inference timing covers model score generation on the full held-out test split; it excludes metric/report writing.
+
+| Variant | Method | Fit seconds (mean ± sample SD) | Test inference seconds | Test ms/pair | Test pairs/second |
+|---|---|---:|---:|---:|---:|
+| 20_large_unseen | exact:brand (all rules timed together) | n/a | 0.7209 | 0.1602 | 6241.8221 |
+| 20_large_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.7209 | 0.1602 | 6241.8221 |
+| 20_large_unseen | exact:model_number (all rules timed together) | n/a | 0.7209 | 0.1602 | 6241.8221 |
+| 20_large_unseen | exact:title (all rules timed together) | n/a | 0.7209 | 0.1602 | 6241.8221 |
+| 20_large_unseen | character_tfidf | 27.0825 ± 0.5567 | 4.5754 ± 0.1102 | 1.0168 ± 0.0245 | 983.9055 ± 23.8102 |
+| 20_large_unseen | magellan_random_forest | 1382.1114 ± 6.9283 | 183.2773 ± 0.3850 | 40.7283 ± 0.0856 | 24.5530 ± 0.0516 |
+| 20_large_unseen | word_tfidf | 4.0921 ± 0.0382 | 0.6604 ± 0.0028 | 0.1468 ± 0.0006 | 6813.9506 ± 28.8999 |
+| 20_large_unseen | xgboost | 1358.4527 ± 5.1209 | 183.1933 ± 0.4895 | 40.7096 ± 0.1088 | 24.5643 ± 0.0655 |
+| 20_medium_unseen | exact:brand (all rules timed together) | n/a | 0.7209 | 0.1602 | 6242.1499 |
+| 20_medium_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.7209 | 0.1602 | 6242.1499 |
+| 20_medium_unseen | exact:model_number (all rules timed together) | n/a | 0.7209 | 0.1602 | 6242.1499 |
+| 20_medium_unseen | exact:title (all rules timed together) | n/a | 0.7209 | 0.1602 | 6242.1499 |
+| 20_medium_unseen | character_tfidf | 10.7216 ± 0.1729 | 4.5076 ± 0.1103 | 1.0017 ± 0.0245 | 998.7112 ± 24.6839 |
+| 20_medium_unseen | magellan_random_forest | 495.4107 ± 1.0596 | 181.0162 ± 0.3570 | 40.2258 ± 0.0793 | 24.8597 ± 0.0491 |
+| 20_medium_unseen | word_tfidf | 1.6798 ± 0.0118 | 0.6520 ± 0.0121 | 0.1449 ± 0.0027 | 6903.5809 ± 128.3667 |
+| 20_medium_unseen | xgboost | 488.5328 ± 0.2222 | 181.1768 ± 0.5695 | 40.2615 ± 0.1265 | 24.8378 ± 0.0780 |
+| 20_small_unseen | exact:brand (all rules timed together) | n/a | 0.8686 | 0.1930 | 5180.6273 |
+| 20_small_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.8686 | 0.1930 | 5180.6273 |
+| 20_small_unseen | exact:model_number (all rules timed together) | n/a | 0.8686 | 0.1930 | 5180.6273 |
+| 20_small_unseen | exact:title (all rules timed together) | n/a | 0.8686 | 0.1930 | 5180.6273 |
+| 20_small_unseen | character_tfidf | 6.3177 ± 0.3641 | 4.7735 ± 0.1708 | 1.0608 ± 0.0379 | 943.5156 ± 33.9153 |
+| 20_small_unseen | magellan_random_forest | 320.8653 ± 0.9119 | 217.0620 ± 0.2292 | 48.2360 ± 0.0509 | 20.7314 ± 0.0219 |
+| 20_small_unseen | word_tfidf | 1.0281 ± 0.0434 | 0.6964 ± 0.0184 | 0.1547 ± 0.0041 | 6465.0980 ± 168.6101 |
+| 20_small_unseen | xgboost | 317.3304 ± 0.6385 | 216.7486 ± 0.3223 | 48.1664 ± 0.0716 | 20.7614 ± 0.0309 |
+| 50_large_unseen | exact:brand (all rules timed together) | n/a | 0.7021 | 0.1560 | 6409.5106 |
+| 50_large_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.7021 | 0.1560 | 6409.5106 |
+| 50_large_unseen | exact:model_number (all rules timed together) | n/a | 0.7021 | 0.1560 | 6409.5106 |
+| 50_large_unseen | exact:title (all rules timed together) | n/a | 0.7021 | 0.1560 | 6409.5106 |
+| 50_large_unseen | character_tfidf | 24.7700 ± 0.8591 | 4.9525 ± 0.2027 | 1.1006 ± 0.0450 | 909.6288 ± 36.8506 |
+| 50_large_unseen | magellan_random_forest | 1069.8458 ± 2.0175 | 252.4146 ± 0.0679 | 56.0921 ± 0.0151 | 17.8278 ± 0.0048 |
+| 50_large_unseen | word_tfidf | 3.5810 ± 0.1422 | 0.6513 ± 0.0165 | 0.1447 ± 0.0037 | 6912.5182 ± 174.2455 |
+| 50_large_unseen | xgboost | 1051.4362 ± 2.8970 | 252.4754 ± 0.4948 | 56.1056 ± 0.1099 | 17.8236 ± 0.0350 |
+| 50_medium_unseen | exact:brand (all rules timed together) | n/a | 0.7940 | 0.1764 | 5667.3344 |
+| 50_medium_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.7940 | 0.1764 | 5667.3344 |
+| 50_medium_unseen | exact:model_number (all rules timed together) | n/a | 0.7940 | 0.1764 | 5667.3344 |
+| 50_medium_unseen | exact:title (all rules timed together) | n/a | 0.7940 | 0.1764 | 5667.3344 |
+| 50_medium_unseen | character_tfidf | 12.9361 ± 0.9092 | 5.9527 ± 0.4655 | 1.3228 ± 0.1034 | 759.1658 ± 61.6039 |
+| 50_medium_unseen | magellan_random_forest | 473.2390 ± 2.7466 | 294.4363 ± 1.1559 | 65.4303 ± 0.2569 | 15.2836 ± 0.0600 |
+| 50_medium_unseen | word_tfidf | 1.8086 ± 0.0545 | 0.7661 ± 0.0566 | 0.1702 ± 0.0126 | 5896.2272 ± 451.2126 |
+| 50_medium_unseen | xgboost | 464.7351 ± 1.1932 | 295.2247 ± 1.0890 | 65.6055 ± 0.2420 | 15.2428 ± 0.0563 |
+| 50_small_unseen | exact:brand (all rules timed together) | n/a | 1.1099 | 0.2466 | 4054.5082 |
+| 50_small_unseen | exact:brand_and_title (all rules timed together) | n/a | 1.1099 | 0.2466 | 4054.5082 |
+| 50_small_unseen | exact:model_number (all rules timed together) | n/a | 1.1099 | 0.2466 | 4054.5082 |
+| 50_small_unseen | exact:title (all rules timed together) | n/a | 1.1099 | 0.2466 | 4054.5082 |
+| 50_small_unseen | character_tfidf | 6.7689 ± 0.3663 | 5.9627 ± 0.1853 | 1.3250 ± 0.0412 | 755.1713 ± 23.2129 |
+| 50_small_unseen | magellan_random_forest | 367.0623 ± 1.3640 | 402.8300 ± 1.4061 | 89.5178 ± 0.3125 | 11.1711 ± 0.0390 |
+| 50_small_unseen | word_tfidf | 1.1125 ± 0.0269 | 0.8414 ± 0.0174 | 0.1870 ± 0.0039 | 5349.5527 ± 111.2336 |
+| 50_small_unseen | xgboost | 363.1839 ± 0.8790 | 402.7668 ± 1.7465 | 89.5037 ± 0.3881 | 11.1729 ± 0.0485 |
+| 80_large_unseen | exact:brand (all rules timed together) | n/a | 0.5595 | 0.1243 | 8043.2876 |
+| 80_large_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.5595 | 0.1243 | 8043.2876 |
+| 80_large_unseen | exact:model_number (all rules timed together) | n/a | 0.5595 | 0.1243 | 8043.2876 |
+| 80_large_unseen | exact:title (all rules timed together) | n/a | 0.5595 | 0.1243 | 8043.2876 |
+| 80_large_unseen | character_tfidf | 21.7572 ± 2.0851 | 4.2409 ± 0.3572 | 0.9424 ± 0.0794 | 1065.9320 ± 86.3247 |
+| 80_large_unseen | magellan_random_forest | 841.5012 ± 11.8237 | 227.1771 ± 2.3294 | 50.4838 ± 0.5176 | 19.8097 ± 0.2041 |
+| 80_large_unseen | word_tfidf | 3.1456 ± 0.0898 | 0.5561 ± 0.0511 | 0.1236 ± 0.0114 | 8140.8075 ± 784.6332 |
+| 80_large_unseen | xgboost | 814.2747 ± 15.9794 | 227.8141 ± 1.9149 | 50.6254 ± 0.4255 | 19.7539 ± 0.1668 |
+| 80_medium_unseen | exact:brand (all rules timed together) | n/a | 1.0590 | 0.2353 | 4249.2010 |
+| 80_medium_unseen | exact:brand_and_title (all rules timed together) | n/a | 1.0590 | 0.2353 | 4249.2010 |
+| 80_medium_unseen | exact:model_number (all rules timed together) | n/a | 1.0590 | 0.2353 | 4249.2010 |
+| 80_medium_unseen | exact:title (all rules timed together) | n/a | 1.0590 | 0.2353 | 4249.2010 |
+| 80_medium_unseen | character_tfidf | 13.0788 ± 0.6376 | 6.8092 ± 0.5522 | 1.5132 ± 0.1227 | 663.7274 ± 52.9114 |
+| 80_medium_unseen | magellan_random_forest | 507.9058 ± 2.4872 | 426.2642 ± 1.6549 | 94.7254 ± 0.3678 | 10.5569 ± 0.0409 |
+| 80_medium_unseen | word_tfidf | 1.9139 ± 0.0966 | 0.9068 ± 0.0435 | 0.2015 ± 0.0097 | 4970.3755 ± 241.1175 |
+| 80_medium_unseen | xgboost | 499.7281 ± 1.4257 | 426.3031 ± 1.3537 | 94.7340 ± 0.3008 | 10.5559 ± 0.0335 |
+| 80_small_unseen | exact:brand (all rules timed together) | n/a | 0.9179 | 0.2040 | 4902.6055 |
+| 80_small_unseen | exact:brand_and_title (all rules timed together) | n/a | 0.9179 | 0.2040 | 4902.6055 |
+| 80_small_unseen | exact:model_number (all rules timed together) | n/a | 0.9179 | 0.2040 | 4902.6055 |
+| 80_small_unseen | exact:title (all rules timed together) | n/a | 0.9179 | 0.2040 | 4902.6055 |
+| 80_small_unseen | character_tfidf | 6.2427 ± 0.1408 | 6.1322 ± 0.0391 | 1.3627 ± 0.0087 | 733.8522 ± 4.6839 |
+| 80_small_unseen | magellan_random_forest | 207.8326 ± 0.3804 | 376.4323 ± 0.5459 | 83.6516 ± 0.1213 | 11.9544 ± 0.0173 |
+| 80_small_unseen | word_tfidf | 0.9322 ± 0.0097 | 0.8149 ± 0.0090 | 0.1811 ± 0.0020 | 5522.6870 ± 61.0843 |
+| 80_small_unseen | xgboost | 204.5967 ± 0.3574 | 375.3904 ± 0.4718 | 83.4201 ± 0.1048 | 11.9875 ± 0.0151 |
+
+## Archive and partition provenance
+
+| Variant | Archive | Archive SHA-256 | Archive bytes | ZIP CRC |
+|---|---|---|---:|---|
+| 20_large_unseen | 20pair | 7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25 | 20500888 | passed |
+| 20_medium_unseen | 20pair | 7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25 | 20500888 | passed |
+| 20_small_unseen | 20pair | 7d23e706ed56d5e4ae53088251240725492a3b1e7425e3cee379c0edb1044d25 | 20500888 | passed |
+| 50_large_unseen | 50pair | 57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d | 22112083 | passed |
+| 50_medium_unseen | 50pair | 57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d | 22112083 | passed |
+| 50_small_unseen | 50pair | 57fca0c66bd1d7a09298dfb5df4ed6428251487517e9cfbce209aad99388359d | 22112083 | passed |
+| 80_large_unseen | 80pair | b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a | 21985075 | passed |
+| 80_medium_unseen | 80pair | b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a | 21985075 | passed |
+| 80_small_unseen | 80pair | b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a | 21985075 | passed |
+
+| Variant | Split | Partition file | Rows | Partition SHA-256 |
+|---|---|---|---:|---|
+| 20_large_unseen | train | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_… | 19015 | e97cc0d6e97db9e4541c416828b99fa548feb3578d2887dd95e79fbfb429afba |
+| 20_large_unseen | validation | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_… | 4500 | 216f72296e1619632bad145b5924b0272a73ff358fded3c6cd7b7e54d1e2501c |
+| 20_large_unseen | test | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.jso… | 4500 | dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8 |
+| 20_medium_unseen | train | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_… | 6000 | 0eeb6d98bf0917c867bc8cc91a03fe2346e4c611cf36557604a24516d35f6313 |
+| 20_medium_unseen | validation | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_… | 3500 | aa42500c744431439bb01f4756b5ef5067275f2c75e06c888a18ac73fef11eda |
+| 20_medium_unseen | test | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.jso… | 4500 | dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8 |
+| 20_small_unseen | train | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_train_… | 2500 | a35844ffea515ec50e9447523f8cb41d336eaeb651a9386c31cc96c8de8821b7 |
+| 20_small_unseen | validation | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd000un_valid_… | 2500 | 0dc43fadc5754e18c3fbaaf34977e0b91d8cc825e664039e0f527c617df0fdfe |
+| 20_small_unseen | test | data/raw/wdc-products/extracted/20pair/wdcproducts20cc80rnd100un_gs.jso… | 4500 | dffda1d118e43609c6f63ba843f44d431b901f79dfc4354e7f255e941a7b8dc8 |
+| 50_large_unseen | train | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_… | 19607 | 7e23401a3c20e73df50833d0564227cb77d9ba523c109d93897f1584b2743bb9 |
+| 50_large_unseen | validation | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_… | 4500 | e97c4a0fd96eb24eb89906297c21a20df32bb3561a2c35f8f406c361cf20e3b9 |
+| 50_large_unseen | test | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.jso… | 4500 | b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e |
+| 50_medium_unseen | train | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_… | 6000 | 800ce022acd2d776d87de9000de01a77282e602eab24adf33cb547e45c322568 |
+| 50_medium_unseen | validation | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_… | 3500 | e84cf9ea1332391bedc407c972ea366dffc3c1f2de52a41e245d8ce19cfbb236 |
+| 50_medium_unseen | test | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.jso… | 4500 | b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e |
+| 50_small_unseen | train | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_train_… | 2500 | fd4afcc9c4fada82819e62f783d49e3661113408eae276e6587e309ae755afef |
+| 50_small_unseen | validation | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd000un_valid_… | 2500 | 64764bc43ff4686c9ff6683b141d8af1e01faa7a5a9d072378dbf3d84c64302c |
+| 50_small_unseen | test | data/raw/wdc-products/extracted/50pair/wdcproducts50cc50rnd100un_gs.jso… | 4500 | b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e |
+| 80_large_unseen | train | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_… | 19835 | 53148f25fb0a4796801f30554a09ac258e7ae72a022ad668647bbc99375554c5 |
+| 80_large_unseen | validation | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_… | 4500 | 3f49df54a8d46c6b7dc59cd003e9f2021fab396af04a5e81c27b6e122b1eba6d |
+| 80_large_unseen | test | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.jso… | 4500 | 258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297 |
+| 80_medium_unseen | train | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_… | 6000 | b02249e1843957ebe7f25022a086a6614974eeb310f8428a1c79f957e98c8c22 |
+| 80_medium_unseen | validation | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_… | 3500 | 53fdbb169580bd4f02044fddeaffdac9dfe307ef5f9e37f84c814f00f373a1da |
+| 80_medium_unseen | test | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.jso… | 4500 | 258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297 |
+| 80_small_unseen | train | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_train_… | 2500 | 1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6 |
+| 80_small_unseen | validation | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd000un_valid_… | 2500 | 892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8 |
+| 80_small_unseen | test | data/raw/wdc-products/extracted/80pair/wdcproducts80cc20rnd100un_gs.jso… | 4500 | 258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297 |
+
+## Hard-negative versus random-negative diagnostics
+
+Rates use negative test pairs as the denominator. Learned-model counts pool seeds on the same fixed test records, so those counts describe repeated model fits rather than independent observations.
+
+| Variant | Baseline | Hard negatives: FP / N (FPR) | Random negatives: FP / N (FPR) |
+|---|---|---:|---:|
+| 20_large_unseen | exact:brand | 207 / 3000 (0.0690) | 1 / 1000 (0.0010) |
+| 20_large_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_large_unseen | exact:model_number | 25 / 3000 (0.0083) | 0 / 1000 (0.0000) |
+| 20_large_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_large_unseen | character_tfidf | 1941 / 9000 (0.2157) | 0 / 3000 (0.0000) |
+| 20_large_unseen | magellan_random_forest | 870 / 9000 (0.0967) | 9 / 3000 (0.0030) |
+| 20_large_unseen | word_tfidf | 2619 / 9000 (0.2910) | 3 / 3000 (0.0010) |
+| 20_large_unseen | xgboost | 826 / 9000 (0.0918) | 12 / 3000 (0.0040) |
+| 20_medium_unseen | exact:brand | 207 / 3000 (0.0690) | 1 / 1000 (0.0010) |
+| 20_medium_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_medium_unseen | exact:model_number | 25 / 3000 (0.0083) | 0 / 1000 (0.0000) |
+| 20_medium_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_medium_unseen | character_tfidf | 2352 / 9000 (0.2613) | 3 / 3000 (0.0010) |
+| 20_medium_unseen | magellan_random_forest | 902 / 9000 (0.1002) | 5 / 3000 (0.0017) |
+| 20_medium_unseen | word_tfidf | 2733 / 9000 (0.3037) | 3 / 3000 (0.0010) |
+| 20_medium_unseen | xgboost | 1298 / 9000 (0.1442) | 18 / 3000 (0.0060) |
+| 20_small_unseen | exact:brand | 207 / 3000 (0.0690) | 1 / 1000 (0.0010) |
+| 20_small_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_small_unseen | exact:model_number | 25 / 3000 (0.0083) | 0 / 1000 (0.0000) |
+| 20_small_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 20_small_unseen | character_tfidf | 3837 / 9000 (0.4263) | 12 / 3000 (0.0040) |
+| 20_small_unseen | magellan_random_forest | 2217 / 9000 (0.2463) | 23 / 3000 (0.0077) |
+| 20_small_unseen | word_tfidf | 3993 / 9000 (0.4437) | 6 / 3000 (0.0020) |
+| 20_small_unseen | xgboost | 1913 / 9000 (0.2126) | 29 / 3000 (0.0097) |
+| 50_large_unseen | exact:brand | 196 / 3000 (0.0653) | 2 / 1000 (0.0020) |
+| 50_large_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_large_unseen | exact:model_number | 62 / 3000 (0.0207) | 0 / 1000 (0.0000) |
+| 50_large_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_large_unseen | character_tfidf | 2781 / 9000 (0.3090) | 6 / 3000 (0.0020) |
+| 50_large_unseen | magellan_random_forest | 1031 / 9000 (0.1146) | 0 / 3000 (0.0000) |
+| 50_large_unseen | word_tfidf | 2832 / 9000 (0.3147) | 3 / 3000 (0.0010) |
+| 50_large_unseen | xgboost | 946 / 9000 (0.1051) | 0 / 3000 (0.0000) |
+| 50_medium_unseen | exact:brand | 196 / 3000 (0.0653) | 2 / 1000 (0.0020) |
+| 50_medium_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_medium_unseen | exact:model_number | 62 / 3000 (0.0207) | 0 / 1000 (0.0000) |
+| 50_medium_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_medium_unseen | character_tfidf | 2865 / 9000 (0.3183) | 6 / 3000 (0.0020) |
+| 50_medium_unseen | magellan_random_forest | 1516 / 9000 (0.1684) | 1 / 3000 (0.0003) |
+| 50_medium_unseen | word_tfidf | 3084 / 9000 (0.3427) | 3 / 3000 (0.0010) |
+| 50_medium_unseen | xgboost | 1408 / 9000 (0.1564) | 1 / 3000 (0.0003) |
+| 50_small_unseen | exact:brand | 196 / 3000 (0.0653) | 2 / 1000 (0.0020) |
+| 50_small_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_small_unseen | exact:model_number | 62 / 3000 (0.0207) | 0 / 1000 (0.0000) |
+| 50_small_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 50_small_unseen | character_tfidf | 4539 / 9000 (0.5043) | 18 / 3000 (0.0060) |
+| 50_small_unseen | magellan_random_forest | 2759 / 9000 (0.3066) | 3 / 3000 (0.0010) |
+| 50_small_unseen | word_tfidf | 4191 / 9000 (0.4657) | 6 / 3000 (0.0020) |
+| 50_small_unseen | xgboost | 2485 / 9000 (0.2761) | 3 / 3000 (0.0010) |
+| 80_large_unseen | exact:brand | 202 / 3000 (0.0673) | 1 / 1000 (0.0010) |
+| 80_large_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_large_unseen | exact:model_number | 85 / 3000 (0.0283) | 0 / 1000 (0.0000) |
+| 80_large_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_large_unseen | character_tfidf | 3480 / 9000 (0.3867) | 6 / 3000 (0.0020) |
+| 80_large_unseen | magellan_random_forest | 1467 / 9000 (0.1630) | 3 / 3000 (0.0010) |
+| 80_large_unseen | word_tfidf | 3555 / 9000 (0.3950) | 9 / 3000 (0.0030) |
+| 80_large_unseen | xgboost | 1424 / 9000 (0.1582) | 8 / 3000 (0.0027) |
+| 80_medium_unseen | exact:brand | 202 / 3000 (0.0673) | 1 / 1000 (0.0010) |
+| 80_medium_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_medium_unseen | exact:model_number | 85 / 3000 (0.0283) | 0 / 1000 (0.0000) |
+| 80_medium_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_medium_unseen | character_tfidf | 4884 / 9000 (0.5427) | 9 / 3000 (0.0030) |
+| 80_medium_unseen | magellan_random_forest | 2363 / 9000 (0.2626) | 3 / 3000 (0.0010) |
+| 80_medium_unseen | word_tfidf | 4701 / 9000 (0.5223) | 15 / 3000 (0.0050) |
+| 80_medium_unseen | xgboost | 1801 / 9000 (0.2001) | 3 / 3000 (0.0010) |
+| 80_small_unseen | exact:brand | 202 / 3000 (0.0673) | 1 / 1000 (0.0010) |
+| 80_small_unseen | exact:brand_and_title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_small_unseen | exact:model_number | 85 / 3000 (0.0283) | 0 / 1000 (0.0000) |
+| 80_small_unseen | exact:title | 0 / 3000 (0.0000) | 0 / 1000 (0.0000) |
+| 80_small_unseen | character_tfidf | 6333 / 9000 (0.7037) | 36 / 3000 (0.0120) |
+| 80_small_unseen | magellan_random_forest | 2943 / 9000 (0.3270) | 3 / 3000 (0.0010) |
+| 80_small_unseen | word_tfidf | 6201 / 9000 (0.6890) | 99 / 3000 (0.0330) |
+| 80_small_unseen | xgboost | 3956 / 9000 (0.4396) | 7 / 3000 (0.0023) |
+
+## Actual held-out error examples
+
+False positives are ordered by highest predicted match score; false negatives by lowest predicted match score. Learned examples retain the seed that produced the error. Diagnostic labels are heuristic review hints, not adjudicated root causes.
+
+| Variant | Baseline | Seed | Error | Pair ID | Score | Diagnostic | Hard negative | Left: brand / title / description | Right: brand / title / description |
+|---|---|---:|---|---|---:|---|---|---|---|
+| 20_large_unseen | exact:brand | fixed | false_positive | 75229781#81329062 | 1.0000 | different_capacities_or_quantities | yes | Park Tool / Park Tool PARK TOOL CHAIN BREAKER Tool / Cast steel body with stainless steel case.Repla… | Park Tool / Park Tool CT-3.3 /  |
+| 20_large_unseen | exact:brand | fixed | false_positive | 10152468#21360771 | 1.0000 | different_model_numbers | yes | Brother / Cartus Inkjet Original Capacitate Mare 3 Colour… /  | Brother / Brother LC129XL & LC125XL Multipack (Black/Cyan… /  |
+| 20_large_unseen | exact:brand | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_large_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_large_unseen | exact:brand_and_title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_large_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_large_unseen | exact:model_number | fixed | false_positive | 13389192#24909859 | 1.0000 | different_capacities_or_quantities | yes |  / Samsung Galaxy A51 4GB 128GB 6.5″ Azul / Octa Core, 4GB, 128GB, 6.5", 48 + 12 + 5 + 5 MP… |  / Smartfon Samsung Galaxy A51 czarny, 6.5", Super… /  |
+| 20_large_unseen | exact:model_number | fixed | false_positive | 81258259#55755649 | 1.0000 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Swiss Military Hanowa06-5227.04.007 Airborne Uhr / Steel Swiss Made Chronograph with Date | Swiss Military Hanowa / Swiss Military Hanowa06-3346.04.009 Day Date Cl… / Swiss made gents watch with day date |
+| 20_large_unseen | exact:model_number | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_large_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_large_unseen | exact:title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_large_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_large_unseen | character_tfidf | 42 | false_positive | 44145250#33104739 | 0.9752 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_large_unseen | character_tfidf | 42 | false_positive | 68659568#6316945 | 0.9745 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 20_large_unseen | character_tfidf | 42 | false_negative | 46966734#42244827 | 0.1913 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_large_unseen | character_tfidf | 42 | false_negative | 81486182#49875913 | 0.1926 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_large_unseen | character_tfidf | 123 | false_positive | 44145250#33104739 | 0.9752 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_large_unseen | character_tfidf | 123 | false_positive | 68659568#6316945 | 0.9745 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 20_large_unseen | character_tfidf | 123 | false_negative | 46966734#42244827 | 0.1913 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_large_unseen | character_tfidf | 123 | false_negative | 81486182#49875913 | 0.1926 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_large_unseen | character_tfidf | 2026 | false_positive | 44145250#33104739 | 0.9752 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_large_unseen | character_tfidf | 2026 | false_positive | 68659568#6316945 | 0.9745 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 20_large_unseen | character_tfidf | 2026 | false_negative | 46966734#42244827 | 0.1913 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_large_unseen | character_tfidf | 2026 | false_negative | 81486182#49875913 | 0.1926 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_large_unseen | magellan_random_forest | 42 | false_positive | 18846022#79797155 | 0.9433 | different_model_numbers | yes | Audio-Technica / Audio-Technica ATH SR50BT #demo /  | Audio-Technica / Audio-Technica Audio-Technica AT-VM95SP 78-RPM … /  |
+| 20_large_unseen | magellan_random_forest | 42 | false_positive | 87400779#93115467 | 0.9400 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_large_unseen | magellan_random_forest | 42 | false_negative | 72664890#57022231 | 0.0000 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | magellan_random_forest | 42 | false_negative | 74278257#9755230 | 0.0267 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_large_unseen | magellan_random_forest | 123 | false_positive | 33350368#1401555 | 0.9243 | different_capacities_or_quantities | yes |  / Seamaster Planet Ocean 600 M Omega Co-Axial / It was with OMEGA’s maritime legacy in mind tha… | Omega / Omega Seamaster Planet Ocean 600m Omega Co-Axia… / An exquisite watch will always deliver sophisti… |
+| 20_large_unseen | magellan_random_forest | 123 | false_positive | 87400779#93115467 | 0.9110 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_large_unseen | magellan_random_forest | 123 | false_negative | 72664890#57022231 | 0.0022 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | magellan_random_forest | 123 | false_negative | 74278257#9755230 | 0.0275 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_large_unseen | magellan_random_forest | 2026 | false_positive | 87400779#93115467 | 0.9439 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_large_unseen | magellan_random_forest | 2026 | false_positive | 33350368#1401555 | 0.9378 | different_capacities_or_quantities | yes |  / Seamaster Planet Ocean 600 M Omega Co-Axial / It was with OMEGA’s maritime legacy in mind tha… | Omega / Omega Seamaster Planet Ocean 600m Omega Co-Axia… / An exquisite watch will always deliver sophisti… |
+| 20_large_unseen | magellan_random_forest | 2026 | false_negative | 72664890#57022231 | 0.0061 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | magellan_random_forest | 2026 | false_negative | 74278257#9755230 | 0.0310 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_large_unseen | word_tfidf | 42 | false_positive | 24178185#59765536 | 0.9845 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_large_unseen | word_tfidf | 42 | false_positive | 50346002#31319857 | 0.9833 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_large_unseen | word_tfidf | 42 | false_negative | 72664890#57022231 | 0.2300 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | word_tfidf | 42 | false_negative | 58726767#98258448 | 0.2300 | missing_brand | no |  / Audemars Piguet Royal Oak Offshore Jarno Trulli… /  | Audemars Piguet / Royal Oak Offshore Jarno Trulli - Limited to 50… / Royal Oak Offshore Jarno Trulli - Limited to 50… |
+| 20_large_unseen | word_tfidf | 123 | false_positive | 24178185#59765536 | 0.9845 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_large_unseen | word_tfidf | 123 | false_positive | 50346002#31319857 | 0.9833 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_large_unseen | word_tfidf | 123 | false_negative | 72664890#57022231 | 0.2300 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | word_tfidf | 123 | false_negative | 58726767#98258448 | 0.2300 | missing_brand | no |  / Audemars Piguet Royal Oak Offshore Jarno Trulli… /  | Audemars Piguet / Royal Oak Offshore Jarno Trulli - Limited to 50… / Royal Oak Offshore Jarno Trulli - Limited to 50… |
+| 20_large_unseen | word_tfidf | 2026 | false_positive | 24178185#59765536 | 0.9845 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_large_unseen | word_tfidf | 2026 | false_positive | 50346002#31319857 | 0.9833 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_large_unseen | word_tfidf | 2026 | false_negative | 72664890#57022231 | 0.2300 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | word_tfidf | 2026 | false_negative | 58726767#98258448 | 0.2300 | missing_brand | no |  / Audemars Piguet Royal Oak Offshore Jarno Trulli… /  | Audemars Piguet / Royal Oak Offshore Jarno Trulli - Limited to 50… / Royal Oak Offshore Jarno Trulli - Limited to 50… |
+| 20_large_unseen | xgboost | 42 | false_positive | 37014432#71622657 | 0.9738 | different_product_variants_or_wording | yes |  / Posca Medium Metallic Red 5M / Non-toxic, water-based POSCA paint markers can … |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_large_unseen | xgboost | 42 | false_positive | 76350435#66481726 | 0.9631 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_large_unseen | xgboost | 42 | false_negative | 72664890#57022231 | 0.0009 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | xgboost | 42 | false_negative | 74278257#9755230 | 0.0598 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_large_unseen | xgboost | 123 | false_positive | 37014432#71622657 | 0.9854 | different_product_variants_or_wording | yes |  / Posca Medium Metallic Red 5M / Non-toxic, water-based POSCA paint markers can … |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_large_unseen | xgboost | 123 | false_positive | 76350435#66481726 | 0.9804 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_large_unseen | xgboost | 123 | false_negative | 72664890#57022231 | 0.0004 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | xgboost | 123 | false_negative | 74278257#9755230 | 0.0539 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_large_unseen | xgboost | 2026 | false_positive | 76350435#66481726 | 0.9889 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_large_unseen | xgboost | 2026 | false_positive | 68659568#66481726 | 0.9875 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_large_unseen | xgboost | 2026 | false_negative | 72664890#57022231 | 0.0006 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_large_unseen | xgboost | 2026 | false_negative | 76608166#85003058 | 0.0641 | incomplete_description | no | OKI / OKI Toner Gul 10k - MC861 /  | OKI / Genuine Yellow OKI 44059253 High Capacity Toner… / Yellow Oki 44059253 Toner CartridgeThe genuine … |
+| 20_medium_unseen | exact:brand | fixed | false_positive | 75229781#81329062 | 1.0000 | different_capacities_or_quantities | yes | Park Tool / Park Tool PARK TOOL CHAIN BREAKER Tool / Cast steel body with stainless steel case.Repla… | Park Tool / Park Tool CT-3.3 /  |
+| 20_medium_unseen | exact:brand | fixed | false_positive | 10152468#21360771 | 1.0000 | different_model_numbers | yes | Brother / Cartus Inkjet Original Capacitate Mare 3 Colour… /  | Brother / Brother LC129XL & LC125XL Multipack (Black/Cyan… /  |
+| 20_medium_unseen | exact:brand | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_medium_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_medium_unseen | exact:brand_and_title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_medium_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_medium_unseen | exact:model_number | fixed | false_positive | 13389192#24909859 | 1.0000 | different_capacities_or_quantities | yes |  / Samsung Galaxy A51 4GB 128GB 6.5″ Azul / Octa Core, 4GB, 128GB, 6.5", 48 + 12 + 5 + 5 MP… |  / Smartfon Samsung Galaxy A51 czarny, 6.5", Super… /  |
+| 20_medium_unseen | exact:model_number | fixed | false_positive | 81258259#55755649 | 1.0000 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Swiss Military Hanowa06-5227.04.007 Airborne Uhr / Steel Swiss Made Chronograph with Date | Swiss Military Hanowa / Swiss Military Hanowa06-3346.04.009 Day Date Cl… / Swiss made gents watch with day date |
+| 20_medium_unseen | exact:model_number | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_medium_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_medium_unseen | exact:title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_medium_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_medium_unseen | character_tfidf | 42 | false_positive | 44145250#33104739 | 0.9886 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_medium_unseen | character_tfidf | 42 | false_positive | 36661520#60653900 | 0.9881 | different_model_numbers | yes |  / Nikon D5600 DSLR Camera with 18-140mm Lens /  |  / Nikon D7500 DSLR Camera with 18-140mm Lens /  |
+| 20_medium_unseen | character_tfidf | 42 | false_negative | 81486182#49875913 | 0.1418 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_medium_unseen | character_tfidf | 42 | false_negative | 46966734#42244827 | 0.1424 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_medium_unseen | character_tfidf | 123 | false_positive | 44145250#33104739 | 0.9886 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_medium_unseen | character_tfidf | 123 | false_positive | 36661520#60653900 | 0.9881 | different_model_numbers | yes |  / Nikon D5600 DSLR Camera with 18-140mm Lens /  |  / Nikon D7500 DSLR Camera with 18-140mm Lens /  |
+| 20_medium_unseen | character_tfidf | 123 | false_negative | 81486182#49875913 | 0.1418 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_medium_unseen | character_tfidf | 123 | false_negative | 46966734#42244827 | 0.1424 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_medium_unseen | character_tfidf | 2026 | false_positive | 44145250#33104739 | 0.9886 | different_model_numbers | yes |  / Shure PGA48-XLR Vocal Microphone / DESCRIPTION \|The PGA48 delivers excellent sound… |  / SHURE PGA58-XLR VOCAL MICROPHONE / PROFESSIONAL QUALITY MICROPHONE IDEAL FOR LEAD … |
+| 20_medium_unseen | character_tfidf | 2026 | false_positive | 36661520#60653900 | 0.9881 | different_model_numbers | yes |  / Nikon D5600 DSLR Camera with 18-140mm Lens /  |  / Nikon D7500 DSLR Camera with 18-140mm Lens /  |
+| 20_medium_unseen | character_tfidf | 2026 | false_negative | 81486182#49875913 | 0.1418 | missing_brand | no |  / Ie 16 10/100 2 Fe Sfp+2 T/sfp / Ie 16 10/100 2 Fe Sfp+2 T/sfp LITE IN |  / IE-2000-16TC-G-L Cisco Industrial Ethernet 2000… / NEW - Cisco IE2000 Network Switch - managed - 1… |
+| 20_medium_unseen | character_tfidf | 2026 | false_negative | 46966734#42244827 | 0.1424 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_medium_unseen | magellan_random_forest | 42 | false_positive | 33350368#1401555 | 0.8433 | different_capacities_or_quantities | yes |  / Seamaster Planet Ocean 600 M Omega Co-Axial / It was with OMEGA’s maritime legacy in mind tha… | Omega / Omega Seamaster Planet Ocean 600m Omega Co-Axia… / An exquisite watch will always deliver sophisti… |
+| 20_medium_unseen | magellan_random_forest | 42 | false_positive | 87400779#93115467 | 0.8300 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_medium_unseen | magellan_random_forest | 42 | false_negative | 72664890#57022231 | 0.0000 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | magellan_random_forest | 42 | false_negative | 26995615#71622657 | 0.0167 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_medium_unseen | magellan_random_forest | 123 | false_positive | 33350368#1401555 | 0.8767 | different_capacities_or_quantities | yes |  / Seamaster Planet Ocean 600 M Omega Co-Axial / It was with OMEGA’s maritime legacy in mind tha… | Omega / Omega Seamaster Planet Ocean 600m Omega Co-Axia… / An exquisite watch will always deliver sophisti… |
+| 20_medium_unseen | magellan_random_forest | 123 | false_positive | 87400779#93115467 | 0.8400 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_medium_unseen | magellan_random_forest | 123 | false_negative | 72664890#57022231 | 0.0000 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | magellan_random_forest | 123 | false_negative | 26995615#71622657 | 0.0167 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_medium_unseen | magellan_random_forest | 2026 | false_positive | 35768760#93115467 | 0.8936 | different_capacities_or_quantities | yes |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_medium_unseen | magellan_random_forest | 2026 | false_positive | 87400779#93115467 | 0.8627 | different_model_numbers | yes |  / ASUS GRAPHICS CARD DUAL RTX 2060S OC 8GB DDR6 1… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_medium_unseen | magellan_random_forest | 2026 | false_negative | 72664890#57022231 | 0.0003 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | magellan_random_forest | 2026 | false_negative | 26995615#71622657 | 0.0308 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_medium_unseen | word_tfidf | 42 | false_positive | 78757354#42316329 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot PR 100 is |
+| 20_medium_unseen | word_tfidf | 42 | false_positive | 50889906#78757354 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot Tradition | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate |
+| 20_medium_unseen | word_tfidf | 42 | false_negative | 76371268#10009728 | 0.1680 | abbreviation_or_formatting_difference | no | Ice-Watch / Ice-Watch001256 ICE Skull montre / Blue & Gold Silicone Watch Size Medium | Ice-Watch / Ice-Watch001256 ICE Skull Uhr / Blue & Gold Silicone Watch Size Medium |
+| 20_medium_unseen | word_tfidf | 42 | false_negative | 3617764#68300902 | 0.1688 | missing_brand | no |  / HP CC644EE 300XL Tricolour Ink 11ml / Having pieced together over 100 new inks in the… |  / HP300XL Inkjet Cartridge 3-Colour CC644EE#ABB C… / Having pieced together over 100 new inks in the… |
+| 20_medium_unseen | word_tfidf | 123 | false_positive | 78757354#42316329 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot PR 100 is |
+| 20_medium_unseen | word_tfidf | 123 | false_positive | 50889906#78757354 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot Tradition | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate |
+| 20_medium_unseen | word_tfidf | 123 | false_negative | 76371268#10009728 | 0.1680 | abbreviation_or_formatting_difference | no | Ice-Watch / Ice-Watch001256 ICE Skull montre / Blue & Gold Silicone Watch Size Medium | Ice-Watch / Ice-Watch001256 ICE Skull Uhr / Blue & Gold Silicone Watch Size Medium |
+| 20_medium_unseen | word_tfidf | 123 | false_negative | 3617764#68300902 | 0.1688 | missing_brand | no |  / HP CC644EE 300XL Tricolour Ink 11ml / Having pieced together over 100 new inks in the… |  / HP300XL Inkjet Cartridge 3-Colour CC644EE#ABB C… / Having pieced together over 100 new inks in the… |
+| 20_medium_unseen | word_tfidf | 2026 | false_positive | 78757354#42316329 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot PR 100 is |
+| 20_medium_unseen | word_tfidf | 2026 | false_positive | 50889906#78757354 | 0.9944 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / The Tissot Tradition | Tissot / Tissot Stainless Steel T-Classic Men's Watch - … / As it names indicate |
+| 20_medium_unseen | word_tfidf | 2026 | false_negative | 76371268#10009728 | 0.1680 | abbreviation_or_formatting_difference | no | Ice-Watch / Ice-Watch001256 ICE Skull montre / Blue & Gold Silicone Watch Size Medium | Ice-Watch / Ice-Watch001256 ICE Skull Uhr / Blue & Gold Silicone Watch Size Medium |
+| 20_medium_unseen | word_tfidf | 2026 | false_negative | 3617764#68300902 | 0.1688 | missing_brand | no |  / HP CC644EE 300XL Tricolour Ink 11ml / Having pieced together over 100 new inks in the… |  / HP300XL Inkjet Cartridge 3-Colour CC644EE#ABB C… / Having pieced together over 100 new inks in the… |
+| 20_medium_unseen | xgboost | 42 | false_positive | 94791347#33045941 | 0.9925 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 20_medium_unseen | xgboost | 42 | false_positive | 57030114#35768760 | 0.9924 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_medium_unseen | xgboost | 42 | false_negative | 72664890#57022231 | 0.0005 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | xgboost | 42 | false_negative | 26995615#71622657 | 0.0060 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 20_medium_unseen | xgboost | 123 | false_positive | 57030114#35768760 | 0.9978 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_medium_unseen | xgboost | 123 | false_positive | 94791347#33045941 | 0.9884 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 20_medium_unseen | xgboost | 123 | false_negative | 72664890#57022231 | 0.0003 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | xgboost | 123 | false_negative | 26288023#94929528 | 0.0131 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 20_medium_unseen | xgboost | 2026 | false_positive | 94791347#33045941 | 0.9974 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 20_medium_unseen | xgboost | 2026 | false_positive | 57030114#35768760 | 0.9973 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_medium_unseen | xgboost | 2026 | false_negative | 72664890#57022231 | 0.0003 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_medium_unseen | xgboost | 2026 | false_negative | 58547777#36953922 | 0.0038 | missing_brand | no |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / 8000 Series 8kg Heat Pump Dryer / 8000 Series 8kg 7 Star Energy, 10 Programs, Abs… |
+| 20_small_unseen | exact:brand | fixed | false_positive | 75229781#81329062 | 1.0000 | different_capacities_or_quantities | yes | Park Tool / Park Tool PARK TOOL CHAIN BREAKER Tool / Cast steel body with stainless steel case.Repla… | Park Tool / Park Tool CT-3.3 /  |
+| 20_small_unseen | exact:brand | fixed | false_positive | 10152468#21360771 | 1.0000 | different_model_numbers | yes | Brother / Cartus Inkjet Original Capacitate Mare 3 Colour… /  | Brother / Brother LC129XL & LC125XL Multipack (Black/Cyan… /  |
+| 20_small_unseen | exact:brand | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_small_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_small_unseen | exact:brand_and_title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_small_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_small_unseen | exact:model_number | fixed | false_positive | 13389192#24909859 | 1.0000 | different_capacities_or_quantities | yes |  / Samsung Galaxy A51 4GB 128GB 6.5″ Azul / Octa Core, 4GB, 128GB, 6.5", 48 + 12 + 5 + 5 MP… |  / Smartfon Samsung Galaxy A51 czarny, 6.5", Super… /  |
+| 20_small_unseen | exact:model_number | fixed | false_positive | 81258259#55755649 | 1.0000 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Swiss Military Hanowa06-5227.04.007 Airborne Uhr / Steel Swiss Made Chronograph with Date | Swiss Military Hanowa / Swiss Military Hanowa06-3346.04.009 Day Date Cl… / Swiss made gents watch with day date |
+| 20_small_unseen | exact:model_number | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_small_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_small_unseen | exact:title | fixed | false_negative | 93516645#73420700 | 0.0000 | missing_brand | no |  / Canon 0891B001AA (PFI-101B) Ink Cartridge, Blue… / OEM Canon PFI-101B (0891B001AA) Blue Ink Cartri… |  / Canon PFI-101B 130ml Blue / The Canon PFI-101B 130ml Blue (0891B001AA) is a… |
+| 20_small_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 20_small_unseen | character_tfidf | 42 | false_positive | 54382540#13439307 | 0.9680 | different_model_numbers | yes | Samsung / MLT-D203E Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Ext… | Samsung / MLT-D307L Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Hig… |
+| 20_small_unseen | character_tfidf | 42 | false_positive | 4308600#12483459 | 0.9616 | different_model_numbers | yes |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1150-07A is an amazing and special Ge… |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1158-05L is a practical and special G… |
+| 20_small_unseen | character_tfidf | 42 | false_negative | 72664890#57022231 | 0.2349 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | character_tfidf | 42 | false_negative | 46966734#42244827 | 0.2374 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_small_unseen | character_tfidf | 123 | false_positive | 54382540#13439307 | 0.9680 | different_model_numbers | yes | Samsung / MLT-D203E Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Ext… | Samsung / MLT-D307L Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Hig… |
+| 20_small_unseen | character_tfidf | 123 | false_positive | 4308600#12483459 | 0.9616 | different_model_numbers | yes |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1150-07A is an amazing and special Ge… |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1158-05L is a practical and special G… |
+| 20_small_unseen | character_tfidf | 123 | false_negative | 72664890#57022231 | 0.2349 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | character_tfidf | 123 | false_negative | 46966734#42244827 | 0.2374 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_small_unseen | character_tfidf | 2026 | false_positive | 54382540#13439307 | 0.9680 | different_model_numbers | yes | Samsung / MLT-D203E Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Ext… | Samsung / MLT-D307L Toner Cartridge - Samsung Genuine OEM… / Genuine OEM Samsung Toner Cartridge, Black, Hig… |
+| 20_small_unseen | character_tfidf | 2026 | false_positive | 4308600#12483459 | 0.9616 | different_model_numbers | yes |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1150-07A is an amazing and special Ge… |  / Mens Citizen Eco-drive Gents Sports Strap Stain… / Citizen AW1158-05L is a practical and special G… |
+| 20_small_unseen | character_tfidf | 2026 | false_negative | 72664890#57022231 | 0.2349 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | character_tfidf | 2026 | false_negative | 46966734#42244827 | 0.2374 | missing_brand | no | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… |
+| 20_small_unseen | magellan_random_forest | 42 | false_positive | 26798058#89419629 | 0.8967 | different_model_numbers | yes | Kingston / KINGSTON 16GB 1866MHz DDR3 CL10 DIMM (Kit of 2)… /  | KINGSTON / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… |
+| 20_small_unseen | magellan_random_forest | 42 | false_positive | 27473393#85626354 | 0.8256 | different_model_numbers | yes |  / WS-C3650-48FQM-S Cisco Catalyst 3650 Network Sw… / REFURBISHED - Cisco 3650 Ethernet Switch - 48 p… | CISCO / WS-C3650-48FQ-S Cisco Catalyst 3650 48 Port Ful… / High quality WS-C3650-48FQ-S Cisco Catalyst 365… |
+| 20_small_unseen | magellan_random_forest | 42 | false_negative | 72664890#57022231 | 0.0005 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | magellan_random_forest | 42 | false_negative | 74278257#9755230 | 0.0050 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_small_unseen | magellan_random_forest | 123 | false_positive | 26798058#89419629 | 0.9103 | different_model_numbers | yes | Kingston / KINGSTON 16GB 1866MHz DDR3 CL10 DIMM (Kit of 2)… /  | KINGSTON / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… |
+| 20_small_unseen | magellan_random_forest | 123 | false_positive | 57030114#35768760 | 0.8491 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_small_unseen | magellan_random_forest | 123 | false_negative | 72664890#57022231 | 0.0054 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | magellan_random_forest | 123 | false_negative | 74278257#9755230 | 0.0084 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_small_unseen | magellan_random_forest | 2026 | false_positive | 26798058#89419629 | 0.8981 | different_model_numbers | yes | Kingston / KINGSTON 16GB 1866MHz DDR3 CL10 DIMM (Kit of 2)… /  | KINGSTON / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… / Kingston HyperX 16GB FURY Black Heatsink (2 x 8… |
+| 20_small_unseen | magellan_random_forest | 2026 | false_positive | 27473393#85626354 | 0.8578 | different_model_numbers | yes |  / WS-C3650-48FQM-S Cisco Catalyst 3650 Network Sw… / REFURBISHED - Cisco 3650 Ethernet Switch - 48 p… | CISCO / WS-C3650-48FQ-S Cisco Catalyst 3650 48 Port Ful… / High quality WS-C3650-48FQ-S Cisco Catalyst 365… |
+| 20_small_unseen | magellan_random_forest | 2026 | false_negative | 72664890#57022231 | 0.0006 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | magellan_random_forest | 2026 | false_negative | 74278257#9755230 | 0.0108 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_small_unseen | word_tfidf | 42 | false_positive | 24178185#59765536 | 0.9833 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_small_unseen | word_tfidf | 42 | false_positive | 50346002#31319857 | 0.9811 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_small_unseen | word_tfidf | 42 | false_negative | 52666363#41160781 | 0.2616 | missing_brand | no |  / Fisher & Paykel 90cm 5 Burner Gas Cooktop / 90cm 5 Burner Gas Cooktop |  / F&P 90cm Gas Cooktop (CG905DWNGFCX3) / F&P 90cm Gas Cooktop |
+| 20_small_unseen | word_tfidf | 42 | false_negative | 72664890#57022231 | 0.2616 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | word_tfidf | 123 | false_positive | 24178185#59765536 | 0.9833 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_small_unseen | word_tfidf | 123 | false_positive | 50346002#31319857 | 0.9811 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_small_unseen | word_tfidf | 123 | false_negative | 52666363#41160781 | 0.2616 | missing_brand | no |  / Fisher & Paykel 90cm 5 Burner Gas Cooktop / 90cm 5 Burner Gas Cooktop |  / F&P 90cm Gas Cooktop (CG905DWNGFCX3) / F&P 90cm Gas Cooktop |
+| 20_small_unseen | word_tfidf | 123 | false_negative | 72664890#57022231 | 0.2616 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | word_tfidf | 2026 | false_positive | 24178185#59765536 | 0.9833 | different_model_numbers | yes | TAG Heuer / TAG Heuer Carrera WAR1112.BA0601 / Find Authentic TAG Heuer Carrera WAR1112.BA0601… | TAG Heuer / TAG Heuer Carrera CAR2A1AB.FT6163 / Find Authentic TAG Heuer Carrera CAR2A1AB.FT616… |
+| 20_small_unseen | word_tfidf | 2026 | false_positive | 50346002#31319857 | 0.9811 | different_model_numbers | yes | Canon / Canon PFI-306G PFI-306G 6664B001AA Ink Cartridg… / The Canon PFI-306G Ink Cartridge, OEM Canon 666… | Canon / Canon PFI-106G PFI-106G 6628B001AA Ink Cartridg… / The Canon 6628B001AA Ink Cartridge Green, OEM C… |
+| 20_small_unseen | word_tfidf | 2026 | false_negative | 52666363#41160781 | 0.2616 | missing_brand | no |  / Fisher & Paykel 90cm 5 Burner Gas Cooktop / 90cm 5 Burner Gas Cooktop |  / F&P 90cm Gas Cooktop (CG905DWNGFCX3) / F&P 90cm Gas Cooktop |
+| 20_small_unseen | word_tfidf | 2026 | false_negative | 72664890#57022231 | 0.2616 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | xgboost | 42 | false_positive | 57030114#35768760 | 0.9756 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_small_unseen | xgboost | 42 | false_positive | 35768760#93115467 | 0.9681 | different_capacities_or_quantities | yes |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  | Asus / Asus Dual GeForce RTX 2060 Super EVO V2 OC 8GB … / Cuda Cores: 2176, Boost Clock: 1725MHz, GDDR6, … |
+| 20_small_unseen | xgboost | 42 | false_negative | 72664890#57022231 | 0.0019 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | xgboost | 42 | false_negative | 74278257#9755230 | 0.0088 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_small_unseen | xgboost | 123 | false_positive | 57030114#35768760 | 0.9864 | different_capacities_or_quantities | yes |  / ASUS GeForce RTX 2060 SUPER DUAL EVO OC V2 / Grafikkort, PCI-Express 3.0, 8GB GDDR6, 1470/17… |  / SVGA Asus GeForce RTX 2060 SUPER 8GB Dual OC Ev… /  |
+| 20_small_unseen | xgboost | 123 | false_positive | 82614828#12059528 | 0.9772 | different_model_numbers | yes |  / Autel Robotics - EVO 2 - Battery Charging Hub / EVO 2Charging HubWith theEVO 2 Battery Charging… |  / Autel Robotics - EVO 2 - Battery / EVO 2 BatteryEvolve with the EVO.After countles… |
+| 20_small_unseen | xgboost | 123 | false_negative | 72664890#57022231 | 0.0009 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | xgboost | 123 | false_negative | 74278257#9755230 | 0.0046 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 20_small_unseen | xgboost | 2026 | false_positive | 76350435#66481726 | 0.9922 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_small_unseen | xgboost | 2026 | false_positive | 68659568#66481726 | 0.9908 | different_capacities_or_quantities | yes |  / iPhone 6s Screen - New / Fix Kit / Black / 新品 /… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone SE Screen - Fix Kit / Black / New / Fix … / Front Glass Digitizer Panel4.0 inch 640 x 1136 … |
+| 20_small_unseen | xgboost | 2026 | false_negative | 72664890#57022231 | 0.0010 | missing_brand | no |  / Toccata Classic Men's White Dial Quartz Watch / Ss 39mmtoccata , white dial, black roman numera… |  / Raymond Weil 5485-STC-00300 /  |
+| 20_small_unseen | xgboost | 2026 | false_negative | 74278257#9755230 | 0.0032 | missing_brand | no |  / Tissot Gents PRC 200 Quartz Classic Black Leath… / This collection has a watch for everyone, from … | Tissot / Tissot T0554171605700 - T055.417.16.057.00 /  |
+| 50_large_unseen | exact:brand | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_large_unseen | exact:brand | fixed | false_positive | 16273245#19079300 | 1.0000 | different_capacities_or_quantities | yes | Znaka: Originln / Originln toner OKI 01101202 (ern) / Originln spotebn materil pro tiskrny OKI | Znaka: Originln / Originln toner Brother TN-2110 ern / Originln spotebn materil pro tiskrny BROTHER |
+| 50_large_unseen | exact:brand | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_large_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_large_unseen | exact:brand_and_title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_large_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_large_unseen | exact:model_number | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_large_unseen | exact:model_number | fixed | false_positive | 70927243#4895903 | 1.0000 | different_product_variants_or_wording | yes |  / Renegade 2Bliss Ready Neumático Mtb Specialized /  |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |
+| 50_large_unseen | exact:model_number | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_large_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_large_unseen | exact:title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_large_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_large_unseen | character_tfidf | 42 | false_positive | 26732160#16011043 | 0.9685 | different_model_numbers | yes |  / BlueSolar PWM-Pro 12/24V-20A / SCC010020110 |  / BlueSolar PWM-Pro 12/24V-5A / SCC010005010 |
+| 50_large_unseen | character_tfidf | 42 | false_positive | 76350435#25351062 | 0.9684 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_large_unseen | character_tfidf | 42 | false_negative | 6997147#71363524 | 0.2036 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_large_unseen | character_tfidf | 42 | false_negative | 25890087#2202474 | 0.2098 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | character_tfidf | 123 | false_positive | 26732160#16011043 | 0.9685 | different_model_numbers | yes |  / BlueSolar PWM-Pro 12/24V-20A / SCC010020110 |  / BlueSolar PWM-Pro 12/24V-5A / SCC010005010 |
+| 50_large_unseen | character_tfidf | 123 | false_positive | 76350435#25351062 | 0.9684 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_large_unseen | character_tfidf | 123 | false_negative | 6997147#71363524 | 0.2036 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_large_unseen | character_tfidf | 123 | false_negative | 25890087#2202474 | 0.2098 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | character_tfidf | 2026 | false_positive | 26732160#16011043 | 0.9685 | different_model_numbers | yes |  / BlueSolar PWM-Pro 12/24V-20A / SCC010020110 |  / BlueSolar PWM-Pro 12/24V-5A / SCC010005010 |
+| 50_large_unseen | character_tfidf | 2026 | false_positive | 76350435#25351062 | 0.9684 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_large_unseen | character_tfidf | 2026 | false_negative | 6997147#71363524 | 0.2036 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_large_unseen | character_tfidf | 2026 | false_negative | 25890087#2202474 | 0.2098 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | magellan_random_forest | 42 | false_positive | 46963156#25152325 | 0.9464 | different_capacities_or_quantities | yes |  / Omega Seamaster 215.33.40.20.01.001 /  |  / Buy Quality Replica Omega Seamaster Planet Ocea… / Quality AAA Replica Omega Seamaster Planet Ocea… |
+| 50_large_unseen | magellan_random_forest | 42 | false_positive | 28797890#17459503 | 0.9430 | different_capacities_or_quantities | yes | Shimano / Shimano BR-M8120 XT 4-Piston Disc Brakes - Rear… /  |  / Deore XT Brakes BL-8100 / BR-M8120 / THE NEW GENERATION OF XT!Shimano's XT M8120 bra… |
+| 50_large_unseen | magellan_random_forest | 42 | false_negative | 52125457#25767244 | 0.0591 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_large_unseen | magellan_random_forest | 42 | false_negative | 24607772#1677678 | 0.0639 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_large_unseen | magellan_random_forest | 123 | false_positive | 28797890#17459503 | 0.9467 | different_capacities_or_quantities | yes | Shimano / Shimano BR-M8120 XT 4-Piston Disc Brakes - Rear… /  |  / Deore XT Brakes BL-8100 / BR-M8120 / THE NEW GENERATION OF XT!Shimano's XT M8120 bra… |
+| 50_large_unseen | magellan_random_forest | 123 | false_positive | 16168518#94837407 | 0.9333 | different_model_numbers | yes | Epson / Ink Cartridge Genuine Black Epson T7741 Bottle … /  |  / GENUINE Brother LC137XL Black HY Ink Tank Cartr… / GENUINE Brother LC137XL Black HY Ink Tank Cartr… |
+| 50_large_unseen | magellan_random_forest | 123 | false_negative | 52125457#25767244 | 0.0333 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_large_unseen | magellan_random_forest | 123 | false_negative | 24607772#1677678 | 0.0500 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_large_unseen | magellan_random_forest | 2026 | false_positive | 28797890#17459503 | 0.9474 | different_capacities_or_quantities | yes | Shimano / Shimano BR-M8120 XT 4-Piston Disc Brakes - Rear… /  |  / Deore XT Brakes BL-8100 / BR-M8120 / THE NEW GENERATION OF XT!Shimano's XT M8120 bra… |
+| 50_large_unseen | magellan_random_forest | 2026 | false_positive | 71384622#32359565 | 0.9423 | different_brands_or_variants | yes | New Era / Gorra New Era 9Forty The League Seattle Seahawk… / New Era 9Forty The League Seattle Seahawks |  / SEATTLE MARINERS THE LEAGUE 9FORTY ADJUSTABLE / MLB COLLECTION |
+| 50_large_unseen | magellan_random_forest | 2026 | false_negative | 52125457#25767244 | 0.0605 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_large_unseen | magellan_random_forest | 2026 | false_negative | 25890087#2202474 | 0.0671 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | word_tfidf | 42 | false_positive | 57253813#32917193 | 0.9830 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_large_unseen | word_tfidf | 42 | false_positive | 58547777#40639947 | 0.9820 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_large_unseen | word_tfidf | 42 | false_negative | 26288023#94929528 | 0.2144 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_large_unseen | word_tfidf | 42 | false_negative | 13704452#87168706 | 0.2144 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_large_unseen | word_tfidf | 123 | false_positive | 57253813#32917193 | 0.9830 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_large_unseen | word_tfidf | 123 | false_positive | 58547777#40639947 | 0.9820 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_large_unseen | word_tfidf | 123 | false_negative | 26288023#94929528 | 0.2144 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_large_unseen | word_tfidf | 123 | false_negative | 13704452#87168706 | 0.2144 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_large_unseen | word_tfidf | 2026 | false_positive | 57253813#32917193 | 0.9830 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_large_unseen | word_tfidf | 2026 | false_positive | 58547777#40639947 | 0.9820 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_large_unseen | word_tfidf | 2026 | false_negative | 26288023#94929528 | 0.2144 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_large_unseen | word_tfidf | 2026 | false_negative | 13704452#87168706 | 0.2144 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_large_unseen | xgboost | 42 | false_positive | 37014432#71622657 | 0.9783 | different_product_variants_or_wording | yes |  / Posca Medium Metallic Red 5M / Non-toxic, water-based POSCA paint markers can … |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_large_unseen | xgboost | 42 | false_positive | 172054#93784937 | 0.9749 | different_capacities_or_quantities | yes |  / 250 Rounds of 2-3/4\" 1-1/8 ounce #7-1/2 shot 1… / Estate's bulk shotgun shells are an easy ticket… |  / 25 Rounds of 12ga 2-3/4\" Ammo by Winchester AA… / This 12 Gauge shotshell from Winchester’s AA li… |
+| 50_large_unseen | xgboost | 42 | false_negative | 25890087#2202474 | 0.0157 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | xgboost | 42 | false_negative | 52125457#25767244 | 0.0761 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_large_unseen | xgboost | 123 | false_positive | 37014432#71622657 | 0.9721 | different_product_variants_or_wording | yes |  / Posca Medium Metallic Red 5M / Non-toxic, water-based POSCA paint markers can … |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_large_unseen | xgboost | 123 | false_positive | 95629679#3745118 | 0.9691 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_large_unseen | xgboost | 123 | false_negative | 25890087#2202474 | 0.0165 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | xgboost | 123 | false_negative | 88973282#20666180 | 0.0425 | missing_brand | no | LG / Lg Led 4K 49UK6300PLB AI /  |  / LG 49\" 4K Ultra HD Flat LED Smart TV / This model features a stunning Ultra HD screen,… |
+| 50_large_unseen | xgboost | 2026 | false_positive | 37014432#71622657 | 0.9852 | different_product_variants_or_wording | yes |  / Posca Medium Metallic Red 5M / Non-toxic, water-based POSCA paint markers can … |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_large_unseen | xgboost | 2026 | false_positive | 95629679#3745118 | 0.9776 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_large_unseen | xgboost | 2026 | false_negative | 25890087#2202474 | 0.0340 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_large_unseen | xgboost | 2026 | false_negative | 88973282#20666180 | 0.0572 | missing_brand | no | LG / Lg Led 4K 49UK6300PLB AI /  |  / LG 49\" 4K Ultra HD Flat LED Smart TV / This model features a stunning Ultra HD screen,… |
+| 50_medium_unseen | exact:brand | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_medium_unseen | exact:brand | fixed | false_positive | 16273245#19079300 | 1.0000 | different_capacities_or_quantities | yes | Znaka: Originln / Originln toner OKI 01101202 (ern) / Originln spotebn materil pro tiskrny OKI | Znaka: Originln / Originln toner Brother TN-2110 ern / Originln spotebn materil pro tiskrny BROTHER |
+| 50_medium_unseen | exact:brand | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_medium_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_medium_unseen | exact:brand_and_title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_medium_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_medium_unseen | exact:model_number | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_medium_unseen | exact:model_number | fixed | false_positive | 70927243#4895903 | 1.0000 | different_product_variants_or_wording | yes |  / Renegade 2Bliss Ready Neumático Mtb Specialized /  |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |
+| 50_medium_unseen | exact:model_number | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_medium_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_medium_unseen | exact:title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_medium_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_medium_unseen | character_tfidf | 42 | false_positive | 76350435#25351062 | 0.9705 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_medium_unseen | character_tfidf | 42 | false_positive | 58547777#40639947 | 0.9697 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | character_tfidf | 42 | false_negative | 6997147#71363524 | 0.2031 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_medium_unseen | character_tfidf | 42 | false_negative | 25890087#2202474 | 0.2135 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | character_tfidf | 123 | false_positive | 76350435#25351062 | 0.9705 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_medium_unseen | character_tfidf | 123 | false_positive | 58547777#40639947 | 0.9697 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | character_tfidf | 123 | false_negative | 6997147#71363524 | 0.2031 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_medium_unseen | character_tfidf | 123 | false_negative | 25890087#2202474 | 0.2135 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | character_tfidf | 2026 | false_positive | 76350435#25351062 | 0.9705 | different_model_numbers | yes |  / iPhone 6s Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel4.7 inch, 750 x 1334… |  / iPhone 4S Screen - New / Fix Kit / Black / Yeni… / Front Glass Digitizer Panel3.5 inch IPS LCD (64… |
+| 50_medium_unseen | character_tfidf | 2026 | false_positive | 58547777#40639947 | 0.9697 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | character_tfidf | 2026 | false_negative | 6997147#71363524 | 0.2031 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_medium_unseen | character_tfidf | 2026 | false_negative | 25890087#2202474 | 0.2135 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | magellan_random_forest | 42 | false_positive | 76343774#40659886 | 0.9235 | different_brands_or_variants | yes | SPECIALIZED / SPECIALIZED BUTCHER GRID 2BR TIRE 29X2.3 /  |  / SPECIALIZED RENEGADE 2BR TIRE 29X2.3 /  |
+| 50_medium_unseen | magellan_random_forest | 42 | false_positive | 172054#17058930 | 0.8953 | different_capacities_or_quantities | yes |  / 250 Rounds of 2-3/4\" 1-1/8 ounce #7-1/2 shot 1… / Estate's bulk shotgun shells are an easy ticket… |  / 250 Rounds of 1 ounce #8 shot 12ga Ammo by Winc… / If you’re a skeet shooter you understand the im… |
+| 50_medium_unseen | magellan_random_forest | 42 | false_negative | 25890087#2202474 | 0.0305 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | magellan_random_forest | 42 | false_negative | 26995615#71622657 | 0.0418 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_medium_unseen | magellan_random_forest | 123 | false_positive | 95629679#3745118 | 0.9101 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_medium_unseen | magellan_random_forest | 123 | false_positive | 76343774#40659886 | 0.9094 | different_brands_or_variants | yes | SPECIALIZED / SPECIALIZED BUTCHER GRID 2BR TIRE 29X2.3 /  |  / SPECIALIZED RENEGADE 2BR TIRE 29X2.3 /  |
+| 50_medium_unseen | magellan_random_forest | 123 | false_negative | 26995615#71622657 | 0.0334 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_medium_unseen | magellan_random_forest | 123 | false_negative | 52125457#25767244 | 0.0343 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_medium_unseen | magellan_random_forest | 2026 | false_positive | 76343774#40659886 | 0.9201 | different_brands_or_variants | yes | SPECIALIZED / SPECIALIZED BUTCHER GRID 2BR TIRE 29X2.3 /  |  / SPECIALIZED RENEGADE 2BR TIRE 29X2.3 /  |
+| 50_medium_unseen | magellan_random_forest | 2026 | false_positive | 95629679#3745118 | 0.8992 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_medium_unseen | magellan_random_forest | 2026 | false_negative | 24607772#1677678 | 0.0268 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_medium_unseen | magellan_random_forest | 2026 | false_negative | 25890087#2202474 | 0.0305 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | word_tfidf | 42 | false_positive | 58547777#40639947 | 0.9813 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | word_tfidf | 42 | false_positive | 94697384#69499657 | 0.9813 | different_model_numbers | yes |  / Everyday Backpack 30L v2 - Midnight / FEATURESVERSATILEFeaturing a clean silhouette w… |  / Everyday Backpack 20L v2 - Charcoal / FEATURESVERSATILEFeaturing a clean silhouette w… |
+| 50_medium_unseen | word_tfidf | 42 | false_negative | 26288023#94929528 | 0.2201 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_medium_unseen | word_tfidf | 42 | false_negative | 13704452#87168706 | 0.2201 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_medium_unseen | word_tfidf | 123 | false_positive | 58547777#40639947 | 0.9813 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | word_tfidf | 123 | false_positive | 94697384#69499657 | 0.9813 | different_model_numbers | yes |  / Everyday Backpack 30L v2 - Midnight / FEATURESVERSATILEFeaturing a clean silhouette w… |  / Everyday Backpack 20L v2 - Charcoal / FEATURESVERSATILEFeaturing a clean silhouette w… |
+| 50_medium_unseen | word_tfidf | 123 | false_negative | 26288023#94929528 | 0.2201 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_medium_unseen | word_tfidf | 123 | false_negative | 13704452#87168706 | 0.2201 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_medium_unseen | word_tfidf | 2026 | false_positive | 58547777#40639947 | 0.9813 | different_product_variants_or_wording | yes |  / AEG 8kg Front Load Dyer / 8kg Front Load Dyer |  / AEG 8kg Front Load Dryer / 8kg Front Load Dryer |
+| 50_medium_unseen | word_tfidf | 2026 | false_positive | 94697384#69499657 | 0.9813 | different_model_numbers | yes |  / Everyday Backpack 30L v2 - Midnight / FEATURESVERSATILEFeaturing a clean silhouette w… |  / Everyday Backpack 20L v2 - Charcoal / FEATURESVERSATILEFeaturing a clean silhouette w… |
+| 50_medium_unseen | word_tfidf | 2026 | false_negative | 26288023#94929528 | 0.2201 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_medium_unseen | word_tfidf | 2026 | false_negative | 13704452#87168706 | 0.2201 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_medium_unseen | xgboost | 42 | false_positive | 95629679#3745118 | 0.9831 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_medium_unseen | xgboost | 42 | false_positive | 37696616#18510686 | 0.9695 | different_product_variants_or_wording | yes |  / Epson Premium Glossy Photo Paper - A4 - 20 Shee… / Complete the picture Don't let lesser photo pap… |  / Epson A4 Glossy Photo Paper 20 Sheets / Epson A4 Glossy Photo Paper 20 Sheets |
+| 50_medium_unseen | xgboost | 42 | false_negative | 25890087#2202474 | 0.0196 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | xgboost | 42 | false_negative | 52125457#25767244 | 0.0499 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_medium_unseen | xgboost | 123 | false_positive | 95629679#3745118 | 0.9825 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_medium_unseen | xgboost | 123 | false_positive | 37696616#18510686 | 0.9686 | different_product_variants_or_wording | yes |  / Epson Premium Glossy Photo Paper - A4 - 20 Shee… / Complete the picture Don't let lesser photo pap… |  / Epson A4 Glossy Photo Paper 20 Sheets / Epson A4 Glossy Photo Paper 20 Sheets |
+| 50_medium_unseen | xgboost | 123 | false_negative | 25890087#2202474 | 0.0253 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | xgboost | 123 | false_negative | 52125457#25767244 | 0.0613 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_medium_unseen | xgboost | 2026 | false_positive | 95629679#3745118 | 0.9808 | different_capacities_or_quantities | yes |  / Peak Design Everyday Backpack 20L v2 - Midnight / Need a bag that easily adapts to your changing … | Peak Design / Peak Design Everyday Backpack 20L V2 /  |
+| 50_medium_unseen | xgboost | 2026 | false_positive | 37696616#18510686 | 0.9746 | different_product_variants_or_wording | yes |  / Epson Premium Glossy Photo Paper - A4 - 20 Shee… / Complete the picture Don't let lesser photo pap… |  / Epson A4 Glossy Photo Paper 20 Sheets / Epson A4 Glossy Photo Paper 20 Sheets |
+| 50_medium_unseen | xgboost | 2026 | false_negative | 25890087#2202474 | 0.0146 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_medium_unseen | xgboost | 2026 | false_negative | 52125457#25767244 | 0.0352 | missing_brand | no |  / iPad 2018 32GB Space Grey Wifi Only /  |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 50_small_unseen | exact:brand | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_small_unseen | exact:brand | fixed | false_positive | 16273245#19079300 | 1.0000 | different_capacities_or_quantities | yes | Znaka: Originln / Originln toner OKI 01101202 (ern) / Originln spotebn materil pro tiskrny OKI | Znaka: Originln / Originln toner Brother TN-2110 ern / Originln spotebn materil pro tiskrny BROTHER |
+| 50_small_unseen | exact:brand | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_small_unseen | exact:brand | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_small_unseen | exact:brand_and_title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_small_unseen | exact:brand_and_title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_small_unseen | exact:model_number | fixed | false_positive | 53262633#84245635 | 1.0000 | different_product_variants_or_wording | yes | Specialized / Specialized Purgatory GRID 2Bliss Ready Tyre /  | Specialized / Specialized Specialized Eliminator Grid Trail / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 50_small_unseen | exact:model_number | fixed | false_positive | 70927243#4895903 | 1.0000 | different_product_variants_or_wording | yes |  / Renegade 2Bliss Ready Neumático Mtb Specialized /  |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |
+| 50_small_unseen | exact:model_number | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_small_unseen | exact:model_number | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_small_unseen | exact:title | fixed | false_negative | 26650551#67991855 | 0.0000 | missing_brand | no |  / Shure Beta58A Handheld Dynamic Microphone / A high-output vocal microphone, the BETA 58A® f… |  / Shure Beta 58A Hand-Held Dynamic High-Output Pr… / The high-output Beta 58A has a natural presence… |
+| 50_small_unseen | exact:title | fixed | false_negative | 17037701#12958636 | 0.0000 | missing_brand | no |  / REMO BA011000 Ambassador Coated Drumhead, 10\" / REMO BA011000 Ambassador Coated Drumhead, 10\"T… |  / Remo Ambassador Coated Drum Heads / The Ambassador Coated is the most popular Drumh… |
+| 50_small_unseen | character_tfidf | 42 | false_positive | 653566#56159566 | 0.9666 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | character_tfidf | 42 | false_positive | 57253813#32917193 | 0.9642 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | character_tfidf | 42 | false_negative | 42244827#46966734 | 0.2418 | missing_brand | no |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |
+| 50_small_unseen | character_tfidf | 42 | false_negative | 6997147#71363524 | 0.2481 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_small_unseen | character_tfidf | 123 | false_positive | 653566#56159566 | 0.9666 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | character_tfidf | 123 | false_positive | 57253813#32917193 | 0.9642 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | character_tfidf | 123 | false_negative | 42244827#46966734 | 0.2418 | missing_brand | no |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |
+| 50_small_unseen | character_tfidf | 123 | false_negative | 6997147#71363524 | 0.2481 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_small_unseen | character_tfidf | 2026 | false_positive | 653566#56159566 | 0.9666 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | character_tfidf | 2026 | false_positive | 57253813#32917193 | 0.9642 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | character_tfidf | 2026 | false_negative | 42244827#46966734 | 0.2418 | missing_brand | no |  / CCW-5C Crank Bolt Bike Wrench / The CCW-5 features both a 14mm socket and 8mm h… | Park Tool / Park Tool CCW-5 Kurbelschraubenschlüssel / Park Tool CCW-5 Kurbelschraubenschlüssel8mm Inn… |
+| 50_small_unseen | character_tfidf | 2026 | false_negative | 6997147#71363524 | 0.2481 | missing_brand | no | Hikvision / Hikvision DS-7608NI-K2 Network Video Recorder 8… /  |  / HK NVR 8 CANALE IP ULTRA HD 4K / NVRHikvision IP 8 canale DS-7608NI-K2; UltraHD … |
+| 50_small_unseen | magellan_random_forest | 42 | false_positive | 65759176#16011043 | 0.8807 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-5A / SCC010005010 |
+| 50_small_unseen | magellan_random_forest | 42 | false_positive | 65759176#5911840 | 0.8780 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-10A / SCC010010010 |
+| 50_small_unseen | magellan_random_forest | 42 | false_negative | 26995615#71622657 | 0.0371 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_small_unseen | magellan_random_forest | 42 | false_negative | 24607772#1677678 | 0.0583 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_small_unseen | magellan_random_forest | 123 | false_positive | 65759176#5911840 | 0.8667 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-10A / SCC010010010 |
+| 50_small_unseen | magellan_random_forest | 123 | false_positive | 86498469#3218354 | 0.8585 | different_model_numbers | yes |  / ACER - OriginalLamp For ACER H6520BD:P1510:P151… / Org. Artikel#: MC.JJT11.001 |  / ACER - REPLACEMENT LAMP FOR ACER H6510BD / ACER REPLACEMENT LAMP FOR ACER H6510BD (MC.JFZ1… |
+| 50_small_unseen | magellan_random_forest | 123 | false_negative | 26995615#71622657 | 0.0418 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_small_unseen | magellan_random_forest | 123 | false_negative | 25890087#2202474 | 0.0444 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_small_unseen | magellan_random_forest | 2026 | false_positive | 65759176#5911840 | 0.8892 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-10A / SCC010010010 |
+| 50_small_unseen | magellan_random_forest | 2026 | false_positive | 65759176#16011043 | 0.8865 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-5A / SCC010005010 |
+| 50_small_unseen | magellan_random_forest | 2026 | false_negative | 24607772#1677678 | 0.0323 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_small_unseen | magellan_random_forest | 2026 | false_negative | 26995615#71622657 | 0.0462 | missing_brand | no |  / Uni Posca Marker PC-5M 1.8-2.5MM Ivory /  |  / Posca Paint Markers - Medium Bullet / The PC-5M medium bullet tip marker is the \"mul… |
+| 50_small_unseen | word_tfidf | 42 | false_positive | 57253813#32917193 | 0.9821 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | word_tfidf | 42 | false_positive | 653566#56159566 | 0.9782 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | word_tfidf | 42 | false_negative | 26288023#94929528 | 0.2635 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_small_unseen | word_tfidf | 42 | false_negative | 13704452#87168706 | 0.2635 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_small_unseen | word_tfidf | 123 | false_positive | 57253813#32917193 | 0.9821 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | word_tfidf | 123 | false_positive | 653566#56159566 | 0.9782 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | word_tfidf | 123 | false_negative | 26288023#94929528 | 0.2635 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_small_unseen | word_tfidf | 123 | false_negative | 13704452#87168706 | 0.2635 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_small_unseen | word_tfidf | 2026 | false_positive | 57253813#32917193 | 0.9821 | different_model_numbers | yes | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T1… / The Tissot T-Race Cy | Tissot / Tissot Stainless Steel T-Sport Men's Watch - T0… / The Tissot Quickster |
+| 50_small_unseen | word_tfidf | 2026 | false_positive | 653566#56159566 | 0.9782 | different_capacities_or_quantities | yes | Tissot / Tissot Mens T-Race Cycling Light Blue Watch T11… / T-RACE DRK SS BLU RUB SW | Tissot / Tissot Mens T-Race Cycling Dark Blue Watch T111… / T-RACE DRK SS BLU RUB SW |
+| 50_small_unseen | word_tfidf | 2026 | false_negative | 26288023#94929528 | 0.2635 | missing_brand | no |  / Garmin Striker 4 010-01550-00 Black frequency =… / Garmin Striker 4 010-01550-00Product Detailscol… |  / GarminStriker Fishfinder w/Gps & Crirp Sonar /  |
+| 50_small_unseen | word_tfidf | 2026 | false_negative | 13704452#87168706 | 0.2635 | missing_brand | no | PHILIPS / G5 Fluorescent Lamp T5 14w 6500K /865 DayLight … /  |  / MASTER TL5 HE 14W/865 1SL / Philips MASTER TL5 HE 14W/865 1SL, EAN: 8711500… |
+| 50_small_unseen | xgboost | 42 | false_positive | 37696616#18510686 | 0.9642 | different_product_variants_or_wording | yes |  / Epson Premium Glossy Photo Paper - A4 - 20 Shee… / Complete the picture Don't let lesser photo pap… |  / Epson A4 Glossy Photo Paper 20 Sheets / Epson A4 Glossy Photo Paper 20 Sheets |
+| 50_small_unseen | xgboost | 42 | false_positive | 8780477#5911840 | 0.9628 | different_model_numbers | yes | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… |  / BlueSolar PWM-Pro 12/24V-10A / SCC010010010 |
+| 50_small_unseen | xgboost | 42 | false_negative | 25890087#2202474 | 0.0138 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_small_unseen | xgboost | 42 | false_negative | 24607772#1677678 | 0.0178 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_small_unseen | xgboost | 123 | false_positive | 8780477#65759176 | 0.9627 | different_model_numbers | yes | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |
+| 50_small_unseen | xgboost | 123 | false_positive | 80085603#41834481 | 0.9569 | different_model_numbers | yes |  / Gordon Black 4 Piece Outdoor Wicker Set / Product infoAbout-Comprising a 2-person lounge … |  / 4-piece Wicker Outdoor Set - Black / 4-piece Wicker Outdoor Set - BlackMeticulously … |
+| 50_small_unseen | xgboost | 123 | false_negative | 25890087#2202474 | 0.0146 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 50_small_unseen | xgboost | 123 | false_negative | 24607772#1677678 | 0.0151 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_small_unseen | xgboost | 2026 | false_positive | 65759176#5911840 | 0.9699 | different_model_numbers | yes |  / Victron Energy BlueSolar PWM Pro Charge Control… / Battery Voltage: 12/24V with automatic system v… |  / BlueSolar PWM-Pro 12/24V-10A / SCC010010010 |
+| 50_small_unseen | xgboost | 2026 | false_positive | 9254635#31011924 | 0.9677 | different_model_numbers | yes |  / Hard Disk Drive portabil SEAGATE Backup Plus Sl… /  |  / 2TB Backup Plus Slim STHN2000401, USB 3.0, Silv… / Seagate 2TB Backup Plus Slim (STHN2000401). A l… |
+| 50_small_unseen | xgboost | 2026 | false_negative | 24607772#1677678 | 0.0039 | missing_brand | no |  / Mf Las B/N A4 Lan F/R 40Ppm Brother Dcpl5500Dn /  | Brother / Brother DCP-L5500DN Business Laser Multi-Functi… / The Brother DCP-L5500DN monochrome laser multi-… |
+| 50_small_unseen | xgboost | 2026 | false_negative | 25890087#2202474 | 0.0154 | abbreviation_or_formatting_difference | no | CANON / Canon EOS RP Mirrorless Digital Camera with 24-… / 26.2MP Full-Frame CMOS SensorDIGIC 8 Image Proc… | Shimano / Shimano Di2 EW-SD50 E-Tube Wire (500mm) / This is a Shimano Ultegra Di2 EW-SD50 Extension… |
+| 80_large_unseen | exact:brand | fixed | false_positive | 63436905#2237025 | 1.0000 | different_model_numbers | yes | Manfrotto / Manfrotto tripod kit MVK500190XV Alu Video Kit / The new MVK500190XV is a video system composed … | Manfrotto / Manfrotto tripod kit MK190X3-3W1 / 190X Aluminum 3 section tripod kit with the 804… |
+| 80_large_unseen | exact:brand | fixed | false_positive | 64304057#35485275 | 1.0000 | different_product_variants_or_wording | yes | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… | Skouts Honor / Skout D Shmpo Hnysckl 16oz / Skout'S Honor Dog Shampoo Honeysuckle 16oz |
+| 80_large_unseen | exact:brand | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_large_unseen | exact:brand | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_large_unseen | exact:brand_and_title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_large_unseen | exact:brand_and_title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_large_unseen | exact:model_number | fixed | false_positive | 79139250#13893314 | 1.0000 | different_brands_or_variants | yes |  / Peak Design - Everyday Camera Sling v2 10L - By… / Minimalist camera Everyday Sling v2 10L from Pe… | Peak design / Peak Design Everyday Sling 10L Camera Bag - Ash / Maglatch- Secure, silent, one-handed bag closur… |
+| 80_large_unseen | exact:model_number | fixed | false_positive | 53540754#88331613 | 1.0000 | different_capacities_or_quantities | yes |  / Philips TL5 HE 14W 830 (MASTER) \| 55cm - Varm V… /  |  / Philips TL5 HE 14W 840 (MASTER) \| 55cm - Blanco… /  |
+| 80_large_unseen | exact:model_number | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_large_unseen | exact:model_number | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_large_unseen | exact:title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_large_unseen | exact:title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_large_unseen | character_tfidf | 42 | false_positive | 92612895#73197482 | 0.9614 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 42 | false_positive | 8810340#73197482 | 0.9590 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 42 | false_negative | 70600296#83244081 | 0.1746 | missing_brand | no |  / 2.27KG - 5.0LB / Strawberry Banana / OPTIMUM NUTRITION 100% WHEY GOLD STANDARD100% W… |  / Optimum Nutrition Gold Standard 100% Whey 5 lbs… / Optimum NutritionGold Standard 100% Whey 5 lbsW… |
+| 80_large_unseen | character_tfidf | 42 | false_negative | 18178431#32252152 | 0.1904 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_large_unseen | character_tfidf | 123 | false_positive | 92612895#73197482 | 0.9614 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 123 | false_positive | 8810340#73197482 | 0.9590 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 123 | false_negative | 70600296#83244081 | 0.1746 | missing_brand | no |  / 2.27KG - 5.0LB / Strawberry Banana / OPTIMUM NUTRITION 100% WHEY GOLD STANDARD100% W… |  / Optimum Nutrition Gold Standard 100% Whey 5 lbs… / Optimum NutritionGold Standard 100% Whey 5 lbsW… |
+| 80_large_unseen | character_tfidf | 123 | false_negative | 18178431#32252152 | 0.1904 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_large_unseen | character_tfidf | 2026 | false_positive | 92612895#73197482 | 0.9614 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 2026 | false_positive | 8810340#73197482 | 0.9590 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | character_tfidf | 2026 | false_negative | 70600296#83244081 | 0.1746 | missing_brand | no |  / 2.27KG - 5.0LB / Strawberry Banana / OPTIMUM NUTRITION 100% WHEY GOLD STANDARD100% W… |  / Optimum Nutrition Gold Standard 100% Whey 5 lbs… / Optimum NutritionGold Standard 100% Whey 5 lbsW… |
+| 80_large_unseen | character_tfidf | 2026 | false_negative | 18178431#32252152 | 0.1904 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_large_unseen | magellan_random_forest | 42 | false_positive | 61901186#3038793 | 0.9267 | different_brands_or_variants | yes | Shimano / Shimano Deore XT BL-M8100/BR-M8120 Disc Brake a… /  |  / Deore XT BL-M8100/BR-M8120 Disc Brake and Lever / With a focus on reduced weight and cross-countr… |
+| 80_large_unseen | magellan_random_forest | 42 | false_positive | 10816#7472344 | 0.9233 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_large_unseen | magellan_random_forest | 42 | false_negative | 58485839#81865746 | 0.0267 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | magellan_random_forest | 42 | false_negative | 13951675#12673715 | 0.0333 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_large_unseen | magellan_random_forest | 123 | false_positive | 10816#7472344 | 0.9451 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_large_unseen | magellan_random_forest | 123 | false_positive | 61901186#3038793 | 0.9319 | different_brands_or_variants | yes | Shimano / Shimano Deore XT BL-M8100/BR-M8120 Disc Brake a… /  |  / Deore XT BL-M8100/BR-M8120 Disc Brake and Lever / With a focus on reduced weight and cross-countr… |
+| 80_large_unseen | magellan_random_forest | 123 | false_negative | 58485839#81865746 | 0.0302 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | magellan_random_forest | 123 | false_negative | 13951675#12673715 | 0.0485 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_large_unseen | magellan_random_forest | 2026 | false_positive | 61901186#3038793 | 0.9334 | different_brands_or_variants | yes | Shimano / Shimano Deore XT BL-M8100/BR-M8120 Disc Brake a… /  |  / Deore XT BL-M8100/BR-M8120 Disc Brake and Lever / With a focus on reduced weight and cross-countr… |
+| 80_large_unseen | magellan_random_forest | 2026 | false_positive | 10816#7472344 | 0.9276 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_large_unseen | magellan_random_forest | 2026 | false_negative | 58485839#81865746 | 0.0396 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | magellan_random_forest | 2026 | false_negative | 13951675#12673715 | 0.0484 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_large_unseen | word_tfidf | 42 | false_positive | 8810340#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 42 | false_positive | 92612895#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 42 | false_negative | 24315621#29177746 | 0.1863 | missing_brand | no |  / Placuna 1 Light Bronze Pendant / Dimensions: 15.75\" Dia x 13\" HWeight: 5 lbsMa… |  / Uttermost Placuna, 1 Lt Pendant / We have taken the simple look of a metal dome p… |
+| 80_large_unseen | word_tfidf | 42 | false_negative | 94609381#27491847 | 0.1899 | missing_brand | no |  / Citizen BU2055-08X Mens Ivory Dial Nylon Strap … / MovementEco-Drive 8729Functions3 Hand, Day-Date… |  / Citizen Eco-Drive Chandler BU2055-08X / For a rugged look with a comfortable fit, this … |
+| 80_large_unseen | word_tfidf | 123 | false_positive | 8810340#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 123 | false_positive | 92612895#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 123 | false_negative | 24315621#29177746 | 0.1863 | missing_brand | no |  / Placuna 1 Light Bronze Pendant / Dimensions: 15.75\" Dia x 13\" HWeight: 5 lbsMa… |  / Uttermost Placuna, 1 Lt Pendant / We have taken the simple look of a metal dome p… |
+| 80_large_unseen | word_tfidf | 123 | false_negative | 94609381#27491847 | 0.1899 | missing_brand | no |  / Citizen BU2055-08X Mens Ivory Dial Nylon Strap … / MovementEco-Drive 8729Functions3 Hand, Day-Date… |  / Citizen Eco-Drive Chandler BU2055-08X / For a rugged look with a comfortable fit, this … |
+| 80_large_unseen | word_tfidf | 2026 | false_positive | 8810340#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-79 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 2026 | false_positive | 92612895#73197482 | 0.9737 | different_capacities_or_quantities | yes | Park Tool / Park Tool BBT-69.2 Bottom Bracket Tool - Tool /  | Park Tool / Park Tool BBT-49.2 Bottom Bracket Tool - Tool /  |
+| 80_large_unseen | word_tfidf | 2026 | false_negative | 24315621#29177746 | 0.1863 | missing_brand | no |  / Placuna 1 Light Bronze Pendant / Dimensions: 15.75\" Dia x 13\" HWeight: 5 lbsMa… |  / Uttermost Placuna, 1 Lt Pendant / We have taken the simple look of a metal dome p… |
+| 80_large_unseen | word_tfidf | 2026 | false_negative | 94609381#27491847 | 0.1899 | missing_brand | no |  / Citizen BU2055-08X Mens Ivory Dial Nylon Strap … / MovementEco-Drive 8729Functions3 Hand, Day-Date… |  / Citizen Eco-Drive Chandler BU2055-08X / For a rugged look with a comfortable fit, this … |
+| 80_large_unseen | xgboost | 42 | false_positive | 9531648#64304057 | 0.9857 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_large_unseen | xgboost | 42 | false_positive | 64607330#96595462 | 0.9857 | different_model_numbers | yes |  / AFS 24-70 2.8VR NIKON LENS / AFS 24-70 2.8VR NIKON LENS F-Mount Lens/FX Form… |  / AF-S VR 70-200 F2.8 FLD NIK LE / Key FeaturesF-Mount Lens/FX FormatAperture Rang… |
+| 80_large_unseen | xgboost | 42 | false_negative | 58485839#81865746 | 0.0164 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | xgboost | 42 | false_negative | 13951675#12673715 | 0.0236 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_large_unseen | xgboost | 123 | false_positive | 9531648#64304057 | 0.9754 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_large_unseen | xgboost | 123 | false_positive | 64607330#96595462 | 0.9701 | different_model_numbers | yes |  / AFS 24-70 2.8VR NIKON LENS / AFS 24-70 2.8VR NIKON LENS F-Mount Lens/FX Form… |  / AF-S VR 70-200 F2.8 FLD NIK LE / Key FeaturesF-Mount Lens/FX FormatAperture Rang… |
+| 80_large_unseen | xgboost | 123 | false_negative | 58485839#81865746 | 0.0200 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | xgboost | 123 | false_negative | 13951675#12673715 | 0.0341 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_large_unseen | xgboost | 2026 | false_positive | 64607330#96595462 | 0.9745 | different_model_numbers | yes |  / AFS 24-70 2.8VR NIKON LENS / AFS 24-70 2.8VR NIKON LENS F-Mount Lens/FX Form… |  / AF-S VR 70-200 F2.8 FLD NIK LE / Key FeaturesF-Mount Lens/FX FormatAperture Rang… |
+| 80_large_unseen | xgboost | 2026 | false_positive | 9531648#64304057 | 0.9736 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_large_unseen | xgboost | 2026 | false_negative | 58485839#81865746 | 0.0231 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_large_unseen | xgboost | 2026 | false_negative | 13951675#12673715 | 0.0369 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | exact:brand | fixed | false_positive | 63436905#2237025 | 1.0000 | different_model_numbers | yes | Manfrotto / Manfrotto tripod kit MVK500190XV Alu Video Kit / The new MVK500190XV is a video system composed … | Manfrotto / Manfrotto tripod kit MK190X3-3W1 / 190X Aluminum 3 section tripod kit with the 804… |
+| 80_medium_unseen | exact:brand | fixed | false_positive | 64304057#35485275 | 1.0000 | different_product_variants_or_wording | yes | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… | Skouts Honor / Skout D Shmpo Hnysckl 16oz / Skout'S Honor Dog Shampoo Honeysuckle 16oz |
+| 80_medium_unseen | exact:brand | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_medium_unseen | exact:brand | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_medium_unseen | exact:brand_and_title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_medium_unseen | exact:brand_and_title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_medium_unseen | exact:model_number | fixed | false_positive | 79139250#13893314 | 1.0000 | different_brands_or_variants | yes |  / Peak Design - Everyday Camera Sling v2 10L - By… / Minimalist camera Everyday Sling v2 10L from Pe… | Peak design / Peak Design Everyday Sling 10L Camera Bag - Ash / Maglatch- Secure, silent, one-handed bag closur… |
+| 80_medium_unseen | exact:model_number | fixed | false_positive | 53540754#88331613 | 1.0000 | different_capacities_or_quantities | yes |  / Philips TL5 HE 14W 830 (MASTER) \| 55cm - Varm V… /  |  / Philips TL5 HE 14W 840 (MASTER) \| 55cm - Blanco… /  |
+| 80_medium_unseen | exact:model_number | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_medium_unseen | exact:model_number | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_medium_unseen | exact:title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_medium_unseen | exact:title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_medium_unseen | character_tfidf | 42 | false_positive | 33045941#29009865 | 0.9559 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.05 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 42 | false_positive | 33045941#94791347 | 0.9551 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 42 | false_negative | 18178431#32252152 | 0.2029 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | character_tfidf | 42 | false_negative | 320211#44579234 | 0.2173 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_medium_unseen | character_tfidf | 123 | false_positive | 33045941#29009865 | 0.9559 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.05 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 123 | false_positive | 33045941#94791347 | 0.9551 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 123 | false_negative | 18178431#32252152 | 0.2029 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | character_tfidf | 123 | false_negative | 320211#44579234 | 0.2173 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_medium_unseen | character_tfidf | 2026 | false_positive | 33045941#29009865 | 0.9559 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.05 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 2026 | false_positive | 33045941#94791347 | 0.9551 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
+| 80_medium_unseen | character_tfidf | 2026 | false_negative | 18178431#32252152 | 0.2029 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | character_tfidf | 2026 | false_negative | 320211#44579234 | 0.2173 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_medium_unseen | magellan_random_forest | 42 | false_positive | 37931146#17954127 | 0.8654 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-OR-GG 30'' High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-BK-GG 30 High Backless Black Metal … /  |
+| 80_medium_unseen | magellan_random_forest | 42 | false_positive | 4895903#53397183 | 0.8546 | different_capacities_or_quantities | yes |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |  / Butcher BLCK DMND 2Bliss Ready / The latest generation of the World-Cup-proven i… |
+| 80_medium_unseen | magellan_random_forest | 42 | false_negative | 13951675#12673715 | 0.0016 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | magellan_random_forest | 42 | false_negative | 18178431#32252152 | 0.0254 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | magellan_random_forest | 123 | false_positive | 24721936#92702787 | 0.8491 | different_capacities_or_quantities | yes |  / APC - Replacement Battery Cartridge #2 / APC Replacement Battery Cartridge #2 - Batteri … |  / Everpure i2000 (2) EV9612-22 Replacement Cartri… / Everpure i2000 (2) EV9612-22 Replacement Cartri… |
+| 80_medium_unseen | magellan_random_forest | 123 | false_positive | 10816#7472344 | 0.8332 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_medium_unseen | magellan_random_forest | 123 | false_negative | 13951675#12673715 | 0.0057 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | magellan_random_forest | 123 | false_negative | 58485839#81865746 | 0.0386 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_medium_unseen | magellan_random_forest | 2026 | false_positive | 24721936#92702787 | 0.8406 | different_capacities_or_quantities | yes |  / APC - Replacement Battery Cartridge #2 / APC Replacement Battery Cartridge #2 - Batteri … |  / Everpure i2000 (2) EV9612-22 Replacement Cartri… / Everpure i2000 (2) EV9612-22 Replacement Cartri… |
+| 80_medium_unseen | magellan_random_forest | 2026 | false_positive | 9531648#64304057 | 0.8306 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_medium_unseen | magellan_random_forest | 2026 | false_negative | 13951675#12673715 | 0.0007 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | magellan_random_forest | 2026 | false_negative | 51775601#96441135 | 0.0308 | missing_brand | no |  / Netgear Business 2x2 DualBand Wls-AC Access Poi… /  |  / ProSafe 1PT 2X2 11AC PROSAFE AP / The NETGEAR ProSAFE WAC720 is a high performanc… |
+| 80_medium_unseen | word_tfidf | 42 | false_positive | 62254612#18344350 | 0.9807 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_medium_unseen | word_tfidf | 42 | false_positive | 18218196#68819356 | 0.9773 | different_model_numbers | yes | Garmin / Garmin 010-01874-00 Striker Plus 7SV with CV52H… / The STRIKER Plus 7sv fishfinder with a bright 7… | Garmin / Garmin 010-01872-00 Striker Plus 5Cv with Cv20-… / The STRIKER Plus 5cv fishfinder with a bright 5… |
+| 80_medium_unseen | word_tfidf | 42 | false_negative | 9531648#22206925 | 0.2087 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_medium_unseen | word_tfidf | 42 | false_negative | 64304057#74172078 | 0.2087 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_medium_unseen | word_tfidf | 123 | false_positive | 62254612#18344350 | 0.9807 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_medium_unseen | word_tfidf | 123 | false_positive | 18218196#68819356 | 0.9773 | different_model_numbers | yes | Garmin / Garmin 010-01874-00 Striker Plus 7SV with CV52H… / The STRIKER Plus 7sv fishfinder with a bright 7… | Garmin / Garmin 010-01872-00 Striker Plus 5Cv with Cv20-… / The STRIKER Plus 5cv fishfinder with a bright 5… |
+| 80_medium_unseen | word_tfidf | 123 | false_negative | 9531648#22206925 | 0.2087 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_medium_unseen | word_tfidf | 123 | false_negative | 64304057#74172078 | 0.2087 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_medium_unseen | word_tfidf | 2026 | false_positive | 62254612#18344350 | 0.9807 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_medium_unseen | word_tfidf | 2026 | false_positive | 18218196#68819356 | 0.9773 | different_model_numbers | yes | Garmin / Garmin 010-01874-00 Striker Plus 7SV with CV52H… / The STRIKER Plus 7sv fishfinder with a bright 7… | Garmin / Garmin 010-01872-00 Striker Plus 5Cv with Cv20-… / The STRIKER Plus 5cv fishfinder with a bright 5… |
+| 80_medium_unseen | word_tfidf | 2026 | false_negative | 9531648#22206925 | 0.2087 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_medium_unseen | word_tfidf | 2026 | false_negative | 64304057#74172078 | 0.2087 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_medium_unseen | xgboost | 42 | false_positive | 10816#7472344 | 0.9532 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_medium_unseen | xgboost | 42 | false_positive | 66763358#55705301 | 0.9504 | different_capacities_or_quantities | yes | Aspire / Coil ASPIRE 0,7 Ohm Mesh Nautilus XS /  |  / ASPIRE NAUTILUS 2S 0.7 OHM MESH COIL /  |
+| 80_medium_unseen | xgboost | 42 | false_negative | 18178431#32252152 | 0.0140 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | xgboost | 42 | false_negative | 13951675#12673715 | 0.0235 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | xgboost | 123 | false_positive | 10816#7472344 | 0.9622 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_medium_unseen | xgboost | 123 | false_positive | 82364086#41505583 | 0.9559 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-YL-GG 30'' High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-SIL-GG 30 High Backless Silver Meta… /  |
+| 80_medium_unseen | xgboost | 123 | false_negative | 18178431#32252152 | 0.0167 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | xgboost | 123 | false_negative | 13951675#12673715 | 0.0175 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_medium_unseen | xgboost | 2026 | false_positive | 10816#7472344 | 0.9730 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
+| 80_medium_unseen | xgboost | 2026 | false_positive | 9531648#64304057 | 0.9696 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_medium_unseen | xgboost | 2026 | false_negative | 18178431#32252152 | 0.0075 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_medium_unseen | xgboost | 2026 | false_negative | 13951675#12673715 | 0.0233 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | exact:brand | fixed | false_positive | 63436905#2237025 | 1.0000 | different_model_numbers | yes | Manfrotto / Manfrotto tripod kit MVK500190XV Alu Video Kit / The new MVK500190XV is a video system composed … | Manfrotto / Manfrotto tripod kit MK190X3-3W1 / 190X Aluminum 3 section tripod kit with the 804… |
+| 80_small_unseen | exact:brand | fixed | false_positive | 64304057#35485275 | 1.0000 | different_product_variants_or_wording | yes | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… | Skouts Honor / Skout D Shmpo Hnysckl 16oz / Skout'S Honor Dog Shampoo Honeysuckle 16oz |
+| 80_small_unseen | exact:brand | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_small_unseen | exact:brand | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_small_unseen | exact:brand_and_title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_small_unseen | exact:brand_and_title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_small_unseen | exact:model_number | fixed | false_positive | 79139250#13893314 | 1.0000 | different_brands_or_variants | yes |  / Peak Design - Everyday Camera Sling v2 10L - By… / Minimalist camera Everyday Sling v2 10L from Pe… | Peak design / Peak Design Everyday Sling 10L Camera Bag - Ash / Maglatch- Secure, silent, one-handed bag closur… |
+| 80_small_unseen | exact:model_number | fixed | false_positive | 53540754#88331613 | 1.0000 | different_capacities_or_quantities | yes |  / Philips TL5 HE 14W 830 (MASTER) \| 55cm - Varm V… /  |  / Philips TL5 HE 14W 840 (MASTER) \| 55cm - Blanco… /  |
+| 80_small_unseen | exact:model_number | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_small_unseen | exact:model_number | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_small_unseen | exact:title | fixed | false_negative | 50968746#43618988 | 0.0000 | missing_brand | no |  / Ernie Ball P06044 Black Coiled Straight to Stra… / Ernie Ball instrument cables feature a high-qua… | Ernie Ball / Ernie Ball Instrument Cable, iled, Black, 30ft"… / Ernie Ball Instrument Cables feature a high-end… |
+| 80_small_unseen | exact:title | fixed | false_negative | 57914917#10218816 | 0.0000 | missing_brand | no |  / Black Monochrome Ribbon - K - 3,000 prints / Black monochrome ribbon Cleaning roller include… | zebra / Zebra iSeries Black Ribbon 800014-901 /  |
+| 80_small_unseen | character_tfidf | 42 | false_positive | 62254612#18344350 | 0.9633 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | character_tfidf | 42 | false_positive | 8780477#71191165 | 0.9626 | different_model_numbers | yes | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… |
+| 80_small_unseen | character_tfidf | 42 | false_negative | 18178431#32252152 | 0.2626 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_small_unseen | character_tfidf | 42 | false_negative | 320211#44579234 | 0.2691 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_small_unseen | character_tfidf | 123 | false_positive | 62254612#18344350 | 0.9633 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | character_tfidf | 123 | false_positive | 8780477#71191165 | 0.9626 | different_model_numbers | yes | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… |
+| 80_small_unseen | character_tfidf | 123 | false_negative | 18178431#32252152 | 0.2626 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_small_unseen | character_tfidf | 123 | false_negative | 320211#44579234 | 0.2691 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_small_unseen | character_tfidf | 2026 | false_positive | 62254612#18344350 | 0.9633 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | character_tfidf | 2026 | false_positive | 8780477#71191165 | 0.9626 | different_model_numbers | yes | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… | Victron Energy / Victron Energy BlueSolar PWM Pro Charge Control… / The BlueSolar PWM-Pro series is ready for use w… |
+| 80_small_unseen | character_tfidf | 2026 | false_negative | 18178431#32252152 | 0.2626 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_small_unseen | character_tfidf | 2026 | false_negative | 320211#44579234 | 0.2691 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
+| 80_small_unseen | magellan_random_forest | 42 | false_positive | 81296852#16628120 | 0.8745 | different_model_numbers | yes |  / ASUS ZenScreen MB16ACE 39,6 cm (15.6\") 1920 x … / ASUS ZenScreen MB16ACE, 39,6 cm (15.6'), 1920 x… |  / Asus MB16AHP 15.6 ", Touchscreen, IPS, FHD, 192… /  |
+| 80_small_unseen | magellan_random_forest | 42 | false_positive | 9531648#64304057 | 0.8417 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_small_unseen | magellan_random_forest | 42 | false_negative | 13951675#12673715 | 0.0008 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | magellan_random_forest | 42 | false_negative | 58485839#81865746 | 0.0302 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_small_unseen | magellan_random_forest | 123 | false_positive | 81296852#16628120 | 0.8648 | different_model_numbers | yes |  / ASUS ZenScreen MB16ACE 39,6 cm (15.6\") 1920 x … / ASUS ZenScreen MB16ACE, 39,6 cm (15.6'), 1920 x… |  / Asus MB16AHP 15.6 ", Touchscreen, IPS, FHD, 192… /  |
+| 80_small_unseen | magellan_random_forest | 123 | false_positive | 28797891#61901186 | 0.8216 | different_model_numbers | yes | Shimano / Shimano BR-M8120 XT 4-Piston Disc Brakes - Fron… /  | Shimano / Shimano Deore XT BL-M8100/BR-M8120 Disc Brake a… /  |
+| 80_small_unseen | magellan_random_forest | 123 | false_negative | 13951675#12673715 | 0.0050 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | magellan_random_forest | 123 | false_negative | 58485839#81865746 | 0.0249 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_small_unseen | magellan_random_forest | 2026 | false_positive | 4895903#808263 | 0.8734 | different_product_variants_or_wording | yes |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |  / Eliminator Grid Trail 2Bliss Ready 29-inch / The Eliminator GRID TRAIL 2Bliss Ready tire fea… |
+| 80_small_unseen | magellan_random_forest | 2026 | false_positive | 81296852#16628120 | 0.8538 | different_model_numbers | yes |  / ASUS ZenScreen MB16ACE 39,6 cm (15.6\") 1920 x … / ASUS ZenScreen MB16ACE, 39,6 cm (15.6'), 1920 x… |  / Asus MB16AHP 15.6 ", Touchscreen, IPS, FHD, 192… /  |
+| 80_small_unseen | magellan_random_forest | 2026 | false_negative | 13951675#12673715 | 0.0031 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | magellan_random_forest | 2026 | false_negative | 58485839#81865746 | 0.0274 | missing_brand | no |  / Curved LCD monitor with Ultra Wide-Color / The 32\" curved E line display offers a truly i… |  / Monitor Philips 31,5" 325E1C/00 VGA HDMI DP /  |
+| 80_small_unseen | word_tfidf | 42 | false_positive | 62254612#18344350 | 0.9814 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | word_tfidf | 42 | false_positive | 66218491#47054569 | 0.9766 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-4304.04.007.07 … / Swiss Made Chronograph with Date | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-5227.04.007 Air… / Steel Swiss Made Chronograph with Date |
+| 80_small_unseen | word_tfidf | 42 | false_negative | 9531648#22206925 | 0.2634 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_small_unseen | word_tfidf | 42 | false_negative | 64304057#74172078 | 0.2634 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_small_unseen | word_tfidf | 123 | false_positive | 62254612#18344350 | 0.9814 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | word_tfidf | 123 | false_positive | 66218491#47054569 | 0.9766 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-4304.04.007.07 … / Swiss Made Chronograph with Date | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-5227.04.007 Air… / Steel Swiss Made Chronograph with Date |
+| 80_small_unseen | word_tfidf | 123 | false_negative | 9531648#22206925 | 0.2634 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_small_unseen | word_tfidf | 123 | false_negative | 64304057#74172078 | 0.2634 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_small_unseen | word_tfidf | 2026 | false_positive | 62254612#18344350 | 0.9814 | different_model_numbers | yes | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … | Asus / ASUS ZenScreen 15.6\" FHD IPS, USBC, Flicker Fr… / Portable Monitor, USB-C connection, Blue Light … |
+| 80_small_unseen | word_tfidf | 2026 | false_positive | 66218491#47054569 | 0.9766 | different_capacities_or_quantities | yes | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-4304.04.007.07 … / Swiss Made Chronograph with Date | Swiss Military Hanowa / Relógio Swiss Military Hanowa06-5227.04.007 Air… / Steel Swiss Made Chronograph with Date |
+| 80_small_unseen | word_tfidf | 2026 | false_negative | 9531648#22206925 | 0.2634 | missing_brand | no |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | SKOUTS HONOR / SKOUTS HONOR SKOUT'S HONOR SHAM/COND 16OZ /  |
+| 80_small_unseen | word_tfidf | 2026 | false_negative | 64304057#74172078 | 0.2634 | missing_brand | no | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |  / Skouts: Pet Shampoo & Conditioner Unscented /  |
+| 80_small_unseen | xgboost | 42 | false_positive | 93393039#10723708 | 0.9891 | different_model_numbers | yes |  / CLASSIC 10' CABLE WITH RIGHT ANGLE WHITE / Ernie Ball instrument cables feature a high-qua… |  / Ernie Ball 10' Straight to Angle Braided Instru… / Ernie Ball instrument straight to angle braided… |
+| 80_small_unseen | xgboost | 42 | false_positive | 9531648#64304057 | 0.9846 | different_brands_or_variants | yes |  / Skout's Honor Probiotic Shampoo + Conditioner D… / Probiotic Shampoo Plus Conditioner Dog of the W… | Skouts Honor / Skout D Shmpo Cond Unscnt 16oz / Skout'S Honor Dog Shampoo Conditioner Unscented… |
+| 80_small_unseen | xgboost | 42 | false_negative | 18178431#32252152 | 0.0026 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+| 80_small_unseen | xgboost | 42 | false_negative | 13951675#12673715 | 0.0044 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | xgboost | 123 | false_positive | 93393039#10723708 | 0.9795 | different_model_numbers | yes |  / CLASSIC 10' CABLE WITH RIGHT ANGLE WHITE / Ernie Ball instrument cables feature a high-qua… |  / Ernie Ball 10' Straight to Angle Braided Instru… / Ernie Ball instrument straight to angle braided… |
+| 80_small_unseen | xgboost | 123 | false_positive | 51933885#9563912 | 0.9703 | different_model_numbers | yes |  / Zebra 800084-914 1.0 mil Clear Top Laminate - 6… / Zebra i-Series 1.0 mil Clear Top Laminate - 625… |  / Zebra 800084-918 Overlaminate Ribbon 625 Images / BackDetailsThe Zebra 800084-918, clear overlami… |
+| 80_small_unseen | xgboost | 123 | false_negative | 13951675#12673715 | 0.0039 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | xgboost | 123 | false_negative | 20547394#25767244 | 0.0068 | missing_brand | no | Apple / Refurbished iPad 2018 32GB Space Gray Wifi only / iPad 2018 - MR7F2LL/A |  / Apple 9.7-inch iPad Wi-Fi - 6th generation - ta… / Whether you're enjoying photos, shopping, or bu… |
+| 80_small_unseen | xgboost | 2026 | false_positive | 53799536#91798176 | 0.9746 | different_model_numbers | yes |  / Fuji Xerox DocuPrint CP405D CM405DF Black Toner… / Buy Fuji Xerox DocuPrint CP405D CM405DF Black T… |  / Brother LC-137XL Black Ink Cartridge LC-137XLBK… / Buy Brother LC-137XL Black Ink Cartridge LC-137… |
+| 80_small_unseen | xgboost | 2026 | false_positive | 93393039#10723708 | 0.9704 | different_model_numbers | yes |  / CLASSIC 10' CABLE WITH RIGHT ANGLE WHITE / Ernie Ball instrument cables feature a high-qua… |  / Ernie Ball 10' Straight to Angle Braided Instru… / Ernie Ball instrument straight to angle braided… |
+| 80_small_unseen | xgboost | 2026 | false_negative | 13951675#12673715 | 0.0052 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
+| 80_small_unseen | xgboost | 2026 | false_negative | 18178431#32252152 | 0.0055 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
+
+## Protocol and interpretation
+
+- Predictive inputs are limited to brand, title and description. IDs, labels, split/evaluation metadata, source metadata, prices/currency and hard-negative flags are excluded from feature builders.
+- Word and character TF-IDF vocabularies are fitted on training offers only; regularization and thresholds are selected on validation.
+- The existing Magellan-style structured representation feeds Random Forest and XGBoost; class weights and scale_pos_weight are derived from training labels.
+- Candidate settings and XGBoost early stopping are chosen on validation only. Test data is not passed to fitting, vocabulary construction or selection.
+- All learned models and thresholds are frozen before test predictions. Exact-match rules are deterministic.
+- Learned-model metrics, predicted counts and confusion cells are mean ± sample standard deviation across seeds. Exact rules are single deterministic evaluations.
+- PR-AUC is average precision, not trapezoidal area. ROC-AUC is null for one-class test partitions.
+- Generated error labels are heuristics. The displayed examples support human review of variants, specification conflicts, aliases and incomplete records.
+
+## Limitations and reproduction
+
+Archive digests are pinned from the independent data-quality acquisition; WDC does not publish upstream checksums. ZIP CRC, download-manifest records, extraction manifests and selected partition hashes are verified before fitting.
+Three seeds provide descriptive variability estimates, not a significance test. This report excludes the 18 integrity-blocked seen/half-seen configurations and must not be represented as a completed 27-cell matrix.
+Any archive, extraction or partition hash mismatch fails before fitting; no synthetic or estimated results are substituted.
+
+
+## Legacy run disposition
+
+The earlier cancelled empirical workflow `48143529296` and artifact `16239210573` are not inputs to this final scorecard. The legacy artifact had incomplete run state and lacked the current signed per-cell evidence contract, complete predictions/checkpoints and current separate word/character baseline design. Only canonical run `48292182515` cell artifacts and aggregate artifact `16307568445` are admitted here.
