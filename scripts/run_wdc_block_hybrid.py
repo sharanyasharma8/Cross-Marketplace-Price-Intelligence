@@ -32,10 +32,7 @@ from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 
-try:
-    import run_wdc_block_small as baseline
-except ModuleNotFoundError:
-    from scripts import run_wdc_block_small as baseline
+from scripts import run_wdc_block_small as baseline
 
 PROTOCOL = "source_test_preserving_v1"
 VALIDATION_TARGET = 0.995
