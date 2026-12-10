@@ -3,14 +3,15 @@
 **Audit date:** 10 December 2026  
 **Repository:** `sharanyasharma8/Cross-Marketplace-Price-Intelligence`  
 **Integration branch:** `integration/end-to-end-v1`  
-**Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open and ready for review against `main` (not draft).  
-**Main HEAD:** `0eb1532f21bf63e092b3b8befd8193f3527fe5e1` (unchanged).
+**Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
+**Main HEAD:** `30f0af93794faf019f63d56968422183ec60ef47`.  
+**Pre-merge integration HEAD:** `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
-The exact current integration SHA is the head commit shown on PR #2. This document intentionally does not pin a SHA that becomes stale whenever the release documentation itself is updated.
+The published default branch is `main`; its current release merge commit is recorded above. The integration branch remains available as the pre-release integration lineage.
 
 ## Executive decision
 
-The implementation, approved empirical evidence, independent classical artifact audit, focused official-source acceptance and release documentation are integrated. The project is ready for technical review as a **reproducible applied-science research release candidate**.
+The implementation, approved empirical evidence, independent classical artifact audit, focused official-source acceptance, downstream frozen price-grouping diagnostic and release documentation are published on `main` as a **reproducible applied-science research prototype**.
 
 It is not a production-ready matcher or a performance-approved product-resolution system. Two key empirical goals remain unmet: WDC Block did not reach its predeclared 99.5% validation target, and the historical WDC Products Transformer produced no automatic matches and zero pairwise clustering F1. These results are retained as findings, not hidden by changing the evaluation protocol.
 
@@ -72,7 +73,7 @@ The focused final acceptance downloaded and rehashed the official 80pair archive
 
 ## Integrated workstreams
 
-The current integration branch includes the accepted work from PRs #7 (source integrity), #12 (identity-only contracts), #8 (retrieval/resolution/clustering/price foundation), #9 (Transformer implementation and comparison), #10 (classical benchmark implementation), #16 (archive/cache integrity), #15 (Transformer/report/price-clustering hardening), #18 (duplicate-offer conflict handling), #19 (Transformer provenance gates), #17 (final nine-cell independent audit), #14 (project documentation), #20 (complete classical scorecard and expanded artifact audit), #22 (all-alias duplicate-offer integrity), and #23 (frozen downstream price-grouping evaluation). PR #13 was closed unmerged because its supplementary K=200 result did not meet the target; PR #6 was closed as superseded with its unique workflow retained for manual dispatch. These integrations target `integration/end-to-end-v1`, not `main`.
+The current integration branch includes the accepted work from PRs #7 (source integrity), #12 (identity-only contracts), #8 (retrieval/resolution/clustering/price foundation), #9 (Transformer implementation and comparison), #10 (classical benchmark implementation), #16 (archive/cache integrity), #15 (Transformer/report/price-clustering hardening), #18 (duplicate-offer conflict handling), #19 (Transformer provenance gates), #17 (final nine-cell independent audit), #14 (project documentation), #20 (complete classical scorecard and expanded artifact audit), #22 (all-alias duplicate-offer integrity), and #23 (frozen downstream price-grouping evaluation), and #24 (post-evaluation release documentation). PR #13 was closed unmerged because its supplementary K=200 result did not meet the target; PR #6 was closed as superseded with its unique workflow retained for manual dispatch. These integrations target `integration/end-to-end-v1`, not `main`.
 
 ## Release disposition
 
@@ -84,4 +85,4 @@ The current integration branch includes the accepted work from PRs #7 (source in
 - **27-cell classical matrix:** incomplete by design because 18 configurations are blocked.
 - **Source archive provenance:** 80pair freshly checked in focused acceptance; 20pair/50pair original ZIP bytes not freshly re-downloaded for the final cell audit.
 
-PR #2 remains open and ready for review against `main`. Main remains at `0eb1532f21bf63e092b3b8befd8193f3527fe5e1`. No merge to `main` has been made. A main-branch merge is a separate release decision and is not performed by this integration closeout.
+PR #2 merged the integration candidate into `main` on 10 December 2026 at `30f0af93794faf019f63d56968422183ec60ef47`. The default branch now contains the source implementation, tests, workflows and evidence. This publication is a research release, not production approval. No independent human review approval was recorded on PR #2; the final CI and evidence review passed, but the large integration remains a substantial change set that should receive ongoing peer review.
