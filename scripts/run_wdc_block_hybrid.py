@@ -531,7 +531,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "and after writing the frozen configuration digest. No test error examples or "
             "test-level tuning diagnostics are included.",
             "",
-            "| Method | PC@50 | PC@100 | PC@200 | PC@500 | PC@1000 | Mean query recall@K selected | "
+            "| Method | PC@50 | PC@100 | PC@200 | PC@500 | PC@1000 | "
+            "Mean query recall@K selected | "
             "MRR@K selected | Labelled precision@K selected | Label coverage@K selected | "
             "Candidate count@K | Reduction ratio |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -557,7 +558,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Runtime and memory",
             "",
-            "| Method | Build seconds | Query seconds | Mean query ms | Index-memory estimate bytes | "
+            "| Method | Build seconds | Query seconds | Mean query ms | "
+            "Index-memory estimate bytes | "
             "Process RSS MiB |",
             "|---|---:|---:|---:|---:|---:|",
         ]
