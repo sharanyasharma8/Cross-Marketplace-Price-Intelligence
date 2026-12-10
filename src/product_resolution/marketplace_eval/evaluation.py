@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import time
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from statistics import median
 from typing import Any
 
@@ -116,6 +116,238 @@ def _currency(value: str | None) -> str | None:
 def _summary(values: Sequence[float]) -> tuple[float, float, float]:
     return float(min(values)), float(median(values)), float(max(values))
 
+
+
+def _merchant_id(offer: Any) -> str | None:
+    """Return only an explicitly supplied merchant identifier; never infer from domain."""
+    direct = getattr(offer, "merchant_id", None)
+    if direct is None:
+        source_fields = getattr(offer, "source_fields", {})
+        direct = source_fields.get("merchant_id") if isinstance(source_fields, Mapping) else None
+    if direct is None:
+        return None
+    value = str(direct).strip()
+    return value or None
+
+
+def _cross_merchant_pair_count(members: list[MarketplaceOffer]) -> int:
+    """Count pairs with two distinct, explicitly supplied merchant IDs."""
+    counts: dict[str, int] = defaultdict(int)
+    for member in members:
+        merchant = _merchant_id(member)
+        if merchant is not None:
+            counts[merchant] += 1
+    known = sum(counts.values())
+    return known * (known - 1) // 2 - sum(
+        count * (count - 1) // 2 for count in counts.values()
+    )
+
+
+def gold_cross_merchant_positive_pairs(offers: list[MarketplaceOffer]) -> set[str]:
+    by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+    for offer in offers:
+        if offer.product_entity_id:
+            by_entity[offer.product_entity_id].append(offer)
+    pairs: set[str] = set()
+    for members in by_entity.values():
+        for left, right in itertools.combinations(members, 2):
+            left_merchant = _merchant_id(left)
+            right_merchant = _merchant_id(right)
+            if (
+                left.source_domain != right.source_domain
+                and left_merchant is not None
+                and right_merchant is not None
+                and left_merchant != right_merchant
+            ):
+                pairs.add(_pair_id(left, right))
+    return pairs
+
+
+def _cross_merchant_cluster_metrics(
+    offers: list[MarketplaceOffer],
+    predicted_entities: dict[str, str],
+) -> dict[str, Any]:
+    gold_groups: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+    predicted_groups: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+    for offer in offers:
+        if _merchant_id(offer) is None:
+            continue
+        if offer.product_entity_id:
+            gold_groups[offer.product_entity_id].append(offer)
+        predicted_groups[predicted_entities[offer.canonical_offer_id]].append(offer)
+
+    total_gold = sum(_cross_merchant_pair_count(members) for members in gold_groups.values())
+    total_predicted = sum(
+        _cross_merchant_pair_count(members) for members in predicted_groups.values()
+    )
+    tp = 0
+    eligible_offer_ids: set[str] = set()
+    correctly_covered_ids: set[str] = set()
+    predicted_covered_ids: set[str] = set()
+    for members in gold_groups.values():
+        if _cross_merchant_pair_count(members):
+            eligible_offer_ids.update(offer.canonical_offer_id for offer in members)
+    for members in predicted_groups.values():
+        if _cross_merchant_pair_count(members):
+            predicted_covered_ids.update(offer.canonical_offer_id for offer in members)
+        by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+        for member in members:
+            if member.product_entity_id:
+                by_entity[member.product_entity_id].append(member)
+        for entity_members in by_entity.values():
+            count = _cross_merchant_pair_count(entity_members)
+            tp += count
+            if count:
+                correctly_covered_ids.update(
+                    offer.canonical_offer_id for offer in entity_members
+                )
+    fp = max(0, total_predicted - tp)
+    fn = max(0, total_gold - tp)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    return {
+        "gold_cross_merchant_pairs": total_gold,
+        "predicted_cross_merchant_pairs": total_predicted,
+        "correct_comparisons": tp,
+        "incorrect_comparisons": fp,
+        "missed_comparisons": fn,
+        "precision": precision,
+        "recall": recall,
+        "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
+        "eligible_priced_offers": len(eligible_offer_ids),
+        "offers_covered_by_any_prediction": len(predicted_covered_ids & eligible_offer_ids),
+        "offers_covered_by_correct_prediction": len(correctly_covered_ids & eligible_offer_ids),
+        "eligible_offer_coverage": (
+            len(predicted_covered_ids & eligible_offer_ids) / len(eligible_offer_ids)
+            if eligible_offer_ids else None
+        ),
+        "status": (
+            "estimable"
+            if total_gold > 0
+            else "not_estimable_verified_cross_merchant_product_pairs_unavailable"
+        ),
+    }
+
+
+def _cross_merchant_price_metrics(
+    offers: list[MarketplaceOffer],
+    predicted_entities: dict[str, str],
+) -> dict[str, Any]:
+    gold_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
+    predicted_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
+    for offer in offers:
+        merchant = _merchant_id(offer)
+        currency = _currency(offer.currency)
+        if merchant is None or currency is None or parse_price(offer.price) is None:
+            continue
+        if offer.product_entity_id:
+            gold_groups[(offer.product_entity_id, currency)].append(offer)
+        predicted_groups[(predicted_entities[offer.canonical_offer_id], currency)].append(offer)
+
+    gold_counts: dict[str, int] = defaultdict(int)
+    predicted_counts: dict[str, int] = defaultdict(int)
+    true_positive_counts: dict[str, int] = defaultdict(int)
+    false_positive_counts: dict[str, int] = defaultdict(int)
+    total_gold = 0
+    total_predicted = 0
+    tp = 0
+    eligible_offers: set[str] = set()
+    predicted_covered: set[str] = set()
+    correctly_covered: set[str] = set()
+    for (_, currency), members in gold_groups.items():
+        count = _cross_merchant_pair_count(members)
+        total_gold += count
+        gold_counts[currency] += count
+        if count:
+            eligible_offers.update(offer.canonical_offer_id for offer in members)
+    for (_, currency), members in predicted_groups.items():
+        count = _cross_merchant_pair_count(members)
+        total_predicted += count
+        predicted_counts[currency] += count
+        if count:
+            predicted_covered.update(offer.canonical_offer_id for offer in members)
+        by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+        for member in members:
+            if member.product_entity_id:
+                by_entity[member.product_entity_id].append(member)
+        for entity_members in by_entity.values():
+            entity_count = _cross_merchant_pair_count(entity_members)
+            tp += entity_count
+            if entity_count:
+                correctly_covered.update(
+                    offer.canonical_offer_id for offer in entity_members
+                )
+        true_positive_counts[currency] += sum(
+            _cross_merchant_pair_count(entity_members)
+            for entity_members in by_entity.values()
+        )
+        false_positive_counts[currency] += (
+            count
+            - sum(
+                _cross_merchant_pair_count(entity_members)
+                for entity_members in by_entity.values()
+            )
+        )
+
+    fp = max(0, total_predicted - tp)
+    fn = max(0, total_gold - tp)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    by_currency: dict[str, Any] = {}
+    for currency in sorted(set(gold_counts) | set(predicted_counts)):
+        c_tp = true_positive_counts[currency]
+        c_fp = false_positive_counts[currency]
+        c_fn = max(0, gold_counts[currency] - c_tp)
+        c_precision = c_tp / (c_tp + c_fp) if c_tp + c_fp else 0.0
+        c_recall = c_tp / (c_tp + c_fn) if c_tp + c_fn else 0.0
+        by_currency[currency] = {
+            "gold_pairs": gold_counts[currency],
+            "predicted_pairs": predicted_counts[currency],
+            "correct_pairs": c_tp,
+            "incorrect_pairs": c_fp,
+            "missed_pairs": c_fn,
+            "precision": c_precision,
+            "recall": c_recall,
+            "f1": (
+                2 * c_precision * c_recall / (c_precision + c_recall)
+                if c_precision + c_recall else 0.0
+            ),
+        }
+    merchant_ids = {_merchant_id(offer) for offer in offers if _merchant_id(offer)}
+    known_offer_count = sum(_merchant_id(offer) is not None for offer in offers)
+    return {
+        "definition": (
+            "distinct verified merchant_id values, distinct source domains, explicit same currency, "
+            "and positive parseable observed prices; merchant identity is never inferred from hostname"
+        ),
+        "verified_merchant_id_offer_coverage": known_offer_count / len(offers) if offers else 0.0,
+        "distinct_verified_merchants": len(merchant_ids),
+        "gold_cross_merchant_pairs": total_gold,
+        "predicted_cross_merchant_pairs": total_predicted,
+        "correct_comparisons": tp,
+        "incorrect_comparisons": fp,
+        "missed_comparisons": fn,
+        "precision": precision if total_gold or total_predicted else None,
+        "recall": recall if total_gold or total_predicted else None,
+        "f1": (
+            2 * precision * recall / (precision + recall)
+            if precision + recall else None
+        ),
+        "eligible_priced_offers": len(eligible_offers),
+        "offers_covered_by_any_prediction": len(predicted_covered & eligible_offers),
+        "offers_covered_by_correct_prediction": len(correctly_covered & eligible_offers),
+        "eligible_priced_offer_coverage": (
+            len(predicted_covered & eligible_offers) / len(eligible_offers)
+            if eligible_offers else None
+        ),
+        "currency_breakdown": by_currency,
+        "fx_conversion_applied": False,
+        "status": (
+            "estimable"
+            if total_gold > 0
+            else "not_estimable_verified_merchant_ids_or_cross_merchant_prices_missing"
+        ),
+    }
 
 def _price_metrics(
     offers: list[MarketplaceOffer],
@@ -524,6 +756,15 @@ def evaluate_locked_test(
         },
         "cluster_quality": cluster,
         "same_currency_price_quality": prices,
+        "cross_source_domain_price_quality": prices,
+        "cross_merchant_price_quality": _cross_merchant_price_metrics(
+            offers,
+            predicted_entities,
+        ),
+        "cross_merchant_cluster_quality": _cross_merchant_cluster_metrics(
+            offers,
+            predicted_entities,
+        ),
         "observed_price_aggregates": observed_aggregates,
         "pair_predictions": pair_predictions,
         "per_query_domain": domain_breakdown,
