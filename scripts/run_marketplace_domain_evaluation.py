@@ -357,6 +357,53 @@ def _fit(args: argparse.Namespace) -> None:
     if len({row.label for row in validation_pairs}) != 2:
         raise ValueError("The frozen validation candidate population must contain both labels.")
 
+    development_manifest_path = output / "development_pair_manifest.json"
+    save_json(
+        development_manifest_path,
+        {
+            "input_sha256": sha256_file(args.input),
+            "domain_assignments": dict(sorted(split.assignments.items())),
+            "training_pair_seed": pair_seed,
+            "training_pairs": [
+                {
+                    "pair_id": row.pair_id,
+                    "left_offer_id": row.left.offer_id,
+                    "right_offer_id": row.right.offer_id,
+                    "label": row.label,
+                    "negative_stratum": row.negative_stratum,
+                    "query_group": row.query_group,
+                    "query_domain": row.query_domain,
+                    "candidate_domain": row.candidate_domain,
+                }
+                for row in train_pairs
+            ],
+            "validation_candidates": [
+                {
+                    "query_id": row.query_id,
+                    "candidate_id": row.candidate_id,
+                    "retrieval_score": row.retrieval_score,
+                    "query_domain": row.query_domain,
+                    "candidate_domain": row.candidate_domain,
+                }
+                for row in validation_candidates
+            ],
+            "validation_pairs": [
+                {
+                    "pair_id": row.pair_id,
+                    "left_offer_id": row.left.offer_id,
+                    "right_offer_id": row.right.offer_id,
+                    "label": row.label,
+                    "negative_stratum": row.negative_stratum,
+                    "query_group": row.query_group,
+                    "query_domain": row.query_domain,
+                    "candidate_domain": row.candidate_domain,
+                    "retrieval_score": row.retrieval_score,
+                }
+                for row in validation_pairs
+            ],
+        },
+    )
+
     matchers = [
         FittedMatcher(
             name="tfidf_word_char",
@@ -397,6 +444,7 @@ def _fit(args: argparse.Namespace) -> None:
     frozen: dict[str, Any] = {
         "protocol_id": PRE_REGISTERED_PROTOCOL["protocol_id"],
         "test_lock_sha256": sha256_file(lock_path),
+        "development_pair_manifest_sha256": sha256_file(development_manifest_path),
         "validation_candidate_pair_count": len(validation_pairs),
         "training_pair_count": len(train_pairs),
         "training_negative_strata": {
@@ -509,10 +557,11 @@ def _test(args: argparse.Namespace) -> None:
     lock_path = output / "marketplace_evaluation_lock.json"
     policy_path = output / "frozen_validation_policies.json"
     registry_path = output / "model_registry.json"
+    development_manifest_path = output / "development_pair_manifest.json"
     marker_path = output / "test_started.json"
     report_path = output / "test_evaluation.json"
     manifest_path = output / "test_reproducibility_manifest.json"
-    for required in (lock_path, policy_path, registry_path):
+    for required in (lock_path, policy_path, registry_path, development_manifest_path):
         if not required.is_file():
             raise FileNotFoundError(f"Required frozen artifact is missing: {required}")
     if any(path.exists() for path in (marker_path, report_path, manifest_path)):
@@ -529,6 +578,10 @@ def _test(args: argparse.Namespace) -> None:
 
     if frozen.get("model_registry_sha256") != sha256_file(registry_path):
         raise ValueError("Model registry changed after validation policies were frozen.")
+    if frozen.get("development_pair_manifest_sha256") != sha256_file(
+        development_manifest_path
+    ):
+        raise ValueError("Training/validation pair manifest changed after policy freeze.")
     for model_entry in registry.get("models", []):
         artifact_path = model_entry.get("artifact_path")
         if model_entry.get("kind") != "tfidf":
@@ -694,6 +747,7 @@ def _test(args: argparse.Namespace) -> None:
         "lock_sha256": sha256_file(lock_path),
         "frozen_validation_policies_sha256": sha256_file(policy_path),
         "model_registry_sha256": sha256_file(registry_path),
+        "development_pair_manifest_sha256": sha256_file(development_manifest_path),
         "input_sha256": sha256_file(args.input),
         "candidate_retrieval_path": str(candidate_path),
         "candidate_retrieval_sha256": sha256_file(candidate_path),
