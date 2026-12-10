@@ -276,7 +276,9 @@ def test_parser_ignores_forbidden_metadata_even_when_it_contains_identity_values
     )
     assert not attrs.get("model_number")
     assert not attrs.get("storage_gb")
-    assert not attrs.get("product_type")
+    # "phone" is genuinely present in the permitted title field; the forbidden
+    # category value "smartphone" must not be read to replace or augment it.
+    assert {item.canonical for item in attrs.get("product_type")} == {"phone"}
 
 
 def test_pair_features_expose_typed_agreement_conflict_missing_and_ambiguity() -> None:
@@ -475,3 +477,43 @@ def test_router_standards_and_generation_codes_are_not_model_numbers() -> None:
     attrs = _attrs("Router AX3000 Wi-Fi 6 USB 2.0 Cat6 AV1 Gen3")
     assert not attrs.get("model_number")
     assert [item.canonical for item in attrs.get("generation")] == ["3"]
+
+
+def test_explicit_model_no_cue_is_case_insensitive_and_high_confidence() -> None:
+    left = _attrs("Acme device Model No: ab123")
+    right = _attrs("Acme device MODEL NO: ab124")
+    comparison = compare_attribute(left, right, "model_number")
+    assert comparison.state == ComparisonState.CONTRADICTION
+
+
+def test_phone_model_capacity_is_interpreted_as_storage_unless_ram_is_labelled() -> None:
+    left = _attrs("Samsung Galaxy S24 256GB")
+    right = _attrs("Samsung Galaxy S24 512GB")
+    assert compare_attribute(left, right, "storage_gb").state == (
+        ComparisonState.CONTRADICTION
+    )
+
+    ram = _attrs("Samsung Galaxy S24 8GB RAM")
+    assert [item.canonical for item in ram.get("ram_gb")] == ["8"]
+    assert not ram.get("storage_gb")
+
+
+def test_galaxy_s24_plus_and_base_have_distinct_model_numbers() -> None:
+    base = _attrs("Samsung Galaxy S24 smartphone")
+    plus = _attrs("Samsung Galaxy S24+ smartphone")
+    assert compare_attribute(base, plus, "model_number").state == (
+        ComparisonState.CONTRADICTION
+    )
+
+
+def test_galaxy_tab_is_not_misclassified_as_a_smartphone() -> None:
+    attrs = _attrs("Samsung Galaxy Tab S9 tablet")
+    assert {item.canonical for item in attrs.get("product_type")} == {"tablet"}
+
+
+def test_product_type_synonyms_do_not_self_conflict() -> None:
+    mobile = _attrs("Acme mobile phone")
+    smartphone = _attrs("Acme smartphone")
+    assert compare_attribute(mobile, smartphone, "product_type").state == (
+        ComparisonState.NORMALIZED_AGREEMENT
+    )

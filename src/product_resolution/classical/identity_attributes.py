@@ -411,7 +411,13 @@ def _parse_model_numbers(
         if any(canonical.endswith(unit) for unit in ("mah", "khz", "mhz", "ghz", "gb", "tb", "ml")):
             continue
         prefix = text[max(0, match.start() - 24) : match.start()]
-        explicit = bool(re.search(r"(?:model|part)\s*(?:number|no\.?|#)?\s*[:#=-]?\s*$", prefix))
+        explicit = bool(
+            re.search(
+                r"(?:model|part)\s*(?:number|no\.?|#)?\s*[:#=-]?\s*$",
+                prefix,
+                re.IGNORECASE,
+            )
+        )
         has_separator = bool(re.search(r"[-_/]", raw))
         uppercase_code = any(char.isupper() for char in raw) and any(char.isdigit() for char in raw)
         confidence = (
