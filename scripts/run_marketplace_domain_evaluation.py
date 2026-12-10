@@ -228,29 +228,47 @@ def _scientific_decision(
     test_offers: list[Any],
     test_domains: set[str],
 ) -> dict[str, Any]:
-    """Apply the pre-registered pass/fail thresholds to the validation-selected model."""
+    """Apply pre-registered criteria to explicit cross-merchant evidence."""
     champion = next((row for row in models if row["model"] == champion_name), None)
     if champion is None:
         raise ValueError("Validation-selected champion is absent from test results.")
+
     entity_domains: dict[str, set[str]] = {}
+    entity_merchants: dict[str, set[str]] = {}
     for offer in test_offers:
         if offer.product_entity_id:
             entity_domains.setdefault(offer.product_entity_id, set()).add(offer.source_domain)
+            if offer.merchant_id:
+                entity_merchants.setdefault(offer.product_entity_id, set()).add(
+                    offer.merchant_id
+                )
     cross_domain_groups = sum(len(domains) >= 2 for domains in entity_domains.values())
+    cross_merchant_groups = sum(
+        len(merchants) >= 2
+        for merchants in entity_merchants.values()
+    )
+    distinct_merchants = {offer.merchant_id for offer in test_offers if offer.merchant_id}
+    merchant_offer_coverage = (
+        sum(offer.merchant_id is not None for offer in test_offers) / len(test_offers)
+        if test_offers else 0.0
+    )
 
-    pair = champion["test_pairwise"]
+    pair = champion["cross_merchant_pairwise"]
     interval = (
         pair.get("product_group_bootstrap", {})
         .get("intervals", {})
         .get("precision")
     )
     precision_lower = interval.get("lower_95") if isinstance(interval, dict) else None
-    cluster = champion["cluster_quality"]
-    price = champion["same_currency_price_quality"]
-    candidate = champion["candidate_recall"].get("candidate_recall")
+    cluster = champion["cross_merchant_cluster_quality"]
+    price = champion["cross_merchant_price_quality"]
+    candidate = champion["cross_merchant_candidate_recall"].get("candidate_recall")
+    candidate_support = champion["cross_merchant_candidate_recall"].get(
+        "gold_cross_merchant_positive_pairs", 0
+    )
     criteria = [
         {
-            "criterion": "at_least_three_locked_test_domains",
+            "criterion": "at_least_three_locked_test_source_domains",
             "required": 3,
             "observed": len(test_domains),
             "passed": len(test_domains) >= 3,
@@ -262,65 +280,87 @@ def _scientific_decision(
             "passed": cross_domain_groups >= 30,
         },
         {
-            "criterion": "at_least_30_held_out_hard_negatives",
-            "required": 30,
-            "observed": pair.get("negative_strata_breakdown", {}).get("hard", {}).get(
-                "negative_count", 0
-            ),
-            "passed": pair.get("negative_strata_breakdown", {}).get("hard", {}).get(
-                "negative_count", 0
-            ) >= 30,
+            "criterion": "verified_merchant_id_offer_coverage",
+            "required": 0.95,
+            "observed": merchant_offer_coverage,
+            "passed": merchant_offer_coverage >= 0.95,
         },
         {
-            "criterion": "candidate_recall",
+            "criterion": "at_least_three_verified_merchants",
+            "required": 3,
+            "observed": len(distinct_merchants),
+            "passed": len(distinct_merchants) >= 3,
+        },
+        {
+            "criterion": "at_least_30_cross_merchant_product_groups",
+            "required": 30,
+            "observed": cross_merchant_groups,
+            "passed": cross_merchant_groups >= 30,
+        },
+        {
+            "criterion": "at_least_30_cross_merchant_candidate_positive_pairs",
+            "required": 30,
+            "observed": candidate_support,
+            "passed": candidate_support >= 30,
+        },
+        {
+            "criterion": "at_least_30_held_out_cross_merchant_hard_negatives",
+            "required": 30,
+            "observed": pair.get("hard_negative_count", 0),
+            "passed": pair.get("hard_negative_count", 0) >= 30,
+        },
+        {
+            "criterion": "cross_merchant_candidate_recall",
             "required": 0.95,
             "observed": candidate,
             "passed": candidate is not None and candidate >= 0.95,
         },
         {
-            "criterion": "automatic_match_precision",
+            "criterion": "cross_merchant_automatic_match_precision",
             "required": 0.99,
             "observed": pair.get("automatic_match_precision"),
-            "passed": pair.get("automatic_match_precision", 0.0) >= 0.99,
+            "passed": pair.get("automatic_match_precision") is not None
+            and pair["automatic_match_precision"] >= 0.99,
         },
         {
-            "criterion": "automatic_match_precision_product_group_bootstrap_lower_95",
+            "criterion": "cross_merchant_automatic_precision_bootstrap_lower_95",
             "required": 0.95,
             "observed": precision_lower,
             "passed": precision_lower is not None and precision_lower >= 0.95,
         },
         {
-            "criterion": "automatic_match_coverage",
+            "criterion": "cross_merchant_automatic_match_coverage",
             "required": 0.01,
             "observed": pair.get("automatic_match_coverage"),
-            "passed": pair.get("automatic_match_coverage", 0.0) >= 0.01,
+            "passed": pair.get("automatic_match_coverage") is not None
+            and pair["automatic_match_coverage"] >= 0.01,
         },
         {
-            "criterion": "cluster_pairwise_precision",
+            "criterion": "cross_merchant_cluster_pairwise_precision",
             "required": 0.99,
-            "observed": cluster.get("pairwise_precision"),
-            "passed": cluster.get("pairwise_precision", 0.0) >= 0.99,
+            "observed": cluster.get("precision"),
+            "passed": cluster.get("precision") is not None and cluster["precision"] >= 0.99,
         },
         {
-            "criterion": "cluster_pairwise_recall",
+            "criterion": "cross_merchant_cluster_pairwise_recall",
             "required": 0.50,
-            "observed": cluster.get("pairwise_recall"),
-            "passed": cluster.get("pairwise_recall", 0.0) >= 0.50,
+            "observed": cluster.get("recall"),
+            "passed": cluster.get("recall") is not None and cluster["recall"] >= 0.50,
         },
         {
-            "criterion": "same_currency_price_pair_precision",
+            "criterion": "cross_merchant_same_currency_price_precision",
             "required": 0.99,
             "observed": price.get("precision"),
-            "passed": price.get("precision", 0.0) >= 0.99,
+            "passed": price.get("precision") is not None and price["precision"] >= 0.99,
         },
         {
-            "criterion": "same_currency_price_pair_recall",
+            "criterion": "cross_merchant_same_currency_price_recall",
             "required": 0.50,
             "observed": price.get("recall"),
-            "passed": price.get("recall", 0.0) >= 0.50,
+            "passed": price.get("recall") is not None and price["recall"] >= 0.50,
         },
         {
-            "criterion": "eligible_priced_offer_coverage",
+            "criterion": "cross_merchant_eligible_priced_offer_coverage",
             "required": 0.05,
             "observed": price.get("eligible_priced_offer_coverage"),
             "passed": (
@@ -337,14 +377,19 @@ def _scientific_decision(
         "criteria": criteria,
         "failed_criteria": [row["criterion"] for row in criteria if not row["passed"]],
         "interpretation": (
-            "The pre-registered primary model meets the minimum evidence threshold for "
-            "cross-source product matching and same-currency observed-price comparison."
+            "The validation-selected model meets every pre-registered cross-merchant "
+            "matching and same-currency price comparison criterion."
             if passed
-            else "The pre-registered primary model did not meet every minimum evidence threshold. "
-            "Do not claim reliable cross-source matching or trustworthy price comparisons."
+            else "The system has not demonstrated reliable cross-merchant product matching "
+            "and trustworthy same-currency price comparisons. Missing verified merchant IDs, "
+            "insufficient denominators, or non-estimable metrics are no-go outcomes."
         ),
-        "decision_scope": "research benchmark only; not a production/live-price guarantee",
+        "decision_scope": (
+            "research benchmark only; this does not guarantee production performance, "
+            "real-time monitoring, or price forecasting"
+        ),
     }
+
 
 def _fit(args: argparse.Namespace) -> None:
     output = Path(args.output_dir)
