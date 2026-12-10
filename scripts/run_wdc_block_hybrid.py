@@ -481,7 +481,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "The following categories are computed only for positive validation pairs missed "
             "at the stated cutoff. Categories are nonexclusive.",
             "",
-            "| Method | Cutoff | Missed positive pairs | " + " | ".join(
+            "| Method | Cutoff | Missed positive pairs | "
+            + " | ".join(
                 [
                     "Missing brand",
                     "Abbreviated/reformatted",
@@ -491,7 +492,8 @@ def _render_report(result: dict[str, Any]) -> str:
                     "Title/description disagreement",
                     "Other",
                 ]
-            ) + " |",
+            )
+            + " |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
