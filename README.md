@@ -143,6 +143,7 @@ The commands and report locations for each workstream are described in the detai
 | Classical unseen baselines | `docs/CLASSICAL_UNSEEN_RESULTS.md`, `reports/validation/classical_unseen_final_artifact_audit.*` |
 | Transformer model, checkpoint, calibration and resolution | `docs/TRANSFORMER_MODELS.md`, `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` |
 | Retrieval, clustering and observed prices | `src/product_resolution/retrieval/`, `src/product_resolution/pipeline.py`, `src/product_resolution/price_intelligence/` |
+| Frozen downstream price-grouping evaluation | `docs/FROZEN_PRICE_INTELLIGENCE_EVALUATION.md`, `reports/price_intelligence/frozen_80_small_summary.json` |
 | Release sequencing and integration evidence | `docs/INTEGRATION_SEQUENCE.md`, `docs/PROJECT_EVIDENCE_STATUS.md` |
 
 ## Current release status
