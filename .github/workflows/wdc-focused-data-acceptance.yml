@@ -1,5 +1,5 @@
 name: WDC focused data acceptance
-run-name: WDC focused official-source acceptance (release closeout)
+run-name: WDC focused official-source acceptance (final documented integration HEAD)
 
 on:
   push:
