@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -313,6 +314,39 @@ def test_locked_test_evaluation_scores_clusters_and_currency_safe_prices() -> No
     assert result["same_currency_price_quality"]["fx_conversion_applied"] is False
     assert result["observed_price_aggregates"]
     assert all(row["currency"] == "USD" for row in result["observed_price_aggregates"])
+
+
+def test_missing_merchant_ids_are_not_inferred_from_source_domains() -> None:
+    offers = [replace(item, merchant_id=None) for item in synthetic_offers()]
+    split = assign_domain_splits(offers)
+    test_offers = split.offers_for(offers, "test")
+    candidates = retrieve_cross_domain_candidates(test_offers, depth=50)
+
+    def same_title(pair_rows: list[Any]) -> np.ndarray:
+        return np.asarray(
+            [8.0 if row.left.title == row.right.title else -8.0 for row in pair_rows]
+        )
+
+    result = evaluate_locked_test(
+        test_offers,
+        candidates,
+        model_name="domain-only-synthetic",
+        score_pairs=same_title,
+        calibrator=_DeterministicCalibrator(),
+        decision_policy={"match_threshold": 0.9, "reject_threshold": 0.1},
+        bootstrap_replicates=100,
+    )
+    assert result["candidate_recall"]["candidate_recall"] == pytest.approx(1.0)
+    assert result["same_currency_price_quality"]["f1"] == pytest.approx(1.0)
+    assert result["cross_merchant_candidate_recall"]["status"] == (
+        "not_estimable_verified_merchant_ids_missing"
+    )
+    assert result["cross_merchant_pairwise"]["status"] == (
+        "not_estimable_verified_merchant_ids_missing"
+    )
+    assert result["cross_merchant_price_quality"]["status"] == (
+        "not_estimable_verified_merchant_ids_or_cross_merchant_prices_missing"
+    )
 
 
 def test_price_quality_never_pairs_different_currencies() -> None:
