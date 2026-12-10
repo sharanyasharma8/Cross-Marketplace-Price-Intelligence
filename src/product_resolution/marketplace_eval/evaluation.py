@@ -32,6 +32,7 @@ def candidate_pairs(
     candidates: list[CandidateRecord],
     *,
     hard_similarity_min: float = 0.12,
+    require_both_classes: bool = True,
 ) -> list[PairRecord]:
     """Attach evaluation labels after retrieval has fixed the candidate population."""
     by_id = {offer.canonical_offer_id: offer for offer in offers}
@@ -68,9 +69,9 @@ def candidate_pairs(
                 retrieval_score=candidate.retrieval_score,
             )
         )
-    if not rows:
+    if not rows and require_both_classes:
         raise ValueError("Frozen retrieval produced no cross-domain candidate pairs.")
-    if len({row.label for row in rows}) < 2:
+    if require_both_classes and len({row.label for row in rows}) < 2:
         raise ValueError("The retrieved pair population must include positives and negatives.")
     return rows
 
@@ -298,7 +299,7 @@ def evaluate_locked_test(
 ) -> dict[str, Any]:
     """Evaluate one frozen model and policy on one externally locked test population."""
     started = time.perf_counter()
-    rows = candidate_pairs(offers, candidates)
+    rows = candidate_pairs(offers, candidates, require_both_classes=False)
     labels = np.asarray([row.label for row in rows], dtype=np.int64)
     raw_scores = np.asarray(score_pairs(rows), dtype=np.float64).reshape(-1)
     if len(raw_scores) != len(rows) or not np.isfinite(raw_scores).all():
@@ -312,12 +313,25 @@ def evaluate_locked_test(
         reject_threshold=reject_threshold,
     )
     counts = decision_counts(probabilities, match_threshold, reject_threshold)
-    metrics = pairwise_metrics(
-        labels,
-        probabilities,
-        match_threshold,
-        groups=[row.query_group for row in rows],
-        bootstrap_replicates=bootstrap_replicates,
+    metrics = (
+        pairwise_metrics(
+            labels,
+            probabilities,
+            match_threshold,
+            groups=[row.query_group for row in rows],
+            bootstrap_replicates=bootstrap_replicates,
+        )
+        if rows
+        else {
+            "pair_count": 0,
+            "positive_count": 0,
+            "negative_count": 0,
+            "precision": None,
+            "recall": None,
+            "f1": None,
+            "pr_auc": None,
+            "warning": "No candidates were retrieved; pairwise metrics are not estimable.",
+        }
     )
     domain_breakdown: dict[str, Any] = {}
     for domain in sorted({row.query_domain or "" for row in rows}):
