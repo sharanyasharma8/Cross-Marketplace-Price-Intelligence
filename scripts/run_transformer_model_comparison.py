@@ -224,13 +224,29 @@ def _verify_distilbert_artifact(
         expected_hash = dataset["partitions"][split]["sha256"]
         if actual_hashes != [expected_hash]:
             raise ValueError(f"DistilBERT {split} partition differs from approved unseen evidence.")
+    summary_provenance = run_summary.get("dataset_provenance", {})
     if provenance.get("test_loaded") is not False:
         raise ValueError("DistilBERT training provenance does not prove test was unopened.")
-    if run_summary.get("test_split_loaded") is not False:
+    if (
+        run_summary.get("test_split_loaded") is not False
+        or summary_provenance.get("test_loaded") is not False
+    ):
         raise ValueError("DistilBERT training summary does not prove test was unopened.")
+    for split in ("train", "validation"):
+        summary_split = summary_provenance.get(split, {})
+        if (
+            sorted(summary_split.get("source_sha256", []))
+            != [dataset["partitions"][split]["sha256"]]
+            or summary_split.get("split") != split
+        ):
+            raise ValueError(
+                f"DistilBERT summary {split} source hashes differ from approved unseen evidence."
+            )
     if TrainingConfig(**original_training) != training_config:
         raise ValueError("DistilBERT training settings do not match controlled settings.")
     summary_model = run_summary["models"]["pairwise_scorer"]
+    if summary_model.get("checkpoint_revision") != expected_revision:
+        raise ValueError("DistilBERT training summary records a different resolved revision.")
     _verify_validation_selection_evidence(history, summary_model)
 
     state_hash = _sha256(source_dir / "model_state.pt")
