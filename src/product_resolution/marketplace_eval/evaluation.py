@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import itertools
-import math
 import time
 from collections import defaultdict
 from collections.abc import Callable, Sequence
@@ -92,10 +91,8 @@ def gold_cross_domain_positive_pairs(offers: list[MarketplaceOffer]) -> set[str]
 def candidate_recall(offers: list[MarketplaceOffer], candidates: list[CandidateRecord]) -> dict[str, Any]:
     gold = gold_cross_domain_positive_pairs(offers)
     retrieved = {
-        _pair_id(
-            next(offer for offer in offers if offer.canonical_offer_id == row.query_id),
-            next(offer for offer in offers if offer.canonical_offer_id == row.candidate_id),
-        )
+        _pair_id(offer_by_id[row.query_id], offer_by_id[row.candidate_id])
+        for offer_by_id in [{offer.canonical_offer_id: offer for offer in offers}]
         for row in candidates
     }
     hits = gold & retrieved
@@ -123,60 +120,86 @@ def _price_metrics(
     predicted_entities: dict[str, str],
 ) -> dict[str, Any]:
     """Score predicted same-currency cross-domain pairings and pure-cluster summaries."""
-    by_id = {offer.canonical_offer_id: offer for offer in offers}
-    gold_pairs: set[tuple[str, str]] = set()
-    predicted_pairs: set[tuple[str, str]] = set()
+    gold_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
+    predicted_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
     all_by_entity_currency: dict[tuple[str, str], list[float]] = defaultdict(list)
-    predicted_by_cluster_currency: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     for offer in offers:
         currency = _currency(offer.currency)
         price = parse_price(offer.price)
-        if currency and price is not None and offer.product_entity_id:
+        if currency is None or price is None:
+            continue
+        if offer.product_entity_id:
+            gold_groups[(offer.product_entity_id, currency)].append(offer)
+        predicted_groups[(predicted_entities[offer.canonical_offer_id], currency)].append(offer)
+        if offer.product_entity_id:
             all_by_entity_currency[(offer.product_entity_id, currency)].append(price)
-        predicted_by_cluster_currency[(predicted_entities[offer.canonical_offer_id], currency or "")].append(offer)
 
-    for left, right in itertools.combinations(offers, 2):
-        if left.source_domain == right.source_domain:
-            continue
-        left_currency = _currency(left.currency)
-        right_currency = _currency(right.currency)
-        if left_currency is None or left_currency != right_currency:
-            continue
-        if parse_price(left.price) is None or parse_price(right.price) is None:
-            continue
-        key = tuple(sorted((left.canonical_offer_id, right.canonical_offer_id)))
-        if left.product_entity_id == right.product_entity_id:
-            gold_pairs.add(key)
-        if predicted_entities[left.canonical_offer_id] == predicted_entities[right.canonical_offer_id]:
-            predicted_pairs.add(key)
+    gold_counts: dict[str, int] = defaultdict(int)
+    predicted_counts: dict[str, int] = defaultdict(int)
+    true_positive_counts: dict[str, int] = defaultdict(int)
+    false_positive_counts: dict[str, int] = defaultdict(int)
+    covered_offer_ids: set[str] = set()
+    eligible_offer_ids: set[str] = set()
+    total_gold = 0
+    total_predicted = 0
+    tp = 0
+    fp = 0
 
-    tp = len(gold_pairs & predicted_pairs)
-    fp = len(predicted_pairs - gold_pairs)
-    fn = len(gold_pairs - predicted_pairs)
+    def cross_domain_pair_count(members: list[MarketplaceOffer]) -> int:
+        domain_counts: dict[str, int] = defaultdict(int)
+        for member in members:
+            domain_counts[member.source_domain] += 1
+        total = len(members)
+        return (total * (total - 1) // 2) - sum(
+            count * (count - 1) // 2 for count in domain_counts.values()
+        )
+
+    for (entity, currency), members in gold_groups.items():
+        count = cross_domain_pair_count(members)
+        total_gold += count
+        gold_counts[currency] += count
+        if count:
+            eligible_offer_ids.update(member.canonical_offer_id for member in members)
+
+    for (cluster, currency), members in predicted_groups.items():
+        count = cross_domain_pair_count(members)
+        total_predicted += count
+        predicted_counts[currency] += count
+        if count == 0:
+            continue
+        # A predicted comparison is correct only when both offers share the gold
+        # entity. Count cross-domain pairs without enumerating unrelated pairs.
+        by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+        by_domain: dict[str, int] = defaultdict(int)
+        for member in members:
+            if member.product_entity_id:
+                by_entity[member.product_entity_id].append(member)
+            by_domain[member.source_domain] += 1
+        correct = sum(cross_domain_pair_count(entity_members) for entity_members in by_entity.values())
+        incorrect = count - correct
+        tp += correct
+        fp += incorrect
+        true_positive_counts[currency] += correct
+        false_positive_counts[currency] += incorrect
+        for entity_members in by_entity.values():
+            if cross_domain_pair_count(entity_members):
+                covered_offer_ids.update(member.canonical_offer_id for member in entity_members)
+
+    fn = max(0, total_gold - tp)
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    eligible_offer_ids = {item for pair in gold_pairs for item in pair}
-    covered_offer_ids = {item for pair in (gold_pairs & predicted_pairs) for item in pair}
     by_currency: dict[str, dict[str, int | float]] = {}
-    currencies = sorted({_currency(offer.currency) for offer in offers if _currency(offer.currency)})
-    for currency in currencies:
-        actual = {
-            pair for pair in gold_pairs
-            if _currency(by_id[pair[0]].currency) == currency
-        }
-        predicted = {
-            pair for pair in predicted_pairs
-            if _currency(by_id[pair[0]].currency) == currency
-        }
-        c_tp = len(actual & predicted)
-        c_fp = len(predicted - actual)
-        c_fn = len(actual - predicted)
+    for currency in sorted(set(gold_counts) | set(predicted_counts)):
+        c_tp = true_positive_counts[currency]
+        c_fp = false_positive_counts[currency]
+        c_fn = max(0, gold_counts[currency] - c_tp)
         c_precision = c_tp / (c_tp + c_fp) if c_tp + c_fp else 0.0
         c_recall = c_tp / (c_tp + c_fn) if c_tp + c_fn else 0.0
-        by_currency[str(currency)] = {
-            "gold_pairs": len(actual),
-            "predicted_pairs": len(predicted),
+        by_currency[currency] = {
+            "gold_pairs": gold_counts[currency],
+            "predicted_pairs": predicted_counts[currency],
             "correct_comparisons": c_tp,
             "incorrect_comparisons": c_fp,
             "missed_comparisons": c_fn,
@@ -188,35 +211,41 @@ def _price_metrics(
 
     domain_counts: list[int] = []
     multi_domain_clusters = 0
-    for values in predicted_by_cluster_currency.values():
-        domains = {offer.source_domain for offer in values}
-        domain_counts.append(len(domains))
-        multi_domain_clusters += int(len(domains) > 1)
+    for members in predicted_groups.values():
+        distinct_domains = {offer.source_domain for offer in members}
+        domain_counts.append(len(distinct_domains))
+        multi_domain_clusters += int(len(distinct_domains) > 1)
 
     summary_errors: list[dict[str, float | str]] = []
-    for (cluster_id, currency), members in predicted_by_cluster_currency.items():
-        if not currency or len(members) < 2:
+    cluster_members: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
+    for offer in offers:
+        currency = _currency(offer.currency)
+        if currency:
+            cluster_members[(predicted_entities[offer.canonical_offer_id], currency)].append(offer)
+    for (cluster_id, currency), members in cluster_members.items():
+        valid_members = [
+            offer for offer in members
+            if parse_price(offer.price) is not None and offer.product_entity_id is not None
+        ]
+        entity_labels = {offer.product_entity_id for offer in valid_members}
+        if len(entity_labels) != 1 or not valid_members:
             continue
-        entity_labels = {offer.product_entity_id for offer in members}
-        if len(entity_labels) != 1 or None in entity_labels:
+        entity = str(next(iter(entity_labels)))
+        predicted_values = [float(parse_price(offer.price)) for offer in valid_members]
+        gold_values = all_by_entity_currency.get((entity, currency), [])
+        if len(predicted_values) < 2 or not gold_values:
             continue
-        entity = next(iter(entity_labels))
-        prices = [parse_price(offer.price) for offer in members]
-        valid = [value for value in prices if value is not None]
-        gold_values = all_by_entity_currency.get((str(entity), currency), [])
-        if not valid or not gold_values:
-            continue
-        predicted_stats = _summary(valid)
+        predicted_stats = _summary(predicted_values)
         gold_stats = _summary(gold_values)
         summary_errors.append(
             {
                 "cluster_id": cluster_id,
-                "product_entity_id": str(entity),
+                "product_entity_id": entity,
                 "currency": currency,
                 "minimum_absolute_error": abs(predicted_stats[0] - gold_stats[0]),
                 "median_absolute_error": abs(predicted_stats[1] - gold_stats[1]),
                 "maximum_absolute_error": abs(predicted_stats[2] - gold_stats[2]),
-                "n_predicted_offers": len(valid),
+                "n_predicted_offers": len(predicted_values),
                 "n_gold_offers": len(gold_values),
             }
         )
@@ -227,8 +256,8 @@ def _price_metrics(
 
     return {
         "definition": "only predicted same-cluster pairs with explicit equal ISO currency, positive parseable prices, and different source domains",
-        "gold_comparable_pairs": len(gold_pairs),
-        "predicted_comparable_pairs": len(predicted_pairs),
+        "gold_comparable_pairs": total_gold,
+        "predicted_comparable_pairs": total_predicted,
         "correct_comparisons": tp,
         "incorrect_comparisons": fp,
         "missed_comparisons": fn,
@@ -255,7 +284,6 @@ def _price_metrics(
         "fx_conversion_applied": False,
         "price_forecasting_claimed": False,
     }
-
 
 def evaluate_locked_test(
     offers: list[MarketplaceOffer],
