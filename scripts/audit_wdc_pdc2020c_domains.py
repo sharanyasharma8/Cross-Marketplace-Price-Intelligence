@@ -146,9 +146,7 @@ def _iter_archive_json_rows(
     for info in archive.infolist():
         _validate_member_name(info.filename)
         if info.filename in names:
-            raise ValueError(
-                f"Duplicate member in archive {archive_label}: {info.filename!r}"
-            )
+            raise ValueError(f"Duplicate member in archive {archive_label}: {info.filename!r}")
         names.add(info.filename)
     corrupt_member = archive.testzip()
     if corrupt_member is not None:
@@ -264,8 +262,7 @@ def _iter_archive_json_rows(
                         yield row
 
     if not found_supported_member and not any(
-        not info.is_dir() and info.filename.lower().endswith(".zip")
-        for info in archive.infolist()
+        not info.is_dir() and info.filename.lower().endswith(".zip") for info in archive.infolist()
     ):
         raise ValueError(f"No supported JSON members found in {archive_label}")
 
