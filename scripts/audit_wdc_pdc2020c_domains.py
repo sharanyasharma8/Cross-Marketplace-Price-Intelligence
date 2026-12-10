@@ -36,6 +36,8 @@ WDC_BASE_URL = (
 )
 ARCHIVE_NAMES = ("20pair", "50pair", "80pair")
 MULTICLASS_ARCHIVE_NAMES = ("20multi", "50multi", "80multi")
+ADDITIONAL_VALIDATION_PAIRWISE_NAMES = ("val_pair",)
+ADDITIONAL_VALIDATION_MULTICLASS_NAMES = ("val_multi",)
 ID_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
 ISO_CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 PRICE_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
@@ -219,6 +221,8 @@ class BenchmarkOffer:
     record_count: int = 0
     pairwise_record_count: int = 0
     multiclass_record_count: int = 0
+    additional_pairwise_record_count: int = 0
+    additional_multiclass_record_count: int = 0
 
 
 @dataclass
@@ -236,16 +240,30 @@ class CorpusOffer:
 def load_benchmark_inventory(
     pairwise_archives: list[Path],
     multiclass_archives: list[Path] | None = None,
+    additional_pairwise_archives: list[Path] | None = None,
+    additional_multiclass_archives: list[Path] | None = None,
 ) -> tuple[dict[str, BenchmarkOffer], dict[str, Any]]:
-    """Build the full WDC offer inventory from pairwise and multi-class archives."""
+    """Build an inventory from official task splits and supplemental validation archives."""
     multiclass_archives = multiclass_archives or []
+    additional_pairwise_archives = additional_pairwise_archives or []
+    additional_multiclass_archives = additional_multiclass_archives or []
     inventory: dict[str, BenchmarkOffer] = {}
     pairwise_archive_meta: list[dict[str, Any]] = []
     multiclass_archive_meta: list[dict[str, Any]] = []
+    additional_pairwise_meta: list[dict[str, Any]] = []
+    additional_multiclass_meta: list[dict[str, Any]] = []
     pairwise_ids: set[str] = set()
+    multiclass_ids: set[str] = set()
+    additional_pairwise_ids: set[str] = set()
+    additional_multiclass_ids: set[str] = set()
 
-    for archive_path in pairwise_archives:
+    def add_pair_rows(
+        archive_path: Path,
+        *,
+        is_additional_validation: bool,
+    ) -> dict[str, Any]:
         rows = 0
+        target_ids = additional_pairwise_ids if is_additional_validation else pairwise_ids
         for row in _archive_pair_rows(archive_path):
             rows += 1
             left_id = _id(row.get("id_left"), field_name="id_left")
@@ -261,7 +279,10 @@ def load_benchmark_inventory(
                 entity_id = _id(row.get(f"cluster_id_{side}"), field_name=f"cluster_id_{side}")
                 target = inventory.setdefault(offer_id, BenchmarkOffer())
                 target.record_count += 1
-                target.pairwise_record_count += 1
+                if is_additional_validation:
+                    target.additional_pairwise_record_count += 1
+                else:
+                    target.pairwise_record_count += 1
                 target.entity_ids.add(entity_id)
                 price = row.get(f"price_{side}")
                 currency = row.get(f"priceCurrency_{side}")
@@ -271,19 +292,21 @@ def load_benchmark_inventory(
                         None if currency is None else str(currency),
                     )
                 )
-                pairwise_ids.add(offer_id)
-        pairwise_archive_meta.append(
-            {
-                "name": archive_path.name,
-                "bytes": archive_path.stat().st_size,
-                "sha256": sha256_file(archive_path),
-                "pair_rows": rows,
-            }
-        )
+                target_ids.add(offer_id)
+        return {
+            "name": archive_path.name,
+            "bytes": archive_path.stat().st_size,
+            "sha256": sha256_file(archive_path),
+            "pair_rows": rows,
+        }
 
-    multiclass_ids: set[str] = set()
-    for archive_path in multiclass_archives:
+    def add_multiclass_rows(
+        archive_path: Path,
+        *,
+        is_additional_validation: bool,
+    ) -> dict[str, Any]:
         rows = 0
+        target_ids = additional_multiclass_ids if is_additional_validation else multiclass_ids
         for row in _archive_multiclass_rows(archive_path):
             rows += 1
             offer_id = _id(row.get("id"), field_name="id")
@@ -301,7 +324,10 @@ def load_benchmark_inventory(
                 )
             target = inventory.setdefault(offer_id, BenchmarkOffer())
             target.record_count += 1
-            target.multiclass_record_count += 1
+            if is_additional_validation:
+                target.additional_multiclass_record_count += 1
+            else:
+                target.multiclass_record_count += 1
             target.entity_ids.add(entity_id)
             price = row.get("price")
             currency = row.get("priceCurrency")
@@ -311,30 +337,60 @@ def load_benchmark_inventory(
                     None if currency is None else str(currency),
                 )
             )
-            multiclass_ids.add(offer_id)
-        multiclass_archive_meta.append(
-            {
-                "name": archive_path.name,
-                "bytes": archive_path.stat().st_size,
-                "sha256": sha256_file(archive_path),
-                "offer_rows": rows,
-            }
-        )
+            target_ids.add(offer_id)
+        return {
+            "name": archive_path.name,
+            "bytes": archive_path.stat().st_size,
+            "sha256": sha256_file(archive_path),
+            "offer_rows": rows,
+        }
 
-    selected_ids = pairwise_ids | multiclass_ids
+    pairwise_archive_meta.extend(
+        add_pair_rows(path, is_additional_validation=False) for path in pairwise_archives
+    )
+    multiclass_archive_meta.extend(
+        add_multiclass_rows(path, is_additional_validation=False) for path in multiclass_archives
+    )
+    additional_pairwise_meta.extend(
+        add_pair_rows(path, is_additional_validation=True) for path in additional_pairwise_archives
+    )
+    additional_multiclass_meta.extend(
+        add_multiclass_rows(path, is_additional_validation=True)
+        for path in additional_multiclass_archives
+    )
+
+    canonical_task_ids = pairwise_ids | multiclass_ids
+    additional_validation_ids = additional_pairwise_ids | additional_multiclass_ids
+    selected_ids = canonical_task_ids | additional_validation_ids
     conflicted_entities = sum(1 for value in inventory.values() if len(value.entity_ids) != 1)
     conflicting_snapshots = sum(1 for value in inventory.values() if len(value.observed_values) > 1)
     all_entities = {entity_id for value in inventory.values() for entity_id in value.entity_ids}
     return inventory, {
         "pairwise_archives": pairwise_archive_meta,
         "multiclass_archives": multiclass_archive_meta,
+        "additional_validation_pairwise_archives": additional_pairwise_meta,
+        "additional_validation_multiclass_archives": additional_multiclass_meta,
         "pairwise_pair_rows_total": sum(item["pair_rows"] for item in pairwise_archive_meta),
         "multiclass_offer_rows_total": sum(item["offer_rows"] for item in multiclass_archive_meta),
+        "additional_validation_pair_rows_total": sum(
+            item["pair_rows"] for item in additional_pairwise_meta
+        ),
+        "additional_validation_offer_rows_total": sum(
+            item["offer_rows"] for item in additional_multiclass_meta
+        ),
         "pairwise_unique_offer_ids": len(pairwise_ids),
         "multiclass_unique_offer_ids": len(multiclass_ids),
         "offer_ids_in_both_pairwise_and_multiclass": len(pairwise_ids & multiclass_ids),
         "pairwise_only_offer_ids": len(pairwise_ids - multiclass_ids),
         "multiclass_only_offer_ids": len(multiclass_ids - pairwise_ids),
+        "canonical_task_unique_offer_ids": len(canonical_task_ids),
+        "additional_validation_pairwise_unique_offer_ids": len(additional_pairwise_ids),
+        "additional_validation_multiclass_unique_offer_ids": len(additional_multiclass_ids),
+        "additional_validation_unique_offer_ids": len(additional_validation_ids),
+        "additional_validation_ids_shared_with_canonical_tasks": len(
+            additional_validation_ids & canonical_task_ids
+        ),
+        "additional_validation_only_offer_ids": len(additional_validation_ids - canonical_task_ids),
         "selected_offer_ids": len(selected_ids),
         "benchmark_product_entities": len(all_entities),
         "offer_ids_with_conflicting_entity_ids": conflicted_entities,
@@ -614,11 +670,18 @@ def run_audit(
     corpus_path: Path,
     pairwise_paths: list[Path],
     multiclass_paths: list[Path],
+    additional_validation_pairwise_paths: list[Path],
+    additional_validation_multiclass_paths: list[Path],
     report_json: Path,
     report_markdown: Path,
     sidecar_jsonl: Path,
 ) -> dict[str, Any]:
-    benchmark, benchmark_meta = load_benchmark_inventory(pairwise_paths, multiclass_paths)
+    benchmark, benchmark_meta = load_benchmark_inventory(
+        pairwise_paths,
+        multiclass_paths,
+        additional_validation_pairwise_paths,
+        additional_validation_multiclass_paths,
+    )
     corpus_meta = {
         "bytes": corpus_path.stat().st_size,
         "sha256": sha256_file(corpus_path),
@@ -668,13 +731,25 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Pair rows scanned: {report['benchmark']['pairwise_pair_rows_total']:,}",
         f"- Multi-class archives: {len(report['benchmark']['multiclass_archives'])}",
         f"- Multi-class offer rows scanned: {report['benchmark']['multiclass_offer_rows_total']:,}",
+        f"- Additional validation pair rows scanned: "
+        f"{report['benchmark']['additional_validation_pair_rows_total']:,}",
+        f"- Additional validation multi-class rows scanned: "
+        f"{report['benchmark']['additional_validation_offer_rows_total']:,}",
         f"- Pairwise unique offer IDs: {report['benchmark']['pairwise_unique_offer_ids']:,}",
         f"- Multi-class unique offer IDs: {report['benchmark']['multiclass_unique_offer_ids']:,}",
         f"- Pairwise/multi-class ID intersection: "
         f"{report['benchmark']['offer_ids_in_both_pairwise_and_multiclass']:,}",
         f"- Pairwise-only offer IDs: {report['benchmark']['pairwise_only_offer_ids']:,}",
         f"- Multi-class-only offer IDs: {report['benchmark']['multiclass_only_offer_ids']:,}",
-        f"- Full benchmark ID union: {report['benchmark']['selected_offer_ids']:,}",
+        f"- Canonical task-set unique offer IDs: {report['benchmark']['canonical_task_unique_offer_ids']:,}",
+        f"- Additional validation pairwise IDs: {report['benchmark']['additional_validation_pairwise_unique_offer_ids']:,}",
+        f"- Additional validation multi-class IDs: {report['benchmark']['additional_validation_multiclass_unique_offer_ids']:,}",
+        f"- Additional validation unique offer IDs: {report['benchmark']['additional_validation_unique_offer_ids']:,}",
+        f"- Additional validation IDs shared with canonical tasks: "
+        f"{report['benchmark']['additional_validation_ids_shared_with_canonical_tasks']:,}",
+        f"- Additional validation-only offer IDs: "
+        f"{report['benchmark']['additional_validation_only_offer_ids']:,}",
+        f"- Full task plus additional validation ID union: {report['benchmark']['selected_offer_ids']:,}",
         f"- Full benchmark product entities: {report['benchmark']['benchmark_product_entities']:,}",
         "",
         "## Offer-ID join",
@@ -781,15 +856,33 @@ def main() -> None:
     if args.download:
         if not args.corpus.exists():
             _download(PDC2020C_URL, args.corpus)
-        for name in (*ARCHIVE_NAMES, *MULTICLASS_ARCHIVE_NAMES):
+        archive_names = (
+            *ARCHIVE_NAMES,
+            *MULTICLASS_ARCHIVE_NAMES,
+            *ADDITIONAL_VALIDATION_PAIRWISE_NAMES,
+            *ADDITIONAL_VALIDATION_MULTICLASS_NAMES,
+        )
+        for name in archive_names:
             archive = args.benchmark_dir / f"{name}.zip"
             if not archive.exists():
                 _download(f"{WDC_BASE_URL}/{name}.zip", archive)
     pairwise_paths = [args.benchmark_dir / f"{name}.zip" for name in ARCHIVE_NAMES]
     multiclass_paths = [args.benchmark_dir / f"{name}.zip" for name in MULTICLASS_ARCHIVE_NAMES]
+    additional_validation_pairwise_paths = [
+        args.benchmark_dir / f"{name}.zip" for name in ADDITIONAL_VALIDATION_PAIRWISE_NAMES
+    ]
+    additional_validation_multiclass_paths = [
+        args.benchmark_dir / f"{name}.zip" for name in ADDITIONAL_VALIDATION_MULTICLASS_NAMES
+    ]
     missing = [
         str(path)
-        for path in [args.corpus, *pairwise_paths, *multiclass_paths]
+        for path in [
+            args.corpus,
+            *pairwise_paths,
+            *multiclass_paths,
+            *additional_validation_pairwise_paths,
+            *additional_validation_multiclass_paths,
+        ]
         if not path.is_file()
     ]
     if missing:
@@ -799,6 +892,8 @@ def main() -> None:
         args.corpus,
         pairwise_paths,
         multiclass_paths,
+        additional_validation_pairwise_paths,
+        additional_validation_multiclass_paths,
         output / "wdc_pdc2020c_domain_audit.json",
         output / "wdc_pdc2020c_domain_audit.md",
         output / "offer_to_source_domain.jsonl",
@@ -813,6 +908,9 @@ def main() -> None:
                 "report": str(output / "wdc_pdc2020c_domain_audit.md"),
                 "pairwise_unique_offer_ids": report["benchmark"]["pairwise_unique_offer_ids"],
                 "multiclass_unique_offer_ids": report["benchmark"]["multiclass_unique_offer_ids"],
+                "additional_validation_only_offer_ids": report["benchmark"][
+                    "additional_validation_only_offer_ids"
+                ],
             },
             indent=2,
         )
