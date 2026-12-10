@@ -6,7 +6,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from scripts.audit_wdc_pdc2020c_domains import (
     _domain_from_url,
     _json_object,
