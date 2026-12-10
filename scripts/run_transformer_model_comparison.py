@@ -206,7 +206,9 @@ def _verify_distilbert_artifact(
         expected_training_config=training_config.__dict__,
     )
     if configuration_compatibility != "legacy_null_revision_verified_by_resolved_commit":
-        raise ValueError("Historical DistilBERT checkpoint did not use the approved legacy exception.")
+        raise ValueError(
+            "Historical DistilBERT checkpoint did not use the approved legacy exception."
+        )
 
     for split in ("train", "validation"):
         actual_hashes = sorted(provenance[split]["source_sha256"])
