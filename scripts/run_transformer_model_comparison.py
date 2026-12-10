@@ -151,7 +151,7 @@ def _verify_distilbert_legacy_file_hashes(source_dir: Path) -> dict[str, str]:
     summary_digest = _sha256(summary_path)
     if summary_digest != LEGACY_WDC_TRAINING_SUMMARY_SHA256:
         raise ValueError("Historical DistilBERT training summary hash mismatch.")
-    verified["../training_run_summary.json"] = summary_digest
+    verified["training_run_summary.json"] = summary_digest
     return verified
 
 
