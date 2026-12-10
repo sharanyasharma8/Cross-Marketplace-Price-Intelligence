@@ -116,17 +116,24 @@ The evaluator reports correct/incorrect/missed comparable pairs, pair precision/
 
 No foreign-exchange conversion is applied. Unknown currency symbols/codes are not treated as comparable. No forecasting, real-time monitoring, current price, or merchant-wide availability claim is made from historical snapshots.
 
-## 9. Pre-registered scientific go/no-go criteria
+## 9. Source-domain and verified-merchant evidence
+
+All reports contain two distinct result families:
+
+1. **Source-domain results:** pairs from distinct normalized hostnames, including pairwise metrics, candidate recall, conservative cluster metrics, price metrics, per-domain-pair breakdowns and domain diversity. These test unseen-hostname generalisation.
+2. **Verified cross-merchant results:** only pairs whose two offers have explicit, non-empty, distinct `merchant_id` values **and** distinct source domains. Merchant IDs are never inferred from hostnames, merchant names, URLs, marketplace IDs or geography. Cluster and price pairs must obey the same rule. Missing merchant IDs make these metrics not estimable; source-domain results are not substituted.
 
 The locked test supports a positive decision only when **all** of the following are met:
 
-- At least 30 independently labelled test product groups across at least three held-out source domains.
-- Candidate recall at least 0.95.
-- Automatic-match precision at least 0.99, with product-group bootstrap 95% lower bound at least 0.95, and automatic-match coverage at least 1% of the candidate population.
-- End-to-end cluster pairwise precision at least 0.99 and recall at least 0.50.
-- Same-currency price-comparison precision at least 0.99, recall at least 0.50, and coverage of at least 5% of eligible priced offers.
+- At least 30 independently labelled cross-domain product groups across at least three held-out source domains.
+- At least 95% of test offers have explicit verified merchant IDs, with at least three distinct merchant IDs.
+- At least 30 cross-merchant product groups, 30 gold cross-merchant positive candidate pairs, and 30 held-out cross-merchant hard negatives.
+- Cross-merchant candidate recall at least 0.95.
+- Automatic-match precision on verified cross-merchant candidate pairs at least 0.99, with product-group bootstrap 95% lower bound at least 0.95, and coverage at least 1% of the verified cross-merchant candidate population.
+- End-to-end verified cross-merchant cluster pairwise precision at least 0.99 and recall at least 0.50.
+- Verified cross-merchant same-currency price-comparison precision at least 0.99, recall at least 0.50, and coverage of at least 5% of eligible priced offers.
 
-Insufficient denominators, missing group-bootstrap bounds, zero automatic matches, or a missing same-currency comparison population are no-go, not implied passes. These thresholds are conservative pre-registration criteria for trustworthy matching and downstream comparisons; they are not thresholds selected after observing test outcomes.
+Source-domain performance alone cannot satisfy the merchant-level criteria. Insufficient denominators, missing merchant IDs, missing group-bootstrap bounds, zero automatic matches, or an absent same-currency merchant-comparison population are no-go, not implied passes. These conservative thresholds are pre-registered and cannot be adjusted after test results are viewed.
 
 ## 10. Uncertainty, metrics, and error analysis
 
