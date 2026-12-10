@@ -99,11 +99,13 @@ def assign_domain_splits(
     test_domains = ordered[train_count + validation_count :]
     if not test_domains:
         raise ValueError("The domain split did not reserve a held-out test domain.")
-    assignments: dict[str, SplitName] = {
-        **dict.fromkeys(train_domains, "train"),
-        **dict.fromkeys(validation_domains, "validation"),
-        **dict.fromkeys(test_domains, "test"),
-    }
+    assignments: dict[str, SplitName] = {}
+    for domain in train_domains:
+        assignments[domain] = "train"
+    for domain in validation_domains:
+        assignments[domain] = "validation"
+    for domain in test_domains:
+        assignments[domain] = "test"
     if set(assignments) != set(domains):
         raise RuntimeError("Not every source domain was assigned exactly once.")
     split = DomainSplit(
