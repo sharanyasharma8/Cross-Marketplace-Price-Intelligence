@@ -53,6 +53,12 @@ def _write_archive(
             archive.writestr("records.json.gz", gzip.compress(payload))
 
 
+def _write_multi_archive(path: Path, rows: list[dict[str, object]]) -> None:
+    payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("records.json.gz", gzip.compress(payload))
+
+
 def _write_corpus(path: Path, rows: list[dict[str, object]]) -> None:
     payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
     path.write_bytes(gzip.compress(payload))
@@ -173,6 +179,97 @@ def test_offer_id_join_duplicate_missing_malformed_and_multi_domain_coverage(
     assert all("url" not in row and "offer_url" not in row for row in sidecar)
 
 
+def test_benchmark_inventory_unions_pairwise_and_multiclass_ids(tmp_path: Path) -> None:
+    pairwise = tmp_path / "20pair.zip"
+    _write_archive(pairwise, [_pair_row("a", "b", "p1")])
+    multiclass = tmp_path / "20multi.zip"
+    _write_multi_archive(
+        multiclass,
+        [
+            {
+                "id": "a",
+                "cluster_id": "p1",
+                "label": "p1",
+                "unseen": False,
+                "price": "9.99",
+                "priceCurrency": "USD",
+            },
+            {
+                "id": "b",
+                "cluster_id": "p1",
+                "label": "p1",
+                "unseen": False,
+                "price": "10.99",
+                "priceCurrency": "USD",
+            },
+            {
+                "id": "c",
+                "cluster_id": "p2",
+                "label": "p2",
+                "unseen": True,
+                "price": "5.00",
+                "priceCurrency": "EUR",
+            },
+            {
+                "id": "d",
+                "cluster_id": "p3",
+                "label": "p3",
+                "unseen": True,
+                "price": None,
+                "priceCurrency": None,
+            },
+        ],
+    )
+    inventory, metadata = load_benchmark_inventory([pairwise], [multiclass])
+
+    assert set(inventory) == {"a", "b", "c", "d"}
+    assert metadata["pairwise_unique_offer_ids"] == 2
+    assert metadata["multiclass_unique_offer_ids"] == 4
+    assert metadata["offer_ids_in_both_pairwise_and_multiclass"] == 2
+    assert metadata["pairwise_only_offer_ids"] == 0
+    assert metadata["multiclass_only_offer_ids"] == 2
+    assert metadata["selected_offer_ids"] == 4
+    assert metadata["benchmark_product_entities"] == 3
+    assert metadata["offer_ids_with_conflicting_entity_ids"] == 0
+    assert metadata["offer_ids_with_conflicting_price_currency_snapshots"] == 0
+    assert inventory["a"].pairwise_record_count == 1
+    assert inventory["a"].multiclass_record_count == 1
+
+
+def test_multiclass_inventory_rejects_label_cluster_mismatch(tmp_path: Path) -> None:
+    archive = tmp_path / "badmulti.zip"
+    _write_multi_archive(
+        archive,
+        [
+            {
+                "id": "a",
+                "cluster_id": "entity-a",
+                "label": "entity-b",
+                "unseen": False,
+            }
+        ],
+    )
+    with pytest.raises(ValueError, match="label does not match cluster_id"):
+        load_benchmark_inventory([], [archive])
+
+
+def test_multiclass_inventory_rejects_non_boolean_unseen(tmp_path: Path) -> None:
+    archive = tmp_path / "badmulti.zip"
+    _write_multi_archive(
+        archive,
+        [
+            {
+                "id": "a",
+                "cluster_id": "entity-a",
+                "label": "entity-a",
+                "unseen": "false",
+            }
+        ],
+    )
+    with pytest.raises(ValueError, match="unseen flag must be boolean"):
+        load_benchmark_inventory([], [archive])
+
+
 def test_archive_duplicate_member_names_fail_closed(tmp_path: Path) -> None:
     archive = tmp_path / "duplicate.zip"
     _write_archive(archive, [_pair_row("a", "b", "p1")], duplicate_name=True)
@@ -244,7 +341,7 @@ def test_run_audit_writes_local_reports_without_raw_urls(tmp_path: Path) -> None
     markdown_path = tmp_path / "processed" / "audit.md"
     sidecar_path = tmp_path / "processed" / "sidecar.jsonl"
 
-    report = run_audit(corpus, [archive], report_path, markdown_path, sidecar_path)
+    report = run_audit(corpus, [archive], [], report_path, markdown_path, sidecar_path)
 
     assert report["join"]["matched_offer_ids"] == 2
     for output in (report_path, markdown_path, sidecar_path):
