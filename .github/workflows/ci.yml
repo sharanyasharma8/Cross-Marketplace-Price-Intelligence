@@ -74,12 +74,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check available runner disk
         run: df -h
-      - name: Stream official PDC2020-C and all WDC pairwise/multi-class archives
+      - name: Stream PDC2020-C, canonical WDC tasks and additional validation archives
         run: python scripts/audit_wdc_pdc2020c_domains.py --download
       - name: Upload derived source-domain audit only
         uses: actions/upload-artifact@v4
         with:
-          name: wdc-pdc2020c-domain-audit-full
+          name: wdc-pdc2020c-domain-audit-complete-inventory
           path: data/processed/wdc-pdc2020c-domain-audit/
           if-no-files-found: error
           retention-days: 1
