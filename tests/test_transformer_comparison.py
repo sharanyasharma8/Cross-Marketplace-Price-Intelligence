@@ -187,9 +187,7 @@ def test_distilbert_comparison_reuse_requires_pinned_original_file_hashes(
     } == expected_files
 
     tampered_file = (
-        summary_path
-        if tampered_path == "training_run_summary.json"
-        else source_dir / tampered_path
+        summary_path if tampered_path == "training_run_summary.json" else source_dir / tampered_path
     )
     tampered_file.write_bytes(b"modified after provenance verification")
     with pytest.raises(ValueError, match="hash mismatch"):
