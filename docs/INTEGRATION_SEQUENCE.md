@@ -24,6 +24,8 @@ The integration contains:
 - **PR #17:** final nine-cell independent classical artifact audit and core evidence report.
 - **PR #14:** project-level README, evidence-status and integration-sequence documentation.
 - **PR #20:** complete generated classical scorecard, per-seed/runtime/error diagnostics, expanded independent artifact audit and metadata regression tests.
+- **PR #22:** compare all populated seller and currency aliases during duplicate-offer snapshot validation.
+- **PR #23:** evaluate downstream clustering and observed same-currency price grouping from frozen classical predictions without model/test rescoring.
 
 PR #13 was closed unmerged at Account 2's recommendation because its supplementary K=200 WDC Block result remained below the 99.5% validation target. PR #6 was closed as superseded; its unique Transformer training workflow remains manual-dispatch-only. No implementation PR listed above was merged directly into `main`.
 
@@ -68,6 +70,14 @@ The historical WDC Products result is negative: 42.6% candidate recall at K=50, 
 
 Price analysis uses observed offer prices only, aggregates separately by explicit currency, and applies no FX conversion. It does not invent seller counts, historical prices or live price movements. Only automatic-match edges enter the price-bearing clustering path; unconstrained connected components are rejected; conflicting duplicate offer snapshots fail closed.
 
+## Frozen downstream observed-price evaluation
+
+The post-hoc workflow [48563373122](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48563373122) passed using the fixed 80pair/small/unseen cell artifact [16299090953](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953). It validated all 215 payload files and the canonical manifest, then checked every saved pair prediction against the freshly downloaded official test split. All 16 learned-model/seed and exact-rule bundles were evaluated from frozen predictions.
+
+The test population has 1,000 unique offers, 500 true entities and 4,500 labeled pairs. Only 803 offers have valid positive observed prices and explicit three-letter currency. These yield 120 gold same-product/same-currency pairs. Mean price-pair precision across the learned models is 0.211–0.237, with price-pair F1 0.315–0.340. The model-number rule reaches 0.423 precision but only 0.183 recall. No model winner is supported.
+
+This evaluates pair grouping for potential same-currency aggregation; it does not evaluate numerical price-summary accuracy. It uses the same held-out test population already used by the classical benchmark, so it is not an independent holdout. No test rescoring, model training, calibration, threshold or model selection occurred. Marketplace identifiers are absent, so cross-marketplace coverage cannot be inferred. See `docs/FROZEN_PRICE_INTELLIGENCE_EVALUATION.md` and `reports/price_intelligence/frozen_80_small_summary.json`.
+
 ## Final focused source acceptance
 
 The focused WDC source acceptance [run 48552458099](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099) passed from a clean GitHub Actions checkout.
@@ -94,7 +104,8 @@ Clean-checkout, lockfile validation and locked dependency installation are exerc
 **Research release candidate:** ready for technical review.  
 **Production matcher / automated product merge:** not approved.  
 **WDC Block 99.5% validation target:** not met.  
-**Transformer product-resolution outcome:** negative.  
+**Transformer product-resolution outcome:** negative.
+**Downstream observed-price grouping:** negative; frozen model outputs yield only 21–24% precision for same-currency price-offer pairs on the tested population.  
 **27-cell classical matrix:** not complete; 18 configurations remain blocked.  
 **Main branch:** unchanged at `0eb1532f21bf63e092b3b8befd8193f3527fe5e1`.
 
