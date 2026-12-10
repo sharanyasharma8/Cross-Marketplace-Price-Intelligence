@@ -2,10 +2,11 @@
 
 **Audit date:** 10 December 2026  
 **Integration branch:** `integration/end-to-end-v1`  
-**Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), open and ready for review against `main`.  
-**Main HEAD:** `0eb1532f21bf63e092b3b8befd8193f3527fe5e1` (unchanged).
+**Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
+**Main HEAD:** `30f0af93794faf019f63d56968422183ec60ef47`.  
+**Pre-merge integration HEAD:** `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
-The exact integration SHA is shown as the head commit on PR #2. PR #2 is not a draft. It has not been merged into `main`.
+PR #2 was merged into `main` on 10 December 2026. The default branch now contains the full research implementation and evidence. The integration branch remains as the pre-merge lineage.
 
 ## Dependency order and integrated work
 
@@ -27,6 +28,7 @@ The integration contains:
 - **PR #21:** final consistency pass replacing superseded release-status snapshots.
 - **PR #22:** compare all populated seller and currency aliases during duplicate-offer snapshot validation.
 - **PR #23:** evaluate downstream clustering and observed same-currency price grouping from frozen classical predictions without model/test rescoring.
+- **PR #24:** refresh the release documentation with the post-hoc price-grouping results and limitations.
 
 PR #13 was closed unmerged at Account 2's recommendation because its supplementary K=200 WDC Block result remained below the 99.5% validation target. PR #6 was closed as superseded; its unique Transformer training workflow remains manual-dispatch-only. No implementation PR listed above was merged directly into `main`.
 
@@ -108,6 +110,6 @@ Clean-checkout, lockfile validation and locked dependency installation are exerc
 **Transformer product-resolution outcome:** negative.
 **Downstream observed-price grouping:** negative; frozen model outputs yield only 21–24% precision for same-currency price-offer pairs on the tested population.  
 **27-cell classical matrix:** not complete; 18 configurations remain blocked.  
-**Main branch:** unchanged at `0eb1532f21bf63e092b3b8befd8193f3527fe5e1`.
+**Main branch:** published at `30f0af93794faf019f63d56968422183ec60ef47`.
 
-PR #2 is open and ready for review against `main`, not draft. This integration closeout does not merge PR #2 to `main`; that remains a separate explicit release decision.
+PR #2 has been merged into `main`. The source code, tests, workflows, reports and release documentation are available on the default branch. The release is a reproducible research prototype, not a production-ready matcher. No independent human approval was recorded on the large integration PR; CI and the evidence audit passed, but further peer review remains valuable.
