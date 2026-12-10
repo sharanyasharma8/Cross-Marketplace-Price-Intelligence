@@ -58,7 +58,7 @@ def candidate_pairs(
                     "hard"
                     if candidate.retrieval_score >= hard_similarity_min
                     and left.product_entity_id != right.product_entity_id
-                    else "random"
+                    else "low_similarity"
                     if left.product_entity_id != right.product_entity_id
                     else None
                 ),
@@ -402,7 +402,7 @@ def evaluate_locked_test(
         }
     )
     negative_strata_breakdown: dict[str, Any] = {}
-    for stratum in ("hard", "random"):
+    for stratum in ("hard", "low_similarity"):
         indexes = [
             index
             for index, row in enumerate(rows)
