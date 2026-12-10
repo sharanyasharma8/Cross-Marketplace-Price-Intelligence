@@ -1,0 +1,136 @@
+benchmark:
+  name: wdc_block_field_aware_hybrid
+  source_archive: wdcproducts80cc20rnd050un_block_s_train_s.zip
+  source_archive_sha256: dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88
+  source_archive_bytes: 2239301
+  task: candidate_generation
+  protocol: source_test_preserving_v1
+  python: "3.12"
+
+evaluation:
+  validation_target_pair_completeness: 0.995
+  candidate_cutoffs: [50, 100, 200, 500, 1000]
+  test_search_once_after_freeze: true
+  test_error_diagnostics: false
+  validation_miss_diagnostics: true
+
+query_protocol:
+  name: source_test_preserving_v1
+  overlapping_query_ids: 13
+  assignment: all_overlapping_validation_test_query_ids_to_test
+  remove_overlapping_rows_from_validation: true
+  preserve_all_source_test_queries: true
+  expected_validation_queries: 199
+  expected_validation_pairs: 315
+  expected_validation_positive_pairs: 125
+  expected_validation_negative_pairs: 190
+  expected_test_queries: 1000
+  expected_test_pairs: 4500
+  expected_test_positive_pairs: 500
+  expected_test_negative_pairs: 4000
+  legacy_protocol: sha256_sorted_alternation_legacy
+
+features:
+  retrieval_allow_list: [brand, title, description]
+  structured_signals:
+    model_codes: title_and_description_only
+    numeric_specifications: title_and_description_only
+  excluded:
+    - offer_id
+    - id
+    - entity_id
+    - cluster_id
+    - pair_id
+    - pair_label
+    - label
+    - price
+    - currency
+    - seller
+    - category
+    - product_type
+    - model_number
+    - specifications
+    - attributes
+    - source_fields
+    - split_metadata
+    - hard_negative_flag
+
+baselines:
+  - tfidf_word_char
+  - bm25
+  - bm25_char_trigram
+  - rule_blocking
+  - dense_hash_char
+
+dense_hash_char:
+  analyzer: char
+  ngram_range: [3, 5]
+  n_features: 2048
+  alternate_sign: true
+  normalization: l2
+  faiss_mode: exact
+  numpy_fallback: exact
+
+hybrid:
+  components:
+    - title
+    - brand
+    - description
+    - identity_fallback
+    - rare_token
+    - model_code
+    - specification
+  candidate_depth_multiplier: 2
+  minimum_component_depth: 500
+  rrf_constants: [30, 60]
+  validation_only_weight_profiles:
+    balanced:
+      title: 1.0
+      brand: 1.0
+      description: 1.0
+      identity_fallback: 1.0
+      rare_token: 1.0
+      model_code: 2.0
+      specification: 1.5
+    title_emphasis:
+      title: 1.5
+      brand: 1.0
+      description: 0.75
+      identity_fallback: 1.0
+      rare_token: 1.0
+      model_code: 2.0
+      specification: 1.5
+    brand_resilient:
+      title: 1.0
+      brand: 1.5
+      description: 0.75
+      identity_fallback: 1.0
+      rare_token: 1.0
+      model_code: 2.0
+      specification: 1.5
+    description_resilient:
+      title: 1.0
+      brand: 1.0
+      description: 1.5
+      identity_fallback: 1.0
+      rare_token: 1.0
+      model_code: 2.0
+      specification: 1.5
+
+selection:
+  objective:
+    - smallest_candidate_depth_meeting_validation_target
+    - validation_mrr
+    - labelled_subset_precision
+  if_target_not_reached:
+    - maximum_validation_pair_completeness_at_1000
+    - mean_query_recall
+    - mrr
+  test_used_for_selection: false
+
+outputs:
+  directory: reports/metrics/wdc_block_hybrid
+  results_json: wdc_block_hybrid_results.json
+  report_markdown: wdc_block_hybrid_report.md
+  provenance_manifest: wdc_block_hybrid_manifest.json
+  frozen_config: frozen_retrieval_config.json

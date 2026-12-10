@@ -1,0 +1,274 @@
+"""Field-aware hybrid candidate retrieval with deterministic reciprocal-rank fusion.
+
+Only brand, title, and description are used. Model codes and specifications are
+parsed from title/description text, never read from separate metadata fields.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import sys
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from product_resolution.retrieval.bm25_index import BM25Index
+from product_resolution.retrieval.common import (
+    get_value,
+    make_result,
+    offer_id,
+    unique_records,
+)
+from product_resolution.retrieval.tfidf_index import TfidfIndex
+
+MODEL_RE = re.compile(
+    r"(?<![a-z0-9])(?=[a-z0-9._/-]*[a-z])(?=[a-z0-9._/-]*\d)"
+    r"[a-z0-9]+(?:[._/-][a-z0-9]+)*(?![a-z0-9])",
+    re.IGNORECASE,
+)
+SPEC_RE = re.compile(
+    r"(?<![a-z0-9])(\d+(?:[.,]\d+)?)\s*"
+    r"(tb|gb|mb|kb|kg|mg|g|ml|l|mm|cm|inch|inches|in|w|v|mah|hz|khz|mhz)"
+    r"(?![a-z])",
+    re.IGNORECASE,
+)
+
+_COMPONENTS = (
+    "title",
+    "brand",
+    "description",
+    "identity_fallback",
+    "rare_token",
+    "model_code",
+    "specification",
+)
+
+WEIGHT_PROFILES: dict[str, dict[str, float]] = {
+    "balanced": {
+        "title": 1.0,
+        "brand": 1.0,
+        "description": 1.0,
+        "identity_fallback": 1.0,
+        "rare_token": 1.0,
+        "model_code": 2.0,
+        "specification": 1.5,
+    },
+    "title_emphasis": {
+        "title": 1.5,
+        "brand": 1.0,
+        "description": 0.75,
+        "identity_fallback": 1.0,
+        "rare_token": 1.0,
+        "model_code": 2.0,
+        "specification": 1.5,
+    },
+    "brand_resilient": {
+        "title": 1.0,
+        "brand": 1.5,
+        "description": 0.75,
+        "identity_fallback": 1.0,
+        "rare_token": 1.0,
+        "model_code": 2.0,
+        "specification": 1.5,
+    },
+    "description_resilient": {
+        "title": 1.0,
+        "brand": 1.0,
+        "description": 1.5,
+        "identity_fallback": 1.0,
+        "rare_token": 1.0,
+        "model_code": 2.0,
+        "specification": 1.5,
+    },
+}
+
+
+def _text(record: Any, field: str) -> str:
+    value = get_value(record, field)
+    if value is None or isinstance(value, (Mapping, list, tuple, set)):
+        return ""
+    text = str(value).strip()
+    return "" if text.lower() in {"", "nan", "none", "null", "<na>", "nat"} else text
+
+
+def model_codes(record: Any) -> dict[str, set[str]]:
+    """Return raw and punctuation-insensitive model-like tokens from title/description."""
+    raw: set[str] = set()
+    for field in ("title", "description"):
+        raw.update(MODEL_RE.findall(_text(record, field)))
+    canonical = {
+        re.sub(r"[^a-z0-9]", "", token.lower())
+        for token in raw
+    }
+    return {"raw": raw, "canonical": {token for token in canonical if len(token) >= 3}}
+
+
+def specifications(record: Any) -> set[str]:
+    """Extract normalized numeric/unit tokens from title and description only."""
+    found: set[str] = set()
+    aliases = {"inches": "in", "inch": "in"}
+    for field in ("title", "description"):
+        value = _text(record, field)
+        for number, unit in SPEC_RE.findall(value):
+            normalized_number = number.replace(",", ".")
+            if "." in normalized_number:
+                normalized_number = normalized_number.rstrip("0").rstrip(".")
+            if not normalized_number:
+                normalized_number = "0"
+            normalized_unit = aliases.get(unit.lower(), unit.lower())
+            found.add(f"{normalized_number}{normalized_unit}")
+    return found
+
+
+def _field_view(record: Any, field: str) -> dict[str, Any]:
+    """Project an offer to exactly one permitted identity field."""
+    return {
+        "offer_id": offer_id(record),
+        "brand": _text(record, "brand") if field == "brand" else None,
+        "title": _text(record, "title") if field == "title" else None,
+        "description": _text(record, "description") if field == "description" else None,
+    }
+
+
+class FieldAwareHybridIndex:
+    """Separate field indexes, structured text signals, fallback and RRF."""
+
+    def __init__(self, rrf_constant: int = 60) -> None:
+        if not isinstance(rrf_constant, int) or rrf_constant < 1:
+            raise ValueError("rrf_constant must be a positive integer.")
+        self.rrf_constant = rrf_constant
+        self.records: list[Any] = []
+        self.ids: list[str] = []
+        self.by_id: dict[str, Any] = {}
+        self.indexes: dict[str, Any] = {}
+        self.postings: dict[str, dict[str, list[int]]] = {}
+        self.document_frequency: dict[str, dict[str, int]] = {}
+        self.memory_bytes = 0
+        self.fit_seconds = 0.0
+
+    def fit(self, records: Sequence[Any]) -> FieldAwareHybridIndex:
+        import time
+
+        started = time.perf_counter()
+        self.records, self.ids = unique_records(records)
+        if not self.records:
+            raise ValueError("Cannot build a field-aware index from an empty catalogue.")
+        self.by_id = dict(zip(self.ids, self.records, strict=True))
+
+        self.indexes = {
+            "title": TfidfIndex().fit([_field_view(row, "title") for row in self.records]),
+            "brand": TfidfIndex().fit([_field_view(row, "brand") for row in self.records]),
+            "description": TfidfIndex().fit(
+                [_field_view(row, "description") for row in self.records]
+            ),
+            "identity_fallback": TfidfIndex().fit(self.records),
+            "rare_token": BM25Index(with_trigrams=True).fit(self.records),
+        }
+        self.postings = {"model_code": defaultdict(list), "specification": defaultdict(list)}
+        for position, record in enumerate(self.records):
+            for code in model_codes(record)["canonical"]:
+                self.postings["model_code"][code].append(position)
+            for spec in specifications(record):
+                self.postings["specification"][spec].append(position)
+
+        self.document_frequency = {
+            name: {token: len(indices) for token, indices in blocks.items()}
+            for name, blocks in self.postings.items()
+        }
+        posting_bytes = 0
+        for blocks in self.postings.values():
+            posting_bytes += sys.getsizeof(blocks)
+            for token, positions in blocks.items():
+                posting_bytes += sys.getsizeof(token) + sys.getsizeof(positions) + 8 * len(positions)
+        self.memory_bytes = posting_bytes + sum(
+            int(getattr(index, "memory_bytes", 0)) for index in self.indexes.values()
+        )
+        self.fit_seconds = time.perf_counter() - started
+        return self
+
+    def _structured_rank(self, query: Any, name: str) -> list[str]:
+        tokens = model_codes(query)["canonical"] if name == "model_code" else specifications(query)
+        if not tokens:
+            return []
+        frequencies = self.document_frequency[name]
+        postings = self.postings[name]
+        scores: dict[int, float] = defaultdict(float)
+        total = len(self.records)
+        for token in tokens:
+            df = frequencies.get(token, 0)
+            if not df:
+                continue
+            idf = math.log((total + 1.0) / (df + 1.0)) + 1.0
+            for position in postings.get(token, ()):
+                scores[position] += idf
+        ordered = sorted(scores, key=lambda position: (-scores[position], self.ids[position]))
+        return [self.ids[position] for position in ordered]
+
+    def rank_components(self, query: Any, depth: int) -> dict[str, list[str]]:
+        """Retrieve one deterministic ranked list per component for a single query."""
+        if not self.records:
+            raise RuntimeError("Call fit() before search().")
+        if depth < 1:
+            raise ValueError("depth must be positive.")
+        output: dict[str, list[str]] = {}
+        for name, index in self.indexes.items():
+            view = query if name == "identity_fallback" or name == "rare_token" else _field_view(query, name)
+            rows = index.search(view, k=min(depth, len(self.records)))
+            output[name] = [str(row["offer_id"]) for row in rows]
+        output["model_code"] = self._structured_rank(query, "model_code")[:depth]
+        output["specification"] = self._structured_rank(query, "specification")[:depth]
+        return output
+
+    def rank_components_many(
+        self, queries: Sequence[Any], depth: int
+    ) -> dict[str, dict[str, list[str]]]:
+        query_ids = [offer_id(query) for query in queries]
+        if len(query_ids) != len(set(query_ids)):
+            raise ValueError("Query offers must have unique IDs.")
+        return {
+            query_id: self.rank_components(query, depth)
+            for query_id, query in zip(query_ids, queries, strict=True)
+        }
+
+    def fuse(
+        self,
+        component_ranks: Mapping[str, Sequence[str]],
+        k: int,
+        weights: Mapping[str, float],
+    ) -> list[dict[str, Any]]:
+        if k < 1:
+            raise ValueError("k must be at least 1.")
+        if set(weights) != set(_COMPONENTS):
+            raise ValueError("weights must specify every retrieval component exactly once.")
+        if any(not math.isfinite(float(value)) or float(value) < 0 for value in weights.values()):
+            raise ValueError("RRF weights must be finite and non-negative.")
+        scores: dict[str, float] = defaultdict(float)
+        for component in _COMPONENTS:
+            weight = float(weights[component])
+            if weight == 0:
+                continue
+            seen: set[str] = set()
+            for rank, candidate_id in enumerate(component_ranks.get(component, ()), start=1):
+                if candidate_id in seen or candidate_id not in self.by_id:
+                    continue
+                seen.add(candidate_id)
+                scores[candidate_id] += weight / (self.rrf_constant + rank)
+        ordered = sorted(scores, key=lambda candidate_id: (-scores[candidate_id], candidate_id))
+        return [
+            make_result(self.by_id[candidate_id], scores[candidate_id])
+            for candidate_id in ordered[:k]
+        ]
+
+    def search(
+        self,
+        query: Any,
+        k: int = 10,
+        weights: Mapping[str, float] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Adapt component depth to requested K and return a deduplicated RRF list."""
+        if not self.records:
+            raise RuntimeError("Call fit() before search().")
+        depth = min(len(self.records), max(500, 2 * k))
+        component_ranks = self.rank_components(query, depth)
+        return self.fuse(component_ranks, k, weights or WEIGHT_PROFILES["balanced"])

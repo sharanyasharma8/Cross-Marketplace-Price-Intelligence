@@ -1,0 +1,70 @@
+name: WDC Block field-aware hybrid research benchmark
+
+on:
+  push:
+    branches:
+      - research/wdc-block-field-aware-hybrid
+    paths:
+      - ".github/workflows/wdc-block-hybrid-benchmark.yml"
+      - "scripts/run_wdc_block_hybrid.py"
+      - "scripts/run_wdc_block_small.py"
+      - "src/product_resolution/retrieval/field_aware_hybrid.py"
+      - "src/product_resolution/retrieval/dense_index.py"
+      - "configs/retrieval/wdc_block_hybrid.yaml"
+      - "tests/test_field_aware_hybrid.py"
+      - "tests/test_wdc_block_hybrid.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-benchmark:
+    name: Validation-tuned retrieval and frozen full-source test evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install locked runtime and test dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+
+      - name: Install exact FAISS backend for dense parity
+        run: uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
+
+      - name: Lint and format checks
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+
+      - name: Strict package type check
+        run: uv run --no-sync mypy
+
+      - name: Retrieval and protocol regression tests
+        run: |
+          uv run --no-sync pytest tests/test_retrieval.py tests/test_field_aware_hybrid.py tests/test_wdc_block_hybrid.py -q
+
+      - name: Run WDC Block source-test-preserving benchmark
+        env:
+          PYTHONHASHSEED: "0"
+        run: |
+          uv run --no-sync python scripts/run_wdc_block_hybrid.py \
+            --protocol source_test_preserving_v1 \
+            --output-dir reports/metrics/wdc_block_hybrid
+
+      - name: Upload benchmark, frozen config and provenance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-block-field-aware-hybrid-${{ github.run_id }}
+          path: reports/metrics/wdc_block_hybrid/
+          if-no-files-found: error
+          retention-days: 90
