@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import itertools
 import random
+import time
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from product_resolution.retrieval.tfidf_index import TfidfIndex
 from product_resolution.schema import Offer
