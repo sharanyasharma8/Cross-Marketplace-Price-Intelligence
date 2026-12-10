@@ -373,9 +373,7 @@ def _aggregate_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
             "automatic_match_recall",
         )
     }
-    clustering_runs = [
-        item for item in runs if item.get("validation_clustering") is not None
-    ]
+    clustering_runs = [item for item in runs if item.get("validation_clustering") is not None]
     summary["clustering_validation_seed_count"] = len(clustering_runs)
     summary["clustering_mean"] = (
         {
