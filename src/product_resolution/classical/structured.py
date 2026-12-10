@@ -61,8 +61,12 @@ _ALL_TYPED = tuple(
 _PROFILE_ATTRIBUTES: dict[str, tuple[str, ...]] = {
     **_PROFILE_GROUPS,
     "typed_all": _ALL_TYPED,
-    "typed_without_model": tuple(name for name in _ALL_TYPED if name not in FEATURE_GROUPS["model"]),
-    "typed_without_specs": tuple(name for name in _ALL_TYPED if name not in FEATURE_GROUPS["specs"]),
+    "typed_without_model": tuple(
+        name for name in _ALL_TYPED if name not in FEATURE_GROUPS["model"]
+    ),
+    "typed_without_specs": tuple(
+        name for name in _ALL_TYPED if name not in FEATURE_GROUPS["specs"]
+    ),
     "typed_without_pack": tuple(name for name in _ALL_TYPED if name not in FEATURE_GROUPS["pack"]),
     "typed_without_variants": tuple(
         name for name in _ALL_TYPED if name not in FEATURE_GROUPS["variants"]
