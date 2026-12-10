@@ -37,6 +37,9 @@ class PairRecord:
     label: int
     negative_stratum: str | None
     query_group: str
+    query_domain: str | None = None
+    candidate_domain: str | None = None
+    retrieval_score: float | None = None
 
     @property
     def is_hard_negative(self) -> bool:
@@ -149,6 +152,7 @@ def retrieve_cross_domain_candidates(
     for offer in offers:
         by_domain[offer.source_domain].append(offer)
     strongest: dict[tuple[str, str], CandidateRecord] = {}
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     for query_domain in sorted(by_domain):
         queries = by_domain[query_domain]
         catalogue = [
@@ -169,12 +173,7 @@ def retrieve_cross_domain_candidates(
                     candidate_id=candidate_id,
                     retrieval_score=float(row["score"]),
                     query_domain=query_domain,
-                    candidate_domain=str(
-                        next(
-                            offer.source_domain for offer in catalogue
-                            if offer.canonical_offer_id == candidate_id
-                        )
-                    ),
+                    candidate_domain=offer_by_id[candidate_id].source_domain,
                 )
                 previous = strongest.get(key)
                 if previous is None or item.retrieval_score > previous.retrieval_score:
@@ -274,6 +273,8 @@ def generate_pair_records(
                 label=1,
                 negative_stratum=None,
                 query_group=left.product_entity_id or "",
+                query_domain=left.source_domain,
+                candidate_domain=right.source_domain,
             )
         )
     for stratum, rows in (("hard", hard_rows), ("random", random_rows)):
@@ -286,6 +287,8 @@ def generate_pair_records(
                     label=0,
                     negative_stratum=stratum,
                     query_group=left.product_entity_id or "",
+                    query_domain=left.source_domain,
+                    candidate_domain=right.source_domain,
                 )
             )
     return sorted(pair_rows, key=lambda row: (row.label == 0, row.negative_stratum or "", row.pair_id))
