@@ -164,6 +164,57 @@ def _verify_validation_selection_evidence(
         raise ValueError("DistilBERT checkpoint selection is not proven validation PR-AUC-only.")
 
 
+def _verify_distilbert_legacy_revision(
+    metadata: dict[str, Any],
+    saved_model_config: dict[str, Any],
+    summary_model: dict[str, Any],
+    expected_revision: str,
+) -> None:
+    """Accept the legacy form only when the saved/requested fields are null and resolve exactly."""
+    if (
+        metadata.get("requested_revision") is not None
+        or saved_model_config.get("revision") is not None
+    ):
+        raise ValueError(
+            "The historical DistilBERT revision exception requires both original "
+            "revision fields to be null."
+        )
+    if (
+        metadata.get("resolved_revision") != expected_revision
+        or summary_model.get("checkpoint_revision") != expected_revision
+    ):
+        raise ValueError("DistilBERT resolved revision differs from pinned evidence.")
+
+
+def _verify_distilbert_training_provenance(
+    provenance: dict[str, Any],
+    run_summary: dict[str, Any],
+    dataset: dict[str, Any],
+) -> None:
+    """Cross-check train/validation source hashes and prove test exclusion in both records."""
+    summary_provenance = run_summary.get("dataset_provenance", {})
+    if provenance.get("test_loaded") is not False:
+        raise ValueError("DistilBERT training provenance does not prove test was unopened.")
+    if (
+        run_summary.get("test_split_loaded") is not False
+        or summary_provenance.get("test_loaded") is not False
+    ):
+        raise ValueError("DistilBERT training summary does not prove test was unopened.")
+    for split in ("train", "validation"):
+        expected_hash = dataset["partitions"][split]["sha256"]
+        source_split = provenance.get(split, {})
+        summary_split = summary_provenance.get(split, {})
+        if sorted(source_split.get("source_sha256", [])) != [expected_hash]:
+            raise ValueError(f"DistilBERT {split} provenance differs from approved unseen evidence.")
+        if (
+            sorted(summary_split.get("source_sha256", [])) != [expected_hash]
+            or summary_split.get("split") != split
+        ):
+            raise ValueError(
+                f"DistilBERT summary {split} source hashes differ from approved unseen evidence."
+            )
+
+
 def _verify_distilbert_artifact(
     source_dir: Path,
     destination_dir: Path,
@@ -185,16 +236,13 @@ def _verify_distilbert_artifact(
     expected_revision = str(model_evidence["revision"])
     if metadata.get("model_checkpoint") != model_evidence["model_checkpoint"]:
         raise ValueError("DistilBERT checkpoint identifier differs from approved evidence.")
-    if (
-        metadata.get("requested_revision") is not None
-        or original_config.get("revision") is not None
-    ):
-        raise ValueError(
-            "The historical DistilBERT revision exception requires both original "
-            "revision fields to be null."
-        )
-    if metadata.get("resolved_revision") != expected_revision:
-        raise ValueError("DistilBERT backbone revision differs from approved evidence.")
+    summary_model = run_summary["models"]["pairwise_scorer"]
+    _verify_distilbert_legacy_revision(
+        metadata,
+        original_config,
+        summary_model,
+        expected_revision,
+    )
     if backbone_config.get("model_type") != "distilbert":
         raise ValueError("DistilBERT checkpoint contains an unexpected backbone architecture.")
 
@@ -219,34 +267,9 @@ def _verify_distilbert_artifact(
             "Historical DistilBERT checkpoint did not use the approved legacy exception."
         )
 
-    for split in ("train", "validation"):
-        actual_hashes = sorted(provenance[split]["source_sha256"])
-        expected_hash = dataset["partitions"][split]["sha256"]
-        if actual_hashes != [expected_hash]:
-            raise ValueError(f"DistilBERT {split} partition differs from approved unseen evidence.")
-    summary_provenance = run_summary.get("dataset_provenance", {})
-    if provenance.get("test_loaded") is not False:
-        raise ValueError("DistilBERT training provenance does not prove test was unopened.")
-    if (
-        run_summary.get("test_split_loaded") is not False
-        or summary_provenance.get("test_loaded") is not False
-    ):
-        raise ValueError("DistilBERT training summary does not prove test was unopened.")
-    for split in ("train", "validation"):
-        summary_split = summary_provenance.get(split, {})
-        if (
-            sorted(summary_split.get("source_sha256", []))
-            != [dataset["partitions"][split]["sha256"]]
-            or summary_split.get("split") != split
-        ):
-            raise ValueError(
-                f"DistilBERT summary {split} source hashes differ from approved unseen evidence."
-            )
+    _verify_distilbert_training_provenance(provenance, run_summary, dataset)
     if TrainingConfig(**original_training) != training_config:
         raise ValueError("DistilBERT training settings do not match controlled settings.")
-    summary_model = run_summary["models"]["pairwise_scorer"]
-    if summary_model.get("checkpoint_revision") != expected_revision:
-        raise ValueError("DistilBERT training summary records a different resolved revision.")
     _verify_validation_selection_evidence(history, summary_model)
 
     state_hash = _sha256(source_dir / "model_state.pt")
