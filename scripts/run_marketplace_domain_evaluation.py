@@ -561,21 +561,12 @@ def _test(args: argparse.Namespace) -> None:
     }
     save_json(marker_path, marker)
 
-    # Only now are test product IDs parsed and made available to metrics.
+    # Candidate retrieval uses label-blind test offers and is frozen first.
     test_domains = set(lock["test_domains"])
-    labelled_offers = load_jsonl(
-        args.input,
-        include_labels_for_domains=test_domains,
-    )
-    test_offers = split.offers_for(labelled_offers, "test")
-    if len(test_offers) != int(lock["test_offer_count"]):
-        raise ValueError("Loaded held-out offer count differs from locked population.")
-    if any(offer.product_entity_id is None for offer in test_offers):
-        raise ValueError("Held-out evaluation labels are missing from the locked test population.")
-
+    test_offers_unlabelled = split.offers_for(offers_unlabelled, "test")
     candidate_started = time.perf_counter()
     test_candidates = retrieve_cross_domain_candidates(
-        test_offers,
+        test_offers_unlabelled,
         depth=int(lock["candidate_depth"]),
     )
     candidate_runtime = time.perf_counter() - candidate_started
@@ -599,6 +590,17 @@ def _test(args: argparse.Namespace) -> None:
             "labels_opened": False,
         },
     )
+
+    # Only after the candidate population is frozen are test gold labels loaded.
+    labelled_offers = load_jsonl(
+        args.input,
+        include_labels_for_domains=test_domains,
+    )
+    test_offers = split.offers_for(labelled_offers, "test")
+    if len(test_offers) != int(lock["test_offer_count"]):
+        raise ValueError("Loaded held-out offer count differs from locked population.")
+    if any(offer.product_entity_id is None for offer in test_offers):
+        raise ValueError("Held-out evaluation labels are missing from the locked test population.")
     started = time.perf_counter()
     outputs = []
     champion_name = str(frozen["validation_champion"]["model"])
