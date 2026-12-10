@@ -38,19 +38,24 @@ jobs:
           uv lock --check
           uv sync --locked --extra dev --extra monitoring
 
-      - name: Install pinned classical baseline runtime
-        run: uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Install pinned exact dense backend
+        run: uv pip install --python .venv/bin/python "faiss-cpu==1.16.1"
 
-      - name: Install pinned PyTorch CPU runtime
+      - name: Record exact runtime
         run: |
-          uv pip install --python .venv/bin/python --no-deps \
-            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv run --no-sync python - <<'PY'
+          import importlib.metadata as metadata
+          import platform
+          import sys
 
-      - name: Install pinned Transformer dependencies
-        run: uv pip install --python .venv/bin/python --index-url https://pypi.org/simple -r requirements-transformer.lock
-
-      - name: Install exact FAISS backend for dense parity
-        run: uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
+          print("python", sys.version)
+          print("platform", platform.platform())
+          print("numpy", metadata.version("numpy"))
+          print("pandas", metadata.version("pandas"))
+          print("scikit-learn", metadata.version("scikit-learn"))
+          print("scipy", metadata.version("scipy"))
+          print("faiss-cpu", metadata.version("faiss-cpu"))
+          PY
 
       - name: Lint and format checks
         run: |

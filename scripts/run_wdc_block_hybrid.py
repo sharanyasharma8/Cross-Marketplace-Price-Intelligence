@@ -19,13 +19,9 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
-from sklearn.feature_extraction.text import HashingVectorizer
 
 from product_resolution.retrieval.bm25_index import BM25Index
-from product_resolution.retrieval.common import offer_text
-from product_resolution.retrieval.dense_index import DenseIndex
 from product_resolution.retrieval.field_aware_hybrid import (
     WEIGHT_PROFILES,
     FieldAwareHybridIndex,
@@ -69,6 +65,7 @@ def _source_hashes() -> dict[str, str]:
         "src/product_resolution/retrieval/rule_blocker.py",
         "src/product_resolution/retrieval/metrics.py",
         "src/product_resolution/retrieval/dense_index.py",
+        "pyproject.toml",
         "configs/retrieval/wdc_block_small.yaml",
         "configs/retrieval/wdc_block_hybrid.yaml",
         ".github/workflows/wdc-block-hybrid-benchmark.yml",
@@ -356,30 +353,6 @@ def _difficulty_strata(
         ),
         "groups": output,
     }
-
-
-def _hash_dense_embeddings(records: list[dict[str, Any]], hasher: HashingVectorizer) -> np.ndarray:
-    """Build deterministic dense character-ngram vectors from permitted identity text."""
-    sparse = hasher.transform([offer_text(record) for record in records])
-    return np.asarray(sparse.toarray(), dtype=np.float32)
-
-
-def _dense_rank_map(
-    index: DenseIndex,
-    hasher: HashingVectorizer,
-    queries: list[dict[str, Any]],
-    depth: int,
-) -> tuple[dict[str, list[dict[str, Any]]], float]:
-    started = time.perf_counter()
-    ranked: dict[str, list[dict[str, Any]]] = {}
-    for query in queries:
-        query_id = str(query["offer_id"])
-        embedding = np.asarray(hasher.transform([offer_text(query)]).toarray()[0], dtype=np.float32)
-        ranked[query_id] = [
-            {"offer_id": str(row["offer_id"]), "score": float(row["score"])}
-            for row in index.search(embedding, k=depth, query_id=query_id)
-        ]
-    return ranked, time.perf_counter() - started
 
 
 def _method_record(
@@ -714,25 +687,30 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         validation_methods[name] = item
         validation_rankings[name] = ranked
 
-    # Dense interface baseline: deterministic signed character n-gram hashing.
-    dense_hasher = HashingVectorizer(
-        analyzer="char",
-        ngram_range=(3, 5),
-        n_features=2048,
-        alternate_sign=True,
-        norm="l2",
-        lowercase=True,
-        strip_accents="unicode",
-        dtype=np.float32,
-    )
-    dense_build_started = time.perf_counter()
-    catalogue_embeddings = _hash_dense_embeddings(table_b, dense_hasher)
-    dense_index = DenseIndex(use_faiss=True, approximate=False).fit(table_b, catalogue_embeddings)
-    dense_build_seconds = time.perf_counter() - dense_build_started
+    # Fit field-aware and dense fallback indexes once.
+    hybrid = FieldAwareHybridIndex()
+    hybrid_build_started = time.perf_counter()
+    hybrid.fit(table_b)
+    hybrid_build_seconds = time.perf_counter() - hybrid_build_started
+    dense_build_seconds = hybrid.dense_build_seconds
+    dense_index = hybrid.dense_index
+    if dense_index is None or dense_index.vectors is None:
+        raise RuntimeError("The field-aware index did not build its dense fallback.")
+    dense_dimension = int(dense_index.vectors.shape[1])
     dense_rank_depth = min(len(table_b), max(500, 2 * max(K_VALUES)))
-    dense_validation_ranked, dense_validation_seconds = _dense_rank_map(
-        dense_index, dense_hasher, validation_queries, dense_rank_depth
-    )
+    max_k = max(K_VALUES)
+    component_depth = dense_rank_depth
+    validation_rank_started = time.perf_counter()
+    validation_component_ranks = hybrid.rank_components_many(validation_queries, component_depth)
+    validation_query_seconds = time.perf_counter() - validation_rank_started
+    dense_validation_seconds = hybrid.component_query_seconds["dense_fallback"]
+    dense_validation_ranked = {
+        query_id: [
+            {"offer_id": candidate_id, "score": 0.0}
+            for candidate_id in component_ranks["dense_fallback"]
+        ]
+        for query_id, component_ranks in validation_component_ranks.items()
+    }
     dense_validation_metrics = evaluate_labeled_retrieval(
         validation_queries, table_b, dense_validation_ranked, validation_pairs, K_VALUES
     )
@@ -747,27 +725,11 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "mean_validation_query_ms": dense_validation_seconds * 1000 / len(validation_queries),
         "index_memory_bytes_estimate": int(dense_index.memory_bytes),
         "backend": dense_index.backend,
-        "vector_dimension": int(catalogue_embeddings.shape[1]),
+        "vector_dimension": dense_dimension,
         "process_rss_bytes_after_search": dense_rss,
         "process_rss_measurement": dense_rss_kind,
     }
     validation_rankings["dense_hash_char"] = dense_validation_ranked
-
-    # Fit hybrid indexes once. Component ranks are reused across the predeclared
-    # validation-only RRF grid, so parameter comparisons are paired.
-    hybrid = FieldAwareHybridIndex()
-    hybrid_build_started = time.perf_counter()
-    hybrid.fit(table_b)
-    hybrid_build_seconds = time.perf_counter() - hybrid_build_started
-    max_k = max(K_VALUES)
-    component_depth = dense_rank_depth
-    validation_rank_started = time.perf_counter()
-    validation_component_ranks = hybrid.rank_components_many(validation_queries, component_depth)
-    for query_id, rows in dense_validation_ranked.items():
-        validation_component_ranks[query_id]["dense_fallback"] = [
-            str(row["offer_id"]) for row in rows
-        ]
-    validation_query_seconds = time.perf_counter() - validation_rank_started
 
     profile_metrics: dict[str, Any] = {}
     best_choice: tuple[Any, ...] | None = None
@@ -929,9 +891,17 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
             "process_rss_measurement": rss_kind,
         }
 
-    dense_test_ranked, dense_test_seconds = _dense_rank_map(
-        dense_index, dense_hasher, test_queries, component_depth
-    )
+    hybrid_test_rank_started = time.perf_counter()
+    test_component_ranks = hybrid.rank_components_many(test_queries, component_depth)
+    hybrid_test_rank_seconds = time.perf_counter() - hybrid_test_rank_started
+    dense_test_seconds = hybrid.component_query_seconds["dense_fallback"]
+    dense_test_ranked = {
+        query_id: [
+            {"offer_id": candidate_id, "score": 0.0}
+            for candidate_id in component_ranks["dense_fallback"]
+        ]
+        for query_id, component_ranks in test_component_ranks.items()
+    }
     dense_test_metrics = evaluate_labeled_retrieval(
         test_queries, table_b, dense_test_ranked, test_pairs, K_VALUES
     )
@@ -947,14 +917,8 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "process_rss_bytes_after_search": dense_test_rss,
         "process_rss_measurement": dense_test_rss_kind,
         "backend": dense_index.backend,
-        "vector_dimension": int(catalogue_embeddings.shape[1]),
+        "vector_dimension": dense_dimension,
     }
-
-    hybrid_test_rank_started = time.perf_counter()
-    test_component_ranks = hybrid.rank_components_many(test_queries, component_depth)
-    for query_id, rows in dense_test_ranked.items():
-        test_component_ranks[query_id]["dense_fallback"] = [str(row["offer_id"]) for row in rows]
-    hybrid_test_rank_seconds = time.perf_counter() - hybrid_test_rank_started
     hybrid_test_ranked = _fuse_many(
         hybrid, test_component_ranks, max_k, best_weights, int(best_params["rrf_constant"])
     )
@@ -975,6 +939,8 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "component_rank_depth": component_depth,
         "rrf_constant": int(best_params["rrf_constant"]),
         "weight_profile": best_params["weight_profile"],
+        "dense_index_build_seconds": dense_build_seconds,
+        "component_query_seconds": dict(hybrid.component_query_seconds),
     }
 
     # Test error analysis is intentionally limited to aggregate metrics and query
@@ -998,6 +964,8 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "validation_query_seconds": validation_query_seconds,
         "mean_validation_query_ms": validation_query_seconds * 1000 / len(validation_queries),
         "index_memory_bytes_estimate": int(hybrid.memory_bytes),
+        "dense_index_build_seconds": dense_build_seconds,
+        "component_query_seconds": dict(hybrid.component_query_seconds),
     }
 
     results: dict[str, Any] = {
@@ -1068,6 +1036,13 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
             "python": sys.version,
             "platform": platform.platform(),
             "pandas": pd.__version__,
+            "dense_backend": dense_index.backend,
+            "dense_dimension": dense_dimension,
+            "faiss_cpu_version": (
+                __import__("importlib.metadata", fromlist=["version"]).version("faiss-cpu")
+                if dense_index.backend == "faiss_exact"
+                else None
+            ),
         },
         "outputs": {
             "results_json_sha256": _sha256(json_path),

@@ -69,6 +69,7 @@ dense_hash_char:
   alternate_sign: true
   normalization: l2
   faiss_mode: exact
+  faiss_cpu_version: "1.16.1"
   numpy_fallback: exact
 
 hybrid:
@@ -80,6 +81,7 @@ hybrid:
     - rare_token
     - model_code
     - specification
+    - dense_fallback
   candidate_depth_multiplier: 2
   minimum_component_depth: 500
   rrf_constants: [30, 60]

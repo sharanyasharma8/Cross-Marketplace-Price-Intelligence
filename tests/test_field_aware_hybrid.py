@@ -180,3 +180,33 @@ def test_empty_identity_field_views_are_skipped_safely() -> None:
     assert ranks["description"] == []
     assert ranks["title"]
     assert ranks["identity_fallback"]
+
+ 
+def test_public_search_includes_the_dense_fallback_component() -> None:
+    catalogue = [
+        {"offer_id": "B:match", "brand": "Acme", "title": "WH-1000XM5 headset"},
+        {"offer_id": "B:other", "brand": "Other", "title": "Kitchen blender 500W"},
+    ]
+    query = {
+        "offer_id": "A:query",
+        "brand": "Acme",
+        "title": "WH1000XM5 headphones",
+        "description": None,
+    }
+    index = FieldAwareHybridIndex().fit(catalogue)
+    ranks = index.rank_components(query, depth=2)
+    assert ranks["dense_fallback"]
+    assert "B:match" in ranks["dense_fallback"]
+    results = index.search(query, k=2)
+    assert "B:match" in [row["offer_id"] for row in results]
+
+
+def test_dense_fallback_handles_an_empty_identity_query_without_crashing() -> None:
+    catalogue = [
+        {"offer_id": "B:one", "brand": "Acme", "title": "Acme phone", "description": None},
+        {"offer_id": "B:two", "brand": None, "title": "Other tablet", "description": None},
+    ]
+    query = {"offer_id": "A:empty", "brand": None, "title": None, "description": None}
+    index = FieldAwareHybridIndex().fit(catalogue)
+    ranks = index.rank_components(query, depth=2)
+    assert ranks["dense_fallback"] == []
