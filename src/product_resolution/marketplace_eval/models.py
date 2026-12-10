@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import time
@@ -67,6 +68,7 @@ class FittedMatcher:
             "training_seconds": self.fit_seconds,
             "artifact_path": self.artifact_path,
             "artifact_size_bytes": artifact_size(self.artifact_path),
+            "artifact_sha256": artifact_sha256(self.artifact_path),
             "model_details": details,
         }
 
@@ -80,6 +82,26 @@ def artifact_size(path: str | None) -> int | None:
     if root.is_dir():
         return sum(item.stat().st_size for item in root.rglob("*") if item.is_file())
     return None
+
+
+def artifact_sha256(path: str | None) -> str | None:
+    """Hash one artifact file or a directory tree with stable relative paths."""
+    if path is None:
+        return None
+    root = Path(path)
+    if not root.exists():
+        return None
+    digest = hashlib.sha256()
+    files = [root] if root.is_file() else sorted(item for item in root.rglob("*") if item.is_file())
+    for item in files:
+        relative = item.name if root.is_file() else item.relative_to(root).as_posix()
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\0")
+        with item.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def fit_classical_matchers(
@@ -145,8 +167,8 @@ def fit_classical_matchers(
                         )
                     else:
                         model = fit_xgboost(
-                            train_rows,
-                            validation_rows,
+                            cast(list[PairwiseExample], train_rows),
+                            cast(list[PairwiseExample], validation_rows),
                             seed=seed,
                             feature_profile=profile,
                         )
