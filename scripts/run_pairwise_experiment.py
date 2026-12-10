@@ -64,9 +64,7 @@ def validate_unseen_pairwise_manifest(
             "Pairwise resolution manifests must explicitly declare evaluation='unseen'."
         )
 
-    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
-        benchmark.corner_case_percent
-    ]
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[benchmark.corner_case_percent]
     development_size = benchmark.development_size
     expected_hashes = manifest.get("source_sha256")
     if not isinstance(expected_hashes, dict) or set(expected_hashes) != {
@@ -98,8 +96,10 @@ def validate_unseen_pairwise_manifest(
             raise ValueError(
                 f"{split} partition filename does not identify the official unseen split."
             )
-        if split != "test" and f"_{development_size}." not in filename and (
-            f"_{development_size}_" not in filename
+        if (
+            split != "test"
+            and f"_{development_size}." not in filename
+            and (f"_{development_size}_" not in filename)
         ):
             raise ValueError(
                 f"{split} partition filename does not match development size {development_size!r}."
