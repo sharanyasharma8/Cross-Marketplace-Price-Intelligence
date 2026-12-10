@@ -13,7 +13,7 @@ from scipy.special import logit
 from product_resolution.calibration.decisions import select_thresholds
 from product_resolution.calibration.scalers import TemperatureScaler
 
-from product_resolution.marketplace_eval.evaluation import candidate_recall, candidate_pairs
+from product_resolution.marketplace_eval.evaluation import candidate_recall
 from product_resolution.marketplace_eval.metrics import pairwise_metrics
 from product_resolution.marketplace_eval.splits import (
     DomainSplit,
@@ -168,6 +168,12 @@ def select_candidate_depth(
         ]
         recall = candidate_recall(validation_offers, retrieved)
         rows.append({"depth": depth, **recall})
+    eligible = [
+        row
+        for row in rows
+        if row["candidate_recall"] is not None
+        and row["candidate_recall"] >= target_recall
+    ]
     selected = int(eligible[0]["depth"] if eligible else candidates[-1])
     return selected, {
         "selected_depth": selected,
