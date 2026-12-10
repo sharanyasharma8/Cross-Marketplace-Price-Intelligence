@@ -263,7 +263,6 @@ def _domain_from_url(value: Any) -> tuple[str | None, str]:
         return None, "malformed"
 
 
-
 def scan_pdc_corpus(
     path: Path,
     selected_ids: set[str],
