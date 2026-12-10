@@ -221,7 +221,7 @@ def _verify_distilbert_artifact(
     if (
         history.get("selection_metric") != "validation_pr_auc"
         or history.get("best_epoch") != summary_model.get("best_epoch")
-        or summary_model.get("selection_metric") != "validation_pr_auc"
+        or history.get("best_validation_metrics") != summary_model.get("best_validation_metrics")
     ):
         raise ValueError("DistilBERT checkpoint selection is not proven validation PR-AUC-only.")
 
