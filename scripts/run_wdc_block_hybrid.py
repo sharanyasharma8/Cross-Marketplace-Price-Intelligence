@@ -821,8 +821,13 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
             validation_queries, table_b, fused, validation_pairs, k_values=K_VALUES
         )
     for component in (
-        "title", "brand", "description", "identity_fallback", "rare_token",
-        "model_code", "specification",
+        "title",
+        "brand",
+        "description",
+        "identity_fallback",
+        "rare_token",
+        "model_code",
+        "specification",
     ):
         weights = dict(best_weights)
         weights[component] = 0.0
