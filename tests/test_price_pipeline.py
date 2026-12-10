@@ -648,3 +648,72 @@ def test_pipeline_rejects_conflicting_structured_identity_for_duplicate_offer_id
             reject_threshold=0.1,
             k=5,
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "first_value", "second_value"),
+    (
+        ("seller_id", "seller-1", "seller-2"),
+        ("merchant", "Merchant A", "Merchant B"),
+        ("merchant_id", "merchant-1", "merchant-2"),
+        ("store", "Store A", "Store B"),
+        ("store_id", "store-1", "store-2"),
+        ("vendor", "Vendor A", "Vendor B"),
+        ("vendor_id", "vendor-1", "vendor-2"),
+    ),
+)
+def test_price_aggregation_checks_secondary_seller_aliases(
+    field, first_value, second_value
+) -> None:
+    first = {
+        "id": "duplicate",
+        "price": "100",
+        "priceCurrency": "USD",
+        "seller": "Primary Seller",
+        field: first_value,
+    }
+    second = dict(first)
+    second[field] = second_value
+
+    with pytest.raises(ValueError, match="inconsistent offer snapshots"):
+        aggregate_prices([first, second], entity_ids={"duplicate": "resolved-entity"})
+
+
+def test_price_aggregation_checks_currency_aliases_independently() -> None:
+    first = {
+        "id": "duplicate",
+        "price": "100",
+        "price_currency": "USD",
+        "priceCurrency": "USD",
+    }
+    second = dict(first)
+    second["priceCurrency"] = "EUR"
+
+    with pytest.raises(ValueError, match="inconsistent offer snapshots"):
+        aggregate_prices([first, second], entity_ids={"duplicate": "resolved-entity"})
+
+
+def test_price_aggregation_checks_seller_aliases_in_typed_source_fields() -> None:
+    first = Offer(
+        offer_id="duplicate",
+        brand="Acme",
+        title="Acme Phone",
+        description="Same identity",
+        price="100",
+        price_currency="USD",
+        product_entity_id="entity",
+        source_fields={"seller": "Primary Seller", "merchant": "Merchant A"},
+    )
+    second = Offer(
+        offer_id="duplicate",
+        brand="Acme",
+        title="Acme Phone",
+        description="Same identity",
+        price="100",
+        price_currency="USD",
+        product_entity_id="entity",
+        source_fields={"seller": "Primary Seller", "merchant": "Merchant B"},
+    )
+
+    with pytest.raises(ValueError, match="inconsistent offer snapshots"):
+        aggregate_prices([first, second], entity_ids={"duplicate": "resolved-entity"})
