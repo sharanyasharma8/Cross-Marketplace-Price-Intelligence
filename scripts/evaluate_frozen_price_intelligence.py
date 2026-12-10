@@ -430,19 +430,53 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             (
                 "- Pair predictions come from the canonical frozen 80pair/small/unseen cell artifact. "
                 "Pair IDs, order, labels, scores, thresholds and decisions are checked against "
-                "the freshly downloaded official test partition.",
+                "the freshly downloaded official test partition."
             ),
             (
                 "- Only saved positive decisions become graph edges. The graph uses the "
+                "production-approved constrained_union_find method and each saved threshold; "
+                "no new score is generated."
+            ),
+            (
+                "- Clustering metrics cover the unique offers in the 4,500 official test pairs, "
+                "using their retained product entity IDs as ground truth."
+            ),
+            (
+                "- Price-pair metrics compare predicted same-cluster pairs with gold same-product "
+                "pairs only when both offers have valid positive observed prices and the same "
+                "explicit currency. Different currencies are never compared."
+            ),
+            (
+                "- Price summaries use observed minimum, maximum and median only. They do not "
+                "imply live prices or historical price movements."
+            ),
+            (
+                "- WDC Products records do not provide a verified marketplace/site identifier. "
+                "Distinct marketplace coverage and seller diversity therefore cannot be measured."
+            ),
+            (
+                "- This is a post-hoc diagnostic on a frozen pairwise-test graph, not a new "
+                "retrieval benchmark, deployment or independent test population. Do not use it "
+                "for model or threshold selection."
+            ),
             "",
             "## Provenance and safeguards",
             "",
-                "production-approved constrained_union_find method and each saved threshold; "
-                "no new score is generated.",
+            (
+                "- All 215 manifest-listed payload files pass byte-size and SHA-256 checks; "
+                "the canonical manifest self-digest also passes."
             ),
             (
+                "- The original cell ZIP was independently verified in the final classical audit. "
+                "This workflow downloads the same artifact ID from its canonical run."
+            ),
+            "- Clustering uses constrained_union_find, not unconstrained connected components.",
+            (
+                "- FX conversion, inferred prices, model training, test rescoring and test-based "
+                "selection are all false."
+            ),
             "",
-                "- Clustering metrics cover the unique offers in the 4,500 official test pairs, "
+            "See the JSON report for per-bundle cluster errors and observed-price aggregates.",
         ]
     )
     path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
