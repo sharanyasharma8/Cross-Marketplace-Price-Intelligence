@@ -233,24 +233,27 @@ def generate_pair_records(
     if not positives:
         raise ValueError("No same-product offers occur across distinct source domains.")
     target_negative_count = len(positives) * negatives_per_positive
+    hard_target = target_negative_count // 2
+    random_target = target_negative_count - hard_target
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     hard_pool: dict[str, tuple[MarketplaceOffer, MarketplaceOffer]] = {}
     for row in retrieve_cross_domain_candidates(offers, depth=candidate_depth):
-        left = next(offer for offer in offers if offer.canonical_offer_id == row.query_id)
-        right = next(offer for offer in offers if offer.canonical_offer_id == row.candidate_id)
+        left = offer_by_id[row.query_id]
+        right = offer_by_id[row.candidate_id]
         if left.product_entity_id != right.product_entity_id:
             if row.retrieval_score >= hard_similarity_min:
                 hard_pool[_pair_id(left, right)] = (left, right)
     hard_rows = sorted(
         hard_pool.values(),
         key=lambda pair: _stable_order(seed, _pair_id(*pair)),
-    )[:target_negative_count]
+    )[:hard_target]
     selected = {_pair_id(*pair) for pair in positives + hard_rows}
 
     rng = random.Random(seed)
     random_rows: list[tuple[MarketplaceOffer, MarketplaceOffer]] = []
-    attempts = max(100, target_negative_count * 80)
+    attempts = max(100, target_negative_count * 100)
     for _ in range(attempts):
-        if len(random_rows) >= target_negative_count:
+        if len(random_rows) >= random_target:
             break
         left, right = rng.sample(offers, 2)
         if left.source_domain == right.source_domain:
