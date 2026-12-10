@@ -190,10 +190,7 @@ class FieldAwareHybridIndex:
     def _fit_field_index(self, field: str) -> Any | None:
         """Fit a field view, or mark it unavailable when every field is empty."""
         views = [_field_view(record, field) for record in self.records]
-        field_text = [
-            _text(view, field)
-            for view in views
-        ]
+        field_text = [_text(view, field) for view in views]
         if not any(field_text):
             return None
         return TfidfIndex().fit(views)
