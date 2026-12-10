@@ -674,7 +674,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Multi-class offer rows scanned: {report['benchmark']['multiclass_offer_rows_total']:,}",
         f"- Pairwise unique offer IDs: {report['benchmark']['pairwise_unique_offer_ids']:,}",
         f"- Multi-class unique offer IDs: {report['benchmark']['multiclass_unique_offer_ids']:,}",
-        f"- Pairwise/multi-class ID intersection: {report['benchmark']['offer_ids_in_both_pairwise_and_multiclass']:,}",
+        f"- Pairwise/multi-class ID intersection: "
+        f"{report['benchmark']['offer_ids_in_both_pairwise_and_multiclass']:,}",
         f"- Pairwise-only offer IDs: {report['benchmark']['pairwise_only_offer_ids']:,}",
         f"- Multi-class-only offer IDs: {report['benchmark']['multiclass_only_offer_ids']:,}",
         f"- Full benchmark ID union: {report['benchmark']['selected_offer_ids']:,}",
