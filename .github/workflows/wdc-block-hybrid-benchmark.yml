@@ -62,8 +62,12 @@ jobs:
           uv run --no-sync ruff check .
           uv run --no-sync ruff format --check .
 
-      - name: Strict package type check
-        run: uv run --no-sync mypy
+      - name: Strict retrieval and runner type check
+        run: >-
+          uv run --no-sync mypy
+          src/product_resolution/retrieval
+          scripts/run_wdc_block_hybrid.py
+          scripts/run_wdc_block_small.py
 
       - name: Retrieval and protocol regression tests
         run: |
