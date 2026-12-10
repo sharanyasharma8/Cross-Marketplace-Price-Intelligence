@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from scripts.evaluate_frozen_price_intelligence import price_comparison_metrics
 
 
