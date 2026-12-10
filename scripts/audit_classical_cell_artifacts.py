@@ -89,8 +89,6 @@ def sha256_file(path: pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-
-
 def validate_github_artifact_metadata(entry: dict[str, Any]) -> dict[str, Any]:
     """Fail closed when the downloaded cell ZIP disagrees with GitHub artifact metadata."""
     artifact_id = entry.get("artifact_id")
