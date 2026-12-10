@@ -741,15 +741,20 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"{report['benchmark']['offer_ids_in_both_pairwise_and_multiclass']:,}",
         f"- Pairwise-only offer IDs: {report['benchmark']['pairwise_only_offer_ids']:,}",
         f"- Multi-class-only offer IDs: {report['benchmark']['multiclass_only_offer_ids']:,}",
-        f"- Canonical task-set unique offer IDs: {report['benchmark']['canonical_task_unique_offer_ids']:,}",
-        f"- Additional validation pairwise IDs: {report['benchmark']['additional_validation_pairwise_unique_offer_ids']:,}",
-        f"- Additional validation multi-class IDs: {report['benchmark']['additional_validation_multiclass_unique_offer_ids']:,}",
-        f"- Additional validation unique offer IDs: {report['benchmark']['additional_validation_unique_offer_ids']:,}",
+        f"- Canonical task-set unique offer IDs: "
+        f"{report['benchmark']['canonical_task_unique_offer_ids']:,}",
+        f"- Additional validation pairwise IDs: "
+        f"{report['benchmark']['additional_validation_pairwise_unique_offer_ids']:,}",
+        f"- Additional validation multi-class IDs: "
+        f"{report['benchmark']['additional_validation_multiclass_unique_offer_ids']:,}",
+        f"- Additional validation unique offer IDs: "
+        f"{report['benchmark']['additional_validation_unique_offer_ids']:,}",
         f"- Additional validation IDs shared with canonical tasks: "
         f"{report['benchmark']['additional_validation_ids_shared_with_canonical_tasks']:,}",
         f"- Additional validation-only offer IDs: "
         f"{report['benchmark']['additional_validation_only_offer_ids']:,}",
-        f"- Full task plus additional validation ID union: {report['benchmark']['selected_offer_ids']:,}",
+        f"- Full task plus additional validation ID union: "
+        f"{report['benchmark']['selected_offer_ids']:,}",
         f"- Full benchmark product entities: {report['benchmark']['benchmark_product_entities']:,}",
         "",
         "## Offer-ID join",
