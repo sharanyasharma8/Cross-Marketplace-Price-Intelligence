@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,63 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def validate_unseen_pairwise_manifest(
+    manifest: dict[str, Any],
+    benchmark: BenchmarkConfig,
+) -> dict[str, str]:
+    """Require matching official source members and complete hashes for one unseen cell."""
+    if benchmark.task != "pairwise" or benchmark.evaluation != "unseen":
+        raise ValueError("Only unseen WDC Products pairwise manifests are approved.")
+    if manifest.get("evaluation") != "unseen":
+        raise ValueError("Pairwise resolution manifests must explicitly declare evaluation='unseen'.")
+
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[
+        benchmark.corner_case_percent
+    ]
+    development_size = benchmark.development_size
+    expected_hashes = manifest.get("source_sha256")
+    if not isinstance(expected_hashes, dict) or set(expected_hashes) != {
+        "train",
+        "validation",
+        "test",
+    }:
+        raise ValueError("Manifest must contain SHA-256 values for train, validation and test.")
+
+    verified: dict[str, str] = {}
+    for split in ("train", "validation", "test"):
+        raw_path = manifest.get(split)
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError(f"Manifest is missing a valid {split} file path.")
+        filename = Path(raw_path).name.lower()
+        if "wdcproducts" not in filename or corner_marker not in filename:
+            raise ValueError(
+                f"{split} partition does not match the selected WDC Products archive family."
+            )
+        if split == "train":
+            split_matches = "train" in filename
+        elif split == "validation":
+            split_matches = any(token in filename for token in ("validation", "valid", "val"))
+        else:
+            split_matches = "rnd100un" in filename and (
+                "_gs" in filename or "goldstandard" in filename
+            )
+        if not split_matches:
+            raise ValueError(
+                f"{split} partition filename does not identify the official unseen split."
+            )
+        if split != "test" and f"_{development_size}." not in filename and (
+            f"_{development_size}_" not in filename
+        ):
+            raise ValueError(
+                f"{split} partition filename does not match development size {development_size!r}."
+            )
+        digest = expected_hashes[split]
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError(f"Manifest {split} source SHA-256 must be a 64-character lowercase hex digest.")
+        verified[split] = digest
+    return verified
 
 
 LEGACY_WDC_TRAINING_SUMMARY_SHA256 = (
@@ -335,20 +393,13 @@ def main() -> None:
         run_provenance = loaded_run_provenance
 
     manifest: dict[str, Any] = json.loads(args.manifest.read_text(encoding="utf-8"))
-    if manifest.get("evaluation") != "unseen":
-        parser.error("Pairwise resolution manifests must explicitly declare evaluation='unseen'.")
-    for split in ("train", "validation", "test"):
-        if split not in manifest:
-            parser.error(f"Manifest is missing the {split!r} file path.")
-    if "rnd100un" not in Path(str(manifest["test"])).name.lower():
-        parser.error("The unseen-only workflow requires the official rnd100un test partition.")
-
     benchmark = BenchmarkConfig(
         task="pairwise",
         corner_case_percent=args.corner_case_percent,
         development_size=args.development_size,
         evaluation=args.evaluation,
     )
+    manifest_source_hashes = validate_unseen_pairwise_manifest(manifest, benchmark)
     model_settings = json.loads(args.model_config.read_text(encoding="utf-8"))
     dataset_settings = model_settings["dataset"]
     expected_dataset = {
@@ -370,14 +421,10 @@ def main() -> None:
     training_errors.extend(validate_split_overlap(train, validation, "validation"))
     raise_for_errors(training_errors)
     for split_name, rows in (("train", train), ("validation", validation)):
-        expected_sha = manifest.get("source_sha256", {}).get(split_name)
-        source_hashes: set[str] = set()
-        for row in rows:
-            source_hash = row.metadata.source_sha256
-            if source_hash:
-                source_hashes.add(source_hash)
-        observed = sorted(source_hashes)
-        if expected_sha is not None and observed != [expected_sha]:
+        observed = sorted(
+            {row.metadata.source_sha256 for row in rows if row.metadata.source_sha256}
+        )
+        if observed != [manifest_source_hashes[split_name]]:
             raise ValueError(f"{split_name} partition SHA-256 differs from the manifest.")
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
@@ -423,12 +470,11 @@ def main() -> None:
     # the validation-only calibrator and thresholds.
     def load_test_after_policy_freeze() -> list[PairwiseExample]:
         test_rows = _load_split(Path(manifest["test"]), benchmark, "test")
-        expected_test_sha = manifest.get("source_sha256", {}).get("test")
         observed_test = sorted(
             {row.metadata.source_sha256 for row in test_rows if row.metadata.source_sha256}
         )
-        if expected_test_sha is not None and observed_test != [expected_test_sha]:
-            raise ValueError("test partition SHA-256 does not match the generated unseen manifest.")
+        if observed_test != [manifest_source_hashes["test"]]:
+            raise ValueError("test partition SHA-256 does not match the unseen manifest.")
         raise_for_errors(validate_splits(train, validation, test_rows, args.evaluation))
         return test_rows
 
