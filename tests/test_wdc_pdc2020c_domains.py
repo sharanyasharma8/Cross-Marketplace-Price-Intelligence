@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import zipfile
 from pathlib import Path
@@ -57,6 +58,20 @@ def _write_multi_archive(path: Path, rows: list[dict[str, object]]) -> None:
     payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("records.json.gz", gzip.compress(payload))
+
+
+def _write_nested_validation_archive(
+    path: Path,
+    rows: list[dict[str, object]],
+    *,
+    member_name: str,
+) -> None:
+    payload = b"".join(json.dumps(row).encode() + b"\n" for row in rows)
+    nested_bytes = io.BytesIO()
+    with zipfile.ZipFile(nested_bytes, "w", compression=zipfile.ZIP_DEFLATED) as nested:
+        nested.writestr("records.json.gz", gzip.compress(payload))
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr(f"{member_name}.zip", nested_bytes.getvalue())
 
 
 def _write_corpus(path: Path, rows: list[dict[str, object]]) -> None:
@@ -304,9 +319,13 @@ def test_additional_validation_archives_expand_benchmark_offer_union(tmp_path: P
         ],
     )
     val_pair = tmp_path / "val_pair.zip"
-    _write_archive(val_pair, [_pair_row("c", "d", "p2")])
+    _write_nested_validation_archive(
+        val_pair,
+        [_pair_row("c", "d", "p2")],
+        member_name="20pair_addvalid",
+    )
     val_multi = tmp_path / "val_multi.zip"
-    _write_multi_archive(
+    _write_nested_validation_archive(
         val_multi,
         [
             {"id": "c", "cluster_id": "p2", "label": "p2", "unseen": True,
@@ -316,6 +335,7 @@ def test_additional_validation_archives_expand_benchmark_offer_union(tmp_path: P
             {"id": "e", "cluster_id": "p3", "label": "p3", "unseen": True,
              "price": "7.00", "priceCurrency": "USD"},
         ],
+        member_name="20multi_addvalid",
     )
     inventory, metadata = load_benchmark_inventory(
         [pairwise],
