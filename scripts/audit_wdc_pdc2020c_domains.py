@@ -272,14 +272,12 @@ def _iter_archive_json_rows(
 
 def _archive_pair_rows(path: Path) -> Iterator[dict[str, Any]]:
     with zipfile.ZipFile(path) as archive:
-        for row in _iter_archive_json_rows(archive, path.name):
-            yield row
+        yield from _iter_archive_json_rows(archive, path.name)
 
 
 def _archive_multiclass_rows(path: Path) -> Iterator[dict[str, Any]]:
     with zipfile.ZipFile(path) as archive:
-        for row in _iter_archive_json_rows(archive, path.name):
-            yield row
+        yield from _iter_archive_json_rows(archive, path.name)
 
 
 @dataclass
