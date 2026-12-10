@@ -169,24 +169,33 @@ check can scan ZIP member bytes, but the experiment never extracts or deserializ
 test rows. It does not use the repository's full archive extractor. Dedicated unit
 tests check that test-named and ambiguous members are not selected.
 
-The experiment compares, on the same train/validation rows and seeds 42, 123 and
-2026:
+The primary model comparison uses the same train/validation rows and seeds 42,
+123 and 2026 for:
 
 - word and character TF-IDF baselines
 - baseline RF and XGBoost
-- RF group-only, full typed and leave-one-group-out profiles
-- XGBoost baseline versus typed_all
+- full typed RF and XGBoost
 
-A separate seed-42 RF run with one fixed candidate measures single-attribute
-leave-one-out ablations. These single-seed results are exploratory; repeated-seed
-group ablations are the stronger development evidence.
+The primary RF/XGBoost models use the existing configured candidate grids and
+validation-only model/threshold selection. RF feature-group ablations use one
+predeclared fixed RF candidate for every profile, including the baseline and full
+typed reference; this makes the deltas paired without repeating a separate
+four-candidate search for each feature subset. These group ablations use all three
+seeds. Single-attribute leave-one-out ablations use the same fixed candidate on
+seed 42, reusing the corresponding fixed baseline/full references from the group
+ablation rather than refitting them. Single-attribute effects are exploratory
+single-seed evidence.
 
-Every learned model selects hyperparameters/early stopping and its F1 threshold on
-the same validation partition under the existing protocol. The report includes
-precision, recall, F1, average precision (PR-AUC), hard-negative and random-negative
-false-positive rates, raw probability Brier/log loss/ECE, match/review/reject
-coverage under explicit assumed decision costs, representative validation errors,
-and a clustering diagnostic on the graph induced by validation pairs.
+The report includes precision, recall, F1, average precision (PR-AUC),
+hard-negative and random-negative false-positive rates, raw probability
+Brier/log loss/ECE, match/review/reject coverage under explicit assumed decision
+costs, per-attribute missing/ambiguous sensitivity, and representative validation
+errors. Validation-graph clustering diagnostics are computed once at seed 42 for
+the word/character TF-IDF and primary baseline/full-typed RF/XGBoost comparisons;
+group and single-attribute ablations retain pairwise metrics without repeating
+the expensive cluster-construction step. False-positive cluster pairs represent
+false merges, while false-negative cluster pairs represent fragmentation on that
+observed validation graph.
 
 The pair-graph clustering diagnostic uses entity IDs only as truth labels for
 clustering metrics. It is not an end-to-end catalogue clustering benchmark. The

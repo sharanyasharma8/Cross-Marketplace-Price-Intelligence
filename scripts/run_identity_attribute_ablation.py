@@ -185,6 +185,7 @@ def _evaluate(
     seed: int,
     fit_seconds: float,
     attribute_states: dict[str, list[str]],
+    include_clustering: bool = False,
 ) -> dict[str, Any]:
     labels = np.asarray([pair.label for pair in validation], dtype=np.int8)
     started = time.perf_counter()
@@ -250,8 +251,10 @@ def _evaluate(
             ),
             "validation_cost_per_pair": float(decisions["validation_cost_per_pair"]),
         },
-        "validation_clustering": _cluster_validation(
-            validation, scores, float(decisions["match_threshold"])
+        "validation_clustering": (
+            _cluster_validation(validation, scores, float(decisions["match_threshold"]))
+            if include_clustering
+            else None
         ),
         "missing_attribute_performance": _missing_attribute_performance(
             labels, scores, threshold, attribute_states
@@ -370,19 +373,31 @@ def _aggregate_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
             "automatic_match_recall",
         )
     }
-    summary["clustering_mean"] = {
-        key: float(statistics.mean(float(item["validation_clustering"][key]) for item in runs))
-        for key in (
-            "b_cubed_precision",
-            "b_cubed_recall",
-            "b_cubed_f1",
-            "pairwise_precision",
-            "pairwise_recall",
-            "pairwise_f1",
-            "false_positive_pairs",
-            "false_negative_pairs",
-        )
-    }
+    clustering_runs = [
+        item for item in runs if item.get("validation_clustering") is not None
+    ]
+    summary["clustering_validation_seed_count"] = len(clustering_runs)
+    summary["clustering_mean"] = (
+        {
+            key: float(
+                statistics.mean(
+                    float(item["validation_clustering"][key]) for item in clustering_runs
+                )
+            )
+            for key in (
+                "b_cubed_precision",
+                "b_cubed_recall",
+                "b_cubed_f1",
+                "pairwise_precision",
+                "pairwise_recall",
+                "pairwise_f1",
+                "false_positive_pairs",
+                "false_negative_pairs",
+            )
+        }
+        if clustering_runs
+        else None
+    )
     return summary
 
 
@@ -404,6 +419,8 @@ def _render_report(result: dict[str, Any]) -> str:
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, summary in result["summaries"].items():
+        if name.startswith("rf_group__"):
+            continue
         metrics = summary["metrics"]
         lines.append(
             f"| {name} | {metrics['precision']['mean']:.4f} | "
@@ -415,23 +432,47 @@ def _render_report(result: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
+            "## Validation graph clustering diagnostics",
+            "",
+            "Computed on the seed-42 validation pair graph for the TF-IDF, RF and XGBoost "
+            "baseline/full-typed profiles only. Group and single-attribute ablations retain "
+            "pairwise metrics without repeating expensive cluster construction.",
+            "",
+            "| Model/profile | B-cubed F1 | Pair P | Pair R | Pair F1 | "
+            "False-merge pairs | Fragmented pairs |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for name, summary in result["summaries"].items():
+        cluster = summary["clustering_mean"]
+        if cluster is None:
+            continue
+        lines.append(
+            f"| {name} | {cluster['b_cubed_f1']:.4f} | "
+            f"{cluster['pairwise_precision']:.4f} | {cluster['pairwise_recall']:.4f} | "
+            f"{cluster['pairwise_f1']:.4f} | {cluster['false_positive_pairs']:.1f} | "
+            f"{cluster['false_negative_pairs']:.1f} |"
+        )
+    lines.extend(
+        [
+            "",
             "## Feature-group ablations",
             "",
             "All repeated-seed RF group profiles use the same training examples and validation "
-            "examples, candidate grid, threshold-selection rule and seeds. Each typed profile adds "
-            "only the named text-derived feature group to the historical 18-feature RF "
-            "representation, or removes the named group from typed_all.",
+            "examples, one fixed RF candidate, threshold-selection rule and seeds. Each typed "
+            "profile adds only the named text-derived feature group to the historical 18-feature "
+            "RF representation, or removes the named group from typed_all.",
             "",
             "| RF profile | Delta validation F1 vs baseline | Delta PR-AUC vs baseline |",
             "|---|---:|---:|",
         ]
     )
-    baseline = result["summaries"]["rf__baseline"]["metrics"]
+    baseline = result["summaries"]["rf_group__baseline"]["metrics"]
     for name, summary in result["summaries"].items():
-        if not name.startswith("rf__") or name == "rf__baseline":
+        if not name.startswith("rf_group__") or name == "rf_group__baseline":
             continue
         lines.append(
-            f"| {name.removeprefix('rf__')} | "
+            f"| {name.removeprefix('rf_group__')} | "
             f"{summary['metrics']['f1']['mean'] - baseline['f1']['mean']:+.4f} | "
             f"{summary['metrics']['pr_auc']['mean'] - baseline['pr_auc']['mean']:+.4f} |"
         )
@@ -472,7 +513,9 @@ def _render_report(result: dict[str, Any]) -> str:
             "- Match/review/reject thresholds are chosen on validation with assumed costs "
             "(FP=5, FN=1, review=0.25). Resulting coverage is in-sample.",
             "- Clustering metrics use only the graph induced by validation pairs. Ground-truth "
-            "entity IDs are evaluation labels only, never features.",
+            "entity IDs are evaluation labels only, never features. Cluster metrics are computed "
+            "once per principal model at seed 42; feature-subset ablations report "
+            "pairwise metrics.",
             "- Parser output is rule-based and confidence-tagged. Brand aliases and product-type "
             "cues are finite vocabularies; locale-specific units, uncommon model schemes, bundle "
             "listings, promotional text and selectable options can remain ambiguous.",
@@ -576,10 +619,12 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 seed,
                 time.perf_counter() - started,
                 attribute_states,
+                include_clustering=seed == SEEDS[0],
             )
             runs_by_model.setdefault(model_name, []).append(item)
 
-        for profile in ("baseline", *GROUP_PROFILES):
+        # Primary baseline-vs-full comparison uses the configured candidate search.
+        for profile in ("baseline", "typed_all"):
             model_name = f"rf__{profile}"
             started = time.perf_counter()
             model = fit_random_forest(
@@ -587,6 +632,31 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 validation,
                 seed,
                 rf_candidates,
+                rf_settings.get("class_weight", "balanced_subsample"),
+                feature_profile=profile,
+            )
+            item = _evaluate(
+                model_name,
+                model,
+                validation,
+                seed,
+                time.perf_counter() - started,
+                attribute_states,
+                include_clustering=seed == SEEDS[0],
+            )
+            runs_by_model.setdefault(model_name, []).append(item)
+
+        # Feature-group ablations use one identical, predeclared RF configuration.
+        # This keeps group deltas paired and avoids repeating a four-way search for
+        # every feature subset.
+        for profile in ("baseline", *GROUP_PROFILES):
+            model_name = f"rf_group__{profile}"
+            started = time.perf_counter()
+            model = fit_random_forest(
+                train,
+                validation,
+                seed,
+                FIXED_RF_CANDIDATE,
                 rf_settings.get("class_weight", "balanced_subsample"),
                 feature_profile=profile,
             )
@@ -618,33 +688,20 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 seed,
                 time.perf_counter() - started,
                 attribute_states,
+                include_clustering=seed == SEEDS[0],
             )
             runs_by_model.setdefault(model_name, []).append(item)
 
-    # One fixed-parameter RF seed isolates individual attributes without expanding
-    # the repeated-seed hyperparameter search into dozens of additional fits.
+    # Use the first fixed-parameter RF runs as the seed-42 reference for the
+    # single-attribute ablation. The group and single-attribute ablations share
+    # the same candidate, data and split.
     single_attribute: dict[str, Any] = {
-        "seed": 42,
+        "seed": SEEDS[0],
         "candidate": FIXED_RF_CANDIDATE[0],
         "attributes": list(ATTRIBUTE_NAMES),
     }
-    for profile in ("baseline", "typed_all"):
-        model = fit_random_forest(
-            train,
-            validation,
-            42,
-            FIXED_RF_CANDIDATE,
-            rf_settings.get("class_weight", "balanced_subsample"),
-            feature_profile=profile,
-        )
-        single_attribute[f"fixed_rf__{profile}"] = _evaluate(
-            f"fixed_rf__{profile}",
-            model,
-            validation,
-            42,
-            0.0,
-            attribute_states,
-        )
+    single_attribute["fixed_rf__baseline"] = runs_by_model["rf_group__baseline"][0]
+    single_attribute["fixed_rf__typed_all"] = runs_by_model["rf_group__typed_all"][0]
     fixed_full = single_attribute["fixed_rf__typed_all"]
     for attribute in ATTRIBUTE_NAMES:
         profile = f"typed_without_{attribute}"
@@ -653,7 +710,7 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
         model = fit_random_forest(
             train,
             validation,
-            42,
+            SEEDS[0],
             FIXED_RF_CANDIDATE,
             rf_settings.get("class_weight", "balanced_subsample"),
             feature_profile=profile,
@@ -662,7 +719,7 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
             f"without__{attribute}",
             model,
             validation,
-            42,
+            SEEDS[0],
             0.0,
             attribute_states,
         )
@@ -699,6 +756,8 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
             "baseline": list(structured_feature_names("baseline")),
             "typed_all": list(structured_feature_names("typed_all")),
             "group_profiles": list(GROUP_PROFILES),
+            "group_ablation_candidate": FIXED_RF_CANDIDATE[0],
+            "cluster_diagnostic_seed": SEEDS[0],
             "single_attribute_profiles": [
                 f"typed_without_{attribute}" for attribute in ATTRIBUTE_NAMES
             ],
