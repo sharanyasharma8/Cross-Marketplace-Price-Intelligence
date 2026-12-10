@@ -60,7 +60,9 @@ def _snapshot_value(value: Any) -> Any:
     return text.casefold()
 
 
-def _snapshot_alias_fields(offer: Any, fields: Sequence[str]) -> tuple[tuple[str, tuple[Any, ...]], ...]:
+def _snapshot_alias_fields(
+    offer: Any, fields: Sequence[str]
+) -> tuple[tuple[str, tuple[Any, ...]], ...]:
     """Retain every populated alias independently for duplicate-ID consistency checks.
 
     Do not use get_value() here: it intentionally returns the first matching alias,
