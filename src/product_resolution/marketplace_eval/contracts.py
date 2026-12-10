@@ -87,14 +87,16 @@ class MarketplaceOffer:
         )
 
     @classmethod
-    def from_record(cls, row: dict[str, Any]) -> MarketplaceOffer:
-        """Parse the approved nested external-offer contract or a flat JSON row."""
+    def from_record(
+        cls, row: dict[str, Any], *, include_label: bool = True
+    ) -> MarketplaceOffer:
+        """Parse the external-offer contract; optionally leave gold labels unread."""
         if not isinstance(row, dict):
             raise ValueError("Each input JSONL row must be an object")
         identity = row.get("identity", row)
         provenance = row.get("provenance", row)
         price_data = row.get("observed_price", row)
-        label_data = row.get("evaluation_label")
+        label_data = row.get("evaluation_label") if include_label else None
         if not isinstance(identity, dict) or not isinstance(provenance, dict):
             raise ValueError("identity and provenance groups must be objects")
         if not isinstance(price_data, dict):
@@ -114,7 +116,11 @@ class MarketplaceOffer:
             currency=_text(price_data.get("currency"), "currency"),
             observed_at=_text(price_data.get("observed_at"), "observed_at"),
             product_entity_id=_text(
-                label_data.get("product_entity_id") if label_data else row.get("product_entity_id"),
+                (
+                    label_data.get("product_entity_id")
+                    if label_data is not None
+                    else row.get("product_entity_id") if include_label else None
+                ),
                 "product_entity_id",
             ),
             marketplace_id=_text(provenance.get("marketplace_id"), "marketplace_id"),
@@ -129,8 +135,10 @@ class MarketplaceOffer:
         )
 
 
-def load_jsonl(path: str) -> list[MarketplaceOffer]:
-    """Load UTF-8 JSONL and reject duplicate source-scoped offer IDs."""
+def load_jsonl(
+    path: str, *, include_labels_for_domains: set[str] | None = None
+) -> list[MarketplaceOffer]:
+    """Load UTF-8 JSONL; omit labels on domains not explicitly authorized for this phase."""
     import json
     from pathlib import Path
 
@@ -144,7 +152,12 @@ def load_jsonl(path: str) -> list[MarketplaceOffer]:
                 row = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {line_number}") from exc
-            offer = MarketplaceOffer.from_record(row)
+            provenance = row.get("provenance", row)
+            domain = provenance.get("source_domain") if isinstance(provenance, dict) else None
+            include_label = (
+                include_labels_for_domains is None or domain in include_labels_for_domains
+            )
+            offer = MarketplaceOffer.from_record(row, include_label=include_label)
             signature = (
                 offer.brand, offer.title, offer.description, offer.price, offer.currency
             )
