@@ -17,7 +17,7 @@ from product_resolution.marketplace_eval.evaluation import candidate_recall, can
 from product_resolution.marketplace_eval.metrics import pairwise_metrics
 from product_resolution.marketplace_eval.splits import (
     DomainSplit,
-    retrieve_cross_domain_candidates,
+    retrieve_cross_domain_candidates_with_stats,
 )
 
 PRE_REGISTERED_PROTOCOL: dict[str, Any] = {
@@ -155,18 +155,30 @@ def select_candidate_depth(
         raise ValueError("Candidate depth choices must be positive.")
     if not 0 < target_recall <= 1:
         raise ValueError("target_recall must lie in (0, 1].")
+    maximum_candidates, retrieval_stats = retrieve_cross_domain_candidates_with_stats(
+        validation_offers,
+        depth=candidates[-1],
+    )
     rows = []
     for depth in candidates:
-        retrieved = retrieve_cross_domain_candidates(validation_offers, depth=depth)
+        retrieved = [
+            candidate
+            for candidate in maximum_candidates
+            if candidate.retrieval_rank <= depth
+        ]
         recall = candidate_recall(validation_offers, retrieved)
         rows.append({"depth": depth, **recall})
-    eligible = [row for row in rows if row["candidate_recall"] is not None and row["candidate_recall"] >= target_recall]
     selected = int(eligible[0]["depth"] if eligible else candidates[-1])
     return selected, {
         "selected_depth": selected,
         "target_validation_candidate_recall": target_recall,
         "selection_rule": PRE_REGISTERED_PROTOCOL["retrieval"]["depth_selection"],
         "validation_depth_results": rows,
+        "shared_index_retrieval_stats": retrieval_stats,
+        "selection_note": (
+            "One max-depth validation index was fit once; smaller depth populations are "
+            "the union of directed query top-k lists selected by minimum pair rank."
+        ),
     }
 
 
