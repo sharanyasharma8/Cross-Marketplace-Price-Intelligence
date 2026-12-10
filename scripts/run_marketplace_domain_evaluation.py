@@ -93,7 +93,7 @@ def _write_markdown(path: Path, results: dict[str, Any]) -> None:
             pair.get("recall"),
             pair.get("f1"),
             pair.get("automatic_match_coverage"),
-            cluster.get("pairwise", {}).get("f1"),
+            cluster.get("pairwise_f1"),
             price.get("precision"),
             price.get("recall"),
         ]
