@@ -234,7 +234,6 @@ def generate_pair_records(
         raise ValueError("No same-product offers occur across distinct source domains.")
     target_negative_count = len(positives) * negatives_per_positive
     hard_target = target_negative_count // 2
-    random_target = target_negative_count - hard_target
     offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     hard_pool: dict[str, tuple[MarketplaceOffer, MarketplaceOffer]] = {}
     for row in retrieve_cross_domain_candidates(offers, depth=candidate_depth):
@@ -248,6 +247,7 @@ def generate_pair_records(
         key=lambda pair: _stable_order(seed, _pair_id(*pair)),
     )[:hard_target]
     selected = {_pair_id(*pair) for pair in positives + hard_rows}
+    random_target = target_negative_count - len(hard_rows)
 
     rng = random.Random(seed)
     random_rows: list[tuple[MarketplaceOffer, MarketplaceOffer]] = []
