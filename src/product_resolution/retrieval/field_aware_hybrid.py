@@ -198,9 +198,7 @@ class FieldAwareHybridIndex:
             dtype=np.float32,
         )
         dense_started = time.perf_counter()
-        dense_sparse = self.dense_hasher.transform(
-            [offer_text(record) for record in self.records]
-        )
+        dense_sparse = self.dense_hasher.transform([offer_text(record) for record in self.records])
         dense_vectors = np.asarray(dense_sparse.toarray(), dtype=np.float32)
         self.dense_index = DenseIndex(use_faiss=True, approximate=False).fit(
             self.records, dense_vectors
@@ -259,9 +257,7 @@ class FieldAwareHybridIndex:
             started = time.perf_counter()
             if index is None:
                 output[name] = []
-                self.component_query_seconds[name] = (
-                    self.component_query_seconds.get(name, 0.0)
-                )
+                self.component_query_seconds[name] = self.component_query_seconds.get(name, 0.0)
                 continue
             view = (
                 query if name in {"identity_fallback", "rare_token"} else _field_view(query, name)
@@ -288,7 +284,8 @@ class FieldAwareHybridIndex:
             output["dense_fallback"] = []
         self.component_query_seconds["dense_fallback"] = (
             self.component_query_seconds.get("dense_fallback", 0.0)
-            + time.perf_counter() - dense_started
+            + time.perf_counter()
+            - dense_started
         )
 
         for name in ("model_code", "specification"):

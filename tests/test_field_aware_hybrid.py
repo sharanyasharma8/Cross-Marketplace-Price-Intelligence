@@ -181,7 +181,7 @@ def test_empty_identity_field_views_are_skipped_safely() -> None:
     assert ranks["title"]
     assert ranks["identity_fallback"]
 
- 
+
 def test_public_search_includes_the_dense_fallback_component() -> None:
     catalogue = [
         {"offer_id": "B:match", "brand": "Acme", "title": "WH-1000XM5 headset"},
