@@ -354,11 +354,7 @@ def build_join_outputs(
                 and source.missing_url_records == 0
             ):
                 domain = next(iter(source.domains))
-                status = (
-                    "resolved_duplicate_identical"
-                    if source.record_count > 1
-                    else "resolved_unique"
-                )
+                status = "resolved_duplicate_identical" if source.record_count > 1 else "resolved_unique"
             elif source.malformed_url_records > 0:
                 status = "malformed_url"
             else:
@@ -396,9 +392,7 @@ def build_join_outputs(
     )
     resolved_rows = [row for row in sidecar if row["source_domain"] is not None]
     resolved_domains = sorted({row["source_domain"] for row in resolved_rows})
-    all_entities = {
-        entity_id for value in benchmark.values() for entity_id in value.entity_ids
-    }
+    all_entities = {entity_id for value in benchmark.values() for entity_id in value.entity_ids}
     domains_per_entity: dict[str, set[str]] = defaultdict(set)
     same_currency_per_entity: dict[str, dict[str, set[tuple[str, str]]]] = defaultdict(
         lambda: defaultdict(set)
