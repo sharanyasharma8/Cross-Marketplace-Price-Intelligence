@@ -93,9 +93,9 @@ def verify_cell_artifact(cell_dir: Path) -> dict[str, Any]:
     signature = manifest.get("artifact_signature")
     payload = dict(manifest)
     payload.pop("artifact_signature", None)
-    canonical = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     if not isinstance(signature, str) or hashlib.sha256(canonical).hexdigest() != signature:
         raise ValueError("Cell manifest canonical SHA-256 self-digest mismatch.")
 
@@ -149,10 +149,7 @@ def verify_cell_artifact(cell_dir: Path) -> dict[str, Any]:
     ):
         raise ValueError("Cell result points to a different WDC source archive.")
     test_partition = source.get("partitions", {}).get("test", {})
-    if (
-        test_partition.get("sha256") != EXPECTED_TEST_SHA256
-        or test_partition.get("rows") != 4500
-    ):
+    if test_partition.get("sha256") != EXPECTED_TEST_SHA256 or test_partition.get("rows") != 4500:
         raise ValueError("Cell result test partition differs from the audited 80pair population.")
 
     return {
@@ -206,9 +203,7 @@ def load_frozen_predictions(
 
     predictions: list[int] = []
     scores: list[float] = []
-    for index, (row, example) in enumerate(
-        zip(prediction_rows, expected_pairs, strict=True)
-    ):
+    for index, (row, example) in enumerate(zip(prediction_rows, expected_pairs, strict=True)):
         if row.get("pair_id") != example.pair_id or row.get("label") != example.label:
             raise ValueError(
                 f"{relative_path}: pair identity/label differs from official test row {index}"
@@ -233,9 +228,7 @@ def load_frozen_predictions(
                 f"{relative_path}: saved prediction does not match its frozen threshold"
             )
         if row.get("is_hard_negative") is not example.is_hard_negative:
-            raise ValueError(
-                f"{relative_path}: negative-type metadata differs at row {index}"
-            )
+            raise ValueError(f"{relative_path}: negative-type metadata differs at row {index}")
         predictions.append(prediction)
         scores.append(float(score))
     return predictions, scores, threshold
@@ -341,13 +334,10 @@ def evaluate_bundle(
     true_ids = [true_entity_ids[item] for item in offer_ids]
     predicted_ids = [predicted_entity_ids[item] for item in offer_ids]
     cluster_quality = clustering_metrics(true_ids, predicted_ids, offer_ids=offer_ids)
-    price_quality = price_comparison_metrics(
-        offers, true_entity_ids, predicted_entity_ids
-    )
+    price_quality = price_comparison_metrics(offers, true_entity_ids, predicted_entity_ids)
     price_summaries = aggregate_prices(offers, entity_ids=predicted_entity_ids)
     comparable_groups = sum(
-        row["currency"] is not None and row["priced_offer_count"] >= 2
-        for row in price_summaries
+        row["currency"] is not None and row["priced_offer_count"] >= 2 for row in price_summaries
     )
 
     cluster_fields = (
@@ -393,10 +383,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         "",
         f"- Canonical classical workflow: {provenance['canonical_cell_workflow_run_id']}",
         f"- Source cell artifact ID: {provenance['cell_artifact_id']}",
-        (
-            "- Source cell artifact ZIP SHA-256 pin: "
-            f"{provenance['cell_artifact_zip_sha256_pin']}"
-        ),
+        (f"- Source cell artifact ZIP SHA-256 pin: {provenance['cell_artifact_zip_sha256_pin']}"),
         f"- Cell: {population['configuration']}",
         f"- Official source archive SHA-256: {provenance['source_archive_sha256']}",
         f"- Test partition SHA-256: {provenance['test_partition_sha256']}",
@@ -487,7 +474,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             "See the JSON report for per-bundle cluster errors and observed-price aggregates.",
         ]
     )
-    path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -514,9 +501,8 @@ def main() -> None:
         raise ValueError(f"Expected 4,500 test pairs, found {len(test_rows)}")
 
     observed_test_sha256 = test_rows[0].metadata.source_sha256
-    if (
-        observed_test_sha256 != EXPECTED_TEST_SHA256
-        or any(row.metadata.source_sha256 != observed_test_sha256 for row in test_rows)
+    if observed_test_sha256 != EXPECTED_TEST_SHA256 or any(
+        row.metadata.source_sha256 != observed_test_sha256 for row in test_rows
     ):
         raise ValueError("Loaded test partition differs from the pinned official 80pair source.")
 
@@ -535,8 +521,7 @@ def main() -> None:
         offer_id(offer): str(get_value(offer, "product_entity_id")) for offer in offers
     }
     if any(
-        not value or value.lower() in {"none", "null", "nan"}
-        for value in true_entity_ids.values()
+        not value or value.lower() in {"none", "null", "nan"} for value in true_entity_ids.values()
     ):
         raise ValueError("Every test offer must have a ground-truth product entity identifier.")
 
@@ -546,16 +531,14 @@ def main() -> None:
             relative = f"{model}/seed_{seed}/predictions.jsonl"
             bundles.append(
                 evaluate_bundle(
-                    cell_dir, f"{model}/seed_{seed}", relative,
-                    test_rows, offers, true_entity_ids
+                    cell_dir, f"{model}/seed_{seed}", relative, test_rows, offers, true_entity_ids
                 )
             )
     for rule in EXPECTED_RULES:
         relative = f"exact_match/{rule}/predictions.jsonl"
         bundles.append(
             evaluate_bundle(
-                cell_dir, f"exact_match/{rule}", relative,
-                test_rows, offers, true_entity_ids
+                cell_dir, f"exact_match/{rule}", relative, test_rows, offers, true_entity_ids
             )
         )
 
@@ -601,7 +584,7 @@ def main() -> None:
     json_path = args.output_dir / "frozen_price_intelligence_evaluation.json"
     markdown_path = args.output_dir / "frozen_price_intelligence_evaluation.md"
     json_path.write_text(
-        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\\n",
+        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     write_markdown(report, markdown_path)
