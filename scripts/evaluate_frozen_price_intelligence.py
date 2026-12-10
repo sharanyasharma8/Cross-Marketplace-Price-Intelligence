@@ -16,7 +16,6 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, cast
 
-from product_resolution.classical.runner import SEEDS
 from product_resolution.loader import load_benchmark_split
 from product_resolution.price_intelligence.aggregation import (
     aggregate_prices,
@@ -29,6 +28,7 @@ from product_resolution.retrieval.common import get_value, offer_id
 from product_resolution.schema import BenchmarkConfig, PairwiseExample
 from product_resolution.validation import raise_for_errors, validate_splits
 
+APPROVED_SEEDS = (42, 123, 2026)
 EXPECTED_ARCHIVE_SHA256 = "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a"
 EXPECTED_ARCHIVE_BYTES = 21_985_075
 EXPECTED_TEST_SHA256 = "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297"
@@ -86,7 +86,7 @@ def verify_cell_artifact(cell_dir: Path) -> dict[str, Any]:
         manifest.get("schema_version") != 1
         or manifest.get("status") != "complete"
         or manifest.get("variant") != EXPECTED_CELL_VARIANT
-        or manifest.get("seeds") != list(SEEDS)
+        or manifest.get("seeds") != list(APPROVED_SEEDS)
     ):
         raise ValueError("Downloaded classical cell manifest does not match the approved cell.")
 
@@ -136,7 +136,7 @@ def verify_cell_artifact(cell_dir: Path) -> dict[str, Any]:
         result.get("status") != "complete"
         or result.get("run_signature") != manifest.get("run_signature")
         or result.get("benchmark") != expected_benchmark
-        or result.get("seeds") != list(SEEDS)
+        or result.get("seeds") != list(APPROVED_SEEDS)
     ):
         raise ValueError("Cell result identity does not match its manifest.")
 
@@ -497,7 +497,7 @@ def main() -> None:
 
     bundles = []
     for model in EXPECTED_MODELS:
-        for seed in SEEDS:
+        for seed in APPROVED_SEEDS:
             relative = f"{model}/seed_{seed}/predictions.jsonl"
             bundles.append(
                 evaluate_bundle(
