@@ -328,12 +328,30 @@ def test_additional_validation_archives_expand_benchmark_offer_union(tmp_path: P
     _write_nested_validation_archive(
         val_multi,
         [
-            {"id": "c", "cluster_id": "p2", "label": "p2", "unseen": True,
-             "price": "5.00", "priceCurrency": "EUR"},
-            {"id": "d", "cluster_id": "p2", "label": "p2", "unseen": True,
-             "price": "6.00", "priceCurrency": "EUR"},
-            {"id": "e", "cluster_id": "p3", "label": "p3", "unseen": True,
-             "price": "7.00", "priceCurrency": "USD"},
+            {
+                "id": "c",
+                "cluster_id": "p2",
+                "label": "p2",
+                "unseen": True,
+                "price": "5.00",
+                "priceCurrency": "EUR",
+            },
+            {
+                "id": "d",
+                "cluster_id": "p2",
+                "label": "p2",
+                "unseen": True,
+                "price": "6.00",
+                "priceCurrency": "EUR",
+            },
+            {
+                "id": "e",
+                "cluster_id": "p3",
+                "label": "p3",
+                "unseen": True,
+                "price": "7.00",
+                "priceCurrency": "USD",
+            },
         ],
         member_name="20multi_addvalid",
     )
