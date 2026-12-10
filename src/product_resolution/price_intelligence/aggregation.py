@@ -60,6 +60,38 @@ def _snapshot_value(value: Any) -> Any:
     return text.casefold()
 
 
+def _snapshot_alias_fields(offer: Any, fields: Sequence[str]) -> tuple[tuple[str, tuple[Any, ...]], ...]:
+    """Retain every populated alias independently for duplicate-ID consistency checks.
+
+    Do not use get_value() here: it intentionally returns the first matching alias,
+    which can hide a conflict in a lower-priority seller/currency field. Mapping-backed
+    and typed offers can also retain source metadata in source_fields.
+    """
+    source_fields = (
+        offer.get("source_fields")
+        if isinstance(offer, Mapping)
+        else getattr(offer, "source_fields", None)
+    )
+    output = []
+    for field in fields:
+        raw_values = []
+        if isinstance(offer, Mapping):
+            if field in offer:
+                raw_values.append(offer[field])
+        else:
+            value = getattr(offer, field, None)
+            if value is not None:
+                raw_values.append(value)
+        if isinstance(source_fields, Mapping) and field in source_fields:
+            raw_values.append(source_fields[field])
+        normalized = {
+            value for raw in raw_values if (value := _snapshot_value(raw)) is not None
+        }
+        if normalized:
+            output.append((field, tuple(sorted(normalized, key=repr))))
+    return tuple(output)
+
+
 def offer_snapshot_signature(offer: Any) -> tuple[Any, ...]:
     """Return identity, entity, price, currency and seller snapshot consistency keys.
 
@@ -94,21 +126,20 @@ def offer_snapshot_signature(offer: Any) -> tuple[Any, ...]:
         if parsed_price is not None
         else ("unparsed", _snapshot_value(raw_price))
     )
-    currency = _snapshot_value(get_value(offer, "price_currency"))
-    seller = None
-    for field in (
-        "seller",
-        "seller_id",
-        "merchant",
-        "merchant_id",
-        "store",
-        "store_id",
-        "vendor",
-        "vendor_id",
-    ):
-        seller = _snapshot_value(get_value(offer, field))
-        if seller is not None:
-            break
+    currency = _snapshot_alias_fields(offer, ("price_currency", "priceCurrency"))
+    seller = _snapshot_alias_fields(
+        offer,
+        (
+            "seller",
+            "seller_id",
+            "merchant",
+            "merchant_id",
+            "store",
+            "store_id",
+            "vendor",
+            "vendor_id",
+        ),
+    )
     return (
         identity,
         _snapshot_value(get_value(offer, "product_entity_id")),
