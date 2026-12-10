@@ -323,12 +323,8 @@ def load_benchmark_inventory(
 
     selected_ids = pairwise_ids | multiclass_ids
     conflicted_entities = sum(1 for value in inventory.values() if len(value.entity_ids) != 1)
-    conflicting_snapshots = sum(
-        1 for value in inventory.values() if len(value.observed_values) > 1
-    )
-    all_entities = {
-        entity_id for value in inventory.values() for entity_id in value.entity_ids
-    }
+    conflicting_snapshots = sum(1 for value in inventory.values() if len(value.observed_values) > 1)
+    all_entities = {entity_id for value in inventory.values() for entity_id in value.entity_ids}
     return inventory, {
         "pairwise_archives": pairwise_archive_meta,
         "multiclass_archives": multiclass_archive_meta,
