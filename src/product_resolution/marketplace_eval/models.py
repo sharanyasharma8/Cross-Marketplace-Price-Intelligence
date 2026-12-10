@@ -122,7 +122,10 @@ def fit_classical_matchers(
     except ImportError as exc:
         raise RuntimeError("joblib is required to persist reproducible model artifacts") from exc
 
-    typed_available = "feature_profile" in inspect.signature(fit_random_forest).parameters
+    typed_available = all(
+        "feature_profile" in inspect.signature(fit_function).parameters
+        for fit_function in (fit_random_forest, fit_xgboost)
+    )
     fitted: list[FittedMatcher] = []
     skipped: dict[str, str] = {}
     for seed in seeds:
