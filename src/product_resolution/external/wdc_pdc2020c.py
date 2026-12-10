@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Mapping
 from pathlib import PurePosixPath
@@ -71,12 +72,13 @@ def pdc_record_to_external_offer(
     member_path = PurePosixPath(source_member)
     if (
         not source_member
+        or not member_path.parts
         or member_path.is_absolute()
         or "\\" in source_member
         or any(part in {"", ".", ".."} for part in member_path.parts)
     ):
         raise ValueError("source_member must be a safe relative source path")
-    if isinstance(row_number, bool) or row_number < 1:
+    if isinstance(row_number, bool) or not isinstance(row_number, int) or row_number < 1:
         raise ValueError("row_number must be a positive integer")
 
     offer_id = _required_id(record.get("id"))
@@ -107,7 +109,10 @@ def pdc_record_to_external_offer(
             "source_member": member_path.as_posix(),
             "row_number": str(row_number),
             "record_sha256": hashlib.sha256(
-                repr(sorted(record.items())).encode("utf-8")
+                json.dumps(
+                    dict(record), sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+                    allow_nan=False,
+                ).encode("utf-8")
             ).hexdigest(),
         },
     )
