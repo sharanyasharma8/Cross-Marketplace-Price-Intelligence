@@ -115,7 +115,7 @@ This section supersedes earlier pending-gate statements in the historical snapsh
 
 ### Final focused source acceptance
 
-<badge>PASS</badge>
+**PASS**
 
 The focused official-data workflow [48552458099](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099) passed on source revision `f157167e51415ceaf42b385be18dc49496b13d3c`.
 
@@ -134,7 +134,7 @@ The acceptance is on the same implementation tree as the final integration code;
 
 ### Exact-head software and clean-checkout acceptance
 
-<badge>PASS</badge>
+**PASS**
 
 The latest CI [48552458268](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458268) passed on source revision `f157167e51415ceaf42b385be18dc49496b13d3c`:
 - Python 3.11: clean checkout, lockfile verification, pinned runtime installation, Ruff lint/format, strict mypy, **332 passed, 1 skipped**.
