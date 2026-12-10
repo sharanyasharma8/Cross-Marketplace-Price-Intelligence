@@ -152,7 +152,7 @@ def load_jsonl(
     from pathlib import Path
 
     offers: list[MarketplaceOffer] = []
-    seen: dict[str, tuple[str | None, str | None, str | None, str | None, str | None]] = {}
+    seen: dict[str, tuple[Any, ...]] = {}
     with Path(path).open("r", encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, start=1):
             if not line.strip():
