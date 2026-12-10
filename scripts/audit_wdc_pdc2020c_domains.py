@@ -24,6 +24,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from itertools import chain
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -206,7 +207,7 @@ def _iter_archive_json_rows(
                                 )
                             yield row
                     else:
-                        for line_number, line in enumerate((*buffered, *source), start=1):
+                        for line_number, line in enumerate(chain(buffered, source), start=1):
                             if not line.strip():
                                 continue
                             row = json.loads(
@@ -247,7 +248,7 @@ def _iter_archive_json_rows(
                             )
                         yield row
                 else:
-                    for line_number, line in enumerate((*buffered, *zipped), start=1):
+                    for line_number, line in enumerate(chain(buffered, zipped), start=1):
                         if not line.strip():
                             continue
                         row = json.loads(
