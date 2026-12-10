@@ -86,9 +86,7 @@ def _snapshot_alias_fields(
                 raw_values.append(value)
         if isinstance(source_fields, Mapping) and field in source_fields:
             raw_values.append(source_fields[field])
-        normalized = {
-            value for raw in raw_values if (value := _snapshot_value(raw)) is not None
-        }
+        normalized = {value for raw in raw_values if (value := _snapshot_value(raw)) is not None}
         if normalized:
             output.append((field, tuple(sorted(normalized, key=repr))))
     return tuple(output)
