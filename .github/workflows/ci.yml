@@ -62,24 +62,3 @@ jobs:
         run: uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
       - name: Verify exact Faiss retrieval against NumPy fallback
         run: uv run --no-sync pytest tests/test_retrieval.py -k faiss -q
-
-
-  # Temporary one-off source audit; remove this job after the derived artifact is reviewed.
-  wdc-pdc2020c-source-audit:
-    name: wdc-pdc2020c-source-audit (temporary)
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'foundation/wdc-pdc2020c-domain-provenance'
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check available runner disk
-        run: df -h
-      - name: Scan PDC2020-C against canonical and additional validation WDC offers
-        run: python scripts/audit_wdc_pdc2020c_domains.py --download
-      - name: Upload derived source-domain audit only
-        uses: actions/upload-artifact@v4
-        with:
-          name: wdc-pdc2020c-domain-audit-complete-inventory
-          path: data/processed/wdc-pdc2020c-domain-audit/
-          if-no-files-found: error
-          retention-days: 1
