@@ -82,8 +82,11 @@ def assign_domain_splits(
     if any(value <= 0 or value >= 1 for value in ratios) or abs(sum(ratios) - 1.0) > 1e-9:
         raise ValueError("Split ratios must be positive and sum to one.")
     domains = sorted({offer.source_domain for offer in offers})
-    if len(domains) < 3:
-        raise ValueError("At least three distinct source domains are required.")
+    if len(domains) < 14:
+        raise ValueError(
+            "At least 14 distinct source domains are required for a 60/20/20 split "
+            "with at least three held-out test domains."
+        )
     ordered = sorted(domains, key=lambda domain: (_stable_order(seed, domain), domain))
     count = len(ordered)
     train_count = max(1, int(round(count * train_ratio)))
