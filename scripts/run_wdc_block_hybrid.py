@@ -21,6 +21,8 @@ from typing import Any
 
 import pandas as pd
 
+from scripts import run_wdc_block_small as baseline
+
 from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.field_aware_hybrid import (
     WEIGHT_PROFILES,
@@ -31,7 +33,6 @@ from product_resolution.retrieval.field_aware_hybrid import (
 from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
-from scripts import run_wdc_block_small as baseline
 
 PROTOCOL = "source_test_preserving_v1"
 VALIDATION_TARGET = 0.995
