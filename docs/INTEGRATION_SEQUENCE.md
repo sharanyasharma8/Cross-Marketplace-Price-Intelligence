@@ -3,10 +3,10 @@
 **Audit date:** 10 December 2026  
 **Integration branch:** `integration/end-to-end-v1`  
 **Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
-**Main HEAD:** `30f0af93794faf019f63d56968422183ec60ef47`.  
+**PR #2 release merge commit:** `30f0af93794faf019f63d56968422183ec60ef47`.  
 **Pre-merge integration HEAD:** `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
-PR #2 was merged into `main` on 10 December 2026. The default branch now contains the full research implementation and evidence. The integration branch remains as the pre-merge lineage.
+PR #2 was merged into `main` on 10 December 2026. The default branch now contains the full research implementation and evidence. PR #25 subsequently updated the public release-status documents; the current `main` HEAD is therefore a newer documentation commit. The integration branch remains as the pre-merge lineage.
 
 ## Dependency order and integrated work
 
@@ -102,6 +102,10 @@ The PR #20 exact-head workflow [48554890560](https://github.com/sharanyasharma8/
 
 Clean-checkout, lockfile validation and locked dependency installation are exercised by CI; the focused WDC acceptance additionally proves the official 80pair acquisition/profile/partition path. A fresh full three-archive 20/50/80 reproduction was not run, and the 20pair/50pair byte-level provenance limitation remains explicit.
 
+## Repository governance
+
+The repository is public but has no `LICENSE` file, so public visibility alone does not grant reuse permissions. The `main` and integration branches are not protected by required review/status-check rules. PR #2 had passing exact-head CI and an evidence audit, but no independent human review approval or inline comments. Treat this as a governance limitation and arrange peer review/branch protection for future changes.
+
 ## Release disposition and remaining decision
 
 **Research release candidate:** ready for technical review.  
@@ -110,6 +114,6 @@ Clean-checkout, lockfile validation and locked dependency installation are exerc
 **Transformer product-resolution outcome:** negative.
 **Downstream observed-price grouping:** negative; frozen model outputs yield only 21–24% precision for same-currency price-offer pairs on the tested population.  
 **27-cell classical matrix:** not complete; 18 configurations remain blocked.  
-**Main branch:** published at `30f0af93794faf019f63d56968422183ec60ef47`.
+**PR #2 release merge commit:** `30f0af93794faf019f63d56968422183ec60ef47`; the current main HEAD is the later docs-only reconciliation.
 
 PR #2 has been merged into `main`. The source code, tests, workflows, reports and release documentation are available on the default branch. The release is a reproducible research prototype, not a production-ready matcher. No independent human approval was recorded on the large integration PR; CI and the evidence audit passed, but further peer review remains valuable.
