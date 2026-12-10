@@ -729,8 +729,9 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     catalogue_embeddings = _hash_dense_embeddings(table_b, dense_hasher)
     dense_index = DenseIndex(use_faiss=True, approximate=False).fit(table_b, catalogue_embeddings)
     dense_build_seconds = time.perf_counter() - dense_build_started
+    dense_rank_depth = min(len(table_b), max(500, 2 * max(K_VALUES)))
     dense_validation_ranked, dense_validation_seconds = _dense_rank_map(
-        dense_index, dense_hasher, validation_queries, max(K_VALUES)
+        dense_index, dense_hasher, validation_queries, dense_rank_depth
     )
     dense_validation_metrics = evaluate_labeled_retrieval(
         validation_queries, table_b, dense_validation_ranked, validation_pairs, K_VALUES
@@ -759,7 +760,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     hybrid.fit(table_b)
     hybrid_build_seconds = time.perf_counter() - hybrid_build_started
     max_k = max(K_VALUES)
-    component_depth = min(len(table_b), max(500, 2 * max_k))
+    component_depth = dense_rank_depth
     validation_rank_started = time.perf_counter()
     validation_component_ranks = hybrid.rank_components_many(validation_queries, component_depth)
     for query_id, rows in dense_validation_ranked.items():
@@ -815,6 +816,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "rare_token",
         "model_code",
         "specification",
+        "dense_fallback",
     ):
         weights = {name: 0.0 for name in WEIGHT_PROFILES["balanced"]}
         weights[component] = 1.0
@@ -832,6 +834,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "rare_token",
         "model_code",
         "specification",
+        "dense_fallback",
     ):
         weights = dict(best_weights)
         weights[component] = 0.0
@@ -927,7 +930,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         }
 
     dense_test_ranked, dense_test_seconds = _dense_rank_map(
-        dense_index, dense_hasher, test_queries, max_k
+        dense_index, dense_hasher, test_queries, component_depth
     )
     dense_test_metrics = evaluate_labeled_retrieval(
         test_queries, table_b, dense_test_ranked, test_pairs, K_VALUES
