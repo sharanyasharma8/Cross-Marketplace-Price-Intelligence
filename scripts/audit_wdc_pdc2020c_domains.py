@@ -513,7 +513,6 @@ def build_join_outputs(
     return report, sidecar
 
 
-
 def run_audit(
     corpus_path: Path,
     benchmark_paths: list[Path],
