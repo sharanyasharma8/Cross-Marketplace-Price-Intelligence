@@ -205,7 +205,9 @@ def _verify_distilbert_training_provenance(
         source_split = provenance.get(split, {})
         summary_split = summary_provenance.get(split, {})
         if sorted(source_split.get("source_sha256", [])) != [expected_hash]:
-            raise ValueError(f"DistilBERT {split} provenance differs from approved unseen evidence.")
+            raise ValueError(
+                f"DistilBERT {split} provenance differs from approved unseen evidence."
+            )
         if (
             sorted(summary_split.get("source_sha256", [])) != [expected_hash]
             or summary_split.get("split") != split
