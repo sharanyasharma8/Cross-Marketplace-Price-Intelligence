@@ -110,7 +110,10 @@ def pdc_record_to_external_offer(
             "row_number": str(row_number),
             "record_sha256": hashlib.sha256(
                 json.dumps(
-                    dict(record), sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+                    dict(record),
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
                     allow_nan=False,
                 ).encode("utf-8")
             ).hexdigest(),
