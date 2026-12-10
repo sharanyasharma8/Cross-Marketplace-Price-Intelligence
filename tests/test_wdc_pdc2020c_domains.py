@@ -156,8 +156,9 @@ def test_offer_id_join_duplicate_missing_malformed_and_multi_domain_coverage(
     assert join["malformed_url_records"] == 1
     assert join["resolved_domain_count"] == 4
     assert report["entity_coverage"]["entities_with_at_least_two_resolved_source_domains"] == 2
-    assert report["entity_coverage"]["entities_with_same_currency_numeric_price_on_multiple_domains"] == 1
-    assert report["entity_coverage"]["offers_in_same_currency_multi_domain_price_coverage"] == 2
+    entity_coverage = report["entity_coverage"]
+    assert entity_coverage["entities_with_same_currency_numeric_price_on_multiple_domains"] == 1
+    assert entity_coverage["offers_in_same_currency_multi_domain_price_coverage"] == 2
 
     by_id = {row["offer_id"]: row for row in sidecar}
     assert by_id["a"]["resolution_status"] == "resolved_duplicate_identical"
