@@ -293,7 +293,11 @@ def _price_metrics(
         if len(entity_labels) != 1 or not valid_members:
             continue
         entity = str(next(iter(entity_labels)))
-        predicted_values = [float(parse_price(offer.price)) for offer in valid_members]
+        predicted_values = [
+            value
+            for offer in valid_members
+            if (value := parse_price(offer.price)) is not None
+        ]
         gold_values = all_by_entity_currency.get((entity, currency), [])
         if len(predicted_values) < 2 or not gold_values:
             continue
