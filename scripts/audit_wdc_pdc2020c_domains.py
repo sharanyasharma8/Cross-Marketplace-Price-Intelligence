@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -135,83 +136,149 @@ def _validate_member_name(name: str) -> None:
         raise ValueError(f"Unsafe ZIP member path: {name!r}")
 
 
-def _archive_pair_rows(path: Path) -> Iterator[dict[str, Any]]:
-    with zipfile.ZipFile(path) as archive:
-        names: set[str] = set()
-        for info in archive.infolist():
-            _validate_member_name(info.filename)
-            if info.filename in names:
-                raise ValueError(f"Duplicate member in archive {path.name}: {info.filename!r}")
-            names.add(info.filename)
-        corrupt_member = archive.testzip()
-        if corrupt_member is not None:
-            raise ValueError(f"ZIP CRC failed for {path.name}:{corrupt_member}")
-        members = [
-            info
-            for info in archive.infolist()
-            if not info.is_dir()
-            and (info.filename.endswith(".json.gz") or info.filename.endswith(".jsonl.gz"))
-        ]
-        if not members:
-            raise ValueError(f"No gzipped JSONL pairwise members found in {path.name}")
-        for info in members:
-            with (
-                archive.open(info, "r") as zipped,
-                gzip.GzipFile(fileobj=zipped, mode="rb") as compressed,
-            ):
-                for line_number, raw_line in enumerate(compressed, start=1):
-                    if not raw_line.strip():
-                        continue
-                    row = json.loads(
-                        raw_line,
+def _iter_archive_json_rows(
+    archive: zipfile.ZipFile,
+    archive_label: str,
+) -> Iterator[dict[str, Any]]:
+    """Recursively stream JSON rows from an archive or nested ZIP archives."""
+    names: set[str] = set()
+    for info in archive.infolist():
+        _validate_member_name(info.filename)
+        if info.filename in names:
+            raise ValueError(
+                f"Duplicate member in archive {archive_label}: {info.filename!r}"
+            )
+        names.add(info.filename)
+    corrupt_member = archive.testzip()
+    if corrupt_member is not None:
+        raise ValueError(f"ZIP CRC failed for {archive_label}:{corrupt_member}")
+
+    found_supported_member = False
+    for info in archive.infolist():
+        if info.is_dir():
+            continue
+        member_name = info.filename.lower()
+        if member_name.endswith(".zip"):
+            nested_bytes = archive.read(info)
+            try:
+                with zipfile.ZipFile(io.BytesIO(nested_bytes)) as nested:
+                    yield from _iter_archive_json_rows(
+                        nested,
+                        f"{archive_label}:{info.filename}",
+                    )
+            except zipfile.BadZipFile as error:
+                raise ValueError(
+                    f"Nested ZIP is malformed in {archive_label}:{info.filename}"
+                ) from error
+            continue
+
+        is_gzip = member_name.endswith((".json.gz", ".jsonl.gz"))
+        is_plain_json = member_name.endswith((".json", ".jsonl"))
+        if not (is_gzip or is_plain_json):
+            continue
+        found_supported_member = True
+        with archive.open(info, "r") as zipped:
+            if is_gzip:
+                with gzip.GzipFile(fileobj=zipped, mode="rb") as source:
+                    first_nonspace = b""
+                    buffered: list[bytes] = []
+                    while not first_nonspace:
+                        line = source.readline()
+                        if not line:
+                            break
+                        buffered.append(line)
+                        first_nonspace = line.lstrip()[:1]
+                    if first_nonspace == b"[":
+                        payload = b"".join(buffered) + source.read()
+                        rows = json.loads(
+                            payload,
+                            object_pairs_hook=_json_object,
+                            parse_constant=_reject_json_constant,
+                        )
+                        if not isinstance(rows, list):
+                            raise ValueError(
+                                f"Expected a JSON array in {archive_label}:{info.filename}"
+                            )
+                        for row in rows:
+                            if not isinstance(row, dict):
+                                raise ValueError(
+                                    f"Expected an object in {archive_label}:{info.filename}"
+                                )
+                            yield row
+                    else:
+                        for line_number, line in enumerate((*buffered, *source), start=1):
+                            if not line.strip():
+                                continue
+                            row = json.loads(
+                                line,
+                                object_pairs_hook=_json_object,
+                                parse_constant=_reject_json_constant,
+                            )
+                            if not isinstance(row, dict):
+                                raise ValueError(
+                                    f"Expected an object in "
+                                    f"{archive_label}:{info.filename}:{line_number}"
+                                )
+                            yield row
+            else:
+                first_nonspace = b""
+                buffered = []
+                while not first_nonspace:
+                    line = zipped.readline()
+                    if not line:
+                        break
+                    buffered.append(line)
+                    first_nonspace = line.lstrip()[:1]
+                if first_nonspace == b"[":
+                    payload = b"".join(buffered) + zipped.read()
+                    rows = json.loads(
+                        payload,
                         object_pairs_hook=_json_object,
                         parse_constant=_reject_json_constant,
                     )
-                    if not isinstance(row, dict):
+                    if not isinstance(rows, list):
                         raise ValueError(
-                            f"Expected an object in {path.name}:{info.filename}:{line_number}"
+                            f"Expected a JSON array in {archive_label}:{info.filename}"
                         )
-                    yield row
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            raise ValueError(
+                                f"Expected an object in {archive_label}:{info.filename}"
+                            )
+                        yield row
+                else:
+                    for line_number, line in enumerate((*buffered, *zipped), start=1):
+                        if not line.strip():
+                            continue
+                        row = json.loads(
+                            line,
+                            object_pairs_hook=_json_object,
+                            parse_constant=_reject_json_constant,
+                        )
+                        if not isinstance(row, dict):
+                            raise ValueError(
+                                f"Expected an object in "
+                                f"{archive_label}:{info.filename}:{line_number}"
+                            )
+                        yield row
+
+    if not found_supported_member and not any(
+        not info.is_dir() and info.filename.lower().endswith(".zip")
+        for info in archive.infolist()
+    ):
+        raise ValueError(f"No supported JSON members found in {archive_label}")
+
+
+def _archive_pair_rows(path: Path) -> Iterator[dict[str, Any]]:
+    with zipfile.ZipFile(path) as archive:
+        for row in _iter_archive_json_rows(archive, path.name):
+            yield row
 
 
 def _archive_multiclass_rows(path: Path) -> Iterator[dict[str, Any]]:
-    """Read official single-offer JSONL members from a WDC multi-class ZIP."""
     with zipfile.ZipFile(path) as archive:
-        names: set[str] = set()
-        for info in archive.infolist():
-            _validate_member_name(info.filename)
-            if info.filename in names:
-                raise ValueError(f"Duplicate member in archive {path.name}: {info.filename!r}")
-            names.add(info.filename)
-        corrupt_member = archive.testzip()
-        if corrupt_member is not None:
-            raise ValueError(f"ZIP CRC failed for {path.name}:{corrupt_member}")
-        members = [
-            info
-            for info in archive.infolist()
-            if not info.is_dir()
-            and (info.filename.endswith(".json.gz") or info.filename.endswith(".jsonl.gz"))
-        ]
-        if not members:
-            raise ValueError(f"No gzipped JSONL multi-class members found in {path.name}")
-        for info in members:
-            with (
-                archive.open(info, "r") as zipped,
-                gzip.GzipFile(fileobj=zipped, mode="rb") as compressed,
-            ):
-                for line_number, raw_line in enumerate(compressed, start=1):
-                    if not raw_line.strip():
-                        continue
-                    row = json.loads(
-                        raw_line,
-                        object_pairs_hook=_json_object,
-                        parse_constant=_reject_json_constant,
-                    )
-                    if not isinstance(row, dict):
-                        raise ValueError(
-                            f"Expected an object in {path.name}:{info.filename}:{line_number}"
-                        )
-                    yield row
+        for row in _iter_archive_json_rows(archive, path.name):
+            yield row
 
 
 @dataclass
