@@ -1,13 +1,10 @@
 {
   "schema_version": 1,
-  "status": "PARTIAL",
+  "status": "COMPLETE_APPROVED_UNSEEN_SUBSET",
   "matrix_workflow_run_id": 48292182515,
   "expected_cell_count": 9,
-  "verified_cell_count": 7,
-  "remaining_cells": [
-    "50_large_unseen",
-    "80_large_unseen"
-  ],
+  "verified_cell_count": 9,
+  "remaining_cells": [],
   "source_partition_reference": {
     "workflow_run_id": 48144220917,
     "source_revision": "3538db4142fac2c71fcfabb170b5330c766ee375",
@@ -20,21 +17,25 @@
     "seen_and_half_seen_blocked": 18
   },
   "verified_checks": [
-    "ZIP SHA-256 recomputed and matched GitHub artifact metadata",
-    "ZIP CRC passed; duplicate ZIP member names rejected",
-    "Exact member inventory and per-file size/SHA-256 matched manifest",
-    "Canonical manifest SHA-256 self-digest checked (not a cryptographic signature)",
-    "Cell identity, unseen mode, approved archive and independent source-partition path/hash/row-count matched",
-    "Exactly seeds 42, 123, 2026; four expected learned models and four exact-match rules",
-    "Model checkpoint references, model config, feature schema and all 16 prediction bundles checked",
-    "Identity-only brand/title/description feature contract verified",
-    "Binary labels, finite [0,1] scores/thresholds, validation/test threshold equality and frozen-threshold predictions checked",
-    "Confusion counts, supports, denominators, precision, recall, F1, AP, ROC-AUC, FPR/FNR and seed summaries recomputed and compared"
+    "All nine per-cell artifact ZIP SHA-256 values recomputed and matched GitHub Actions artifact metadata.",
+    "All nine ZIP CRC checks passed; duplicate ZIP members and unsafe paths rejected.",
+    "Each cell had exact 216-member inventory and 215 manifest-listed payload files.",
+    "Canonical manifest SHA-256 self-digest was checked; it is not treated as a cryptographic signature.",
+    "Every payload file size and SHA-256 matched its manifest inventory.",
+    "Result/progress/run-signature identity checked for all cells.",
+    "Cell identity, unseen evaluation mode, source archive pin, train/validation/test paths and partition hashes checked against source-integrity provenance.",
+    "Exact approved learned model, rule and seed inventory verified: four learned models × three seeds plus four exact rules.",
+    "All 16 prediction bundles per cell checked for complete pair order, binary labels, finite scores and [0,1] probabilities.",
+    "Validation-selected thresholds exactly reused for test; threshold-consistent predictions verified.",
+    "Confusion counts, support/denominators, precision, recall, F1, AP, ROC-AUC, FPR and FNR recomputed from saved test predictions.",
+    "Aggregate results and 144 bundle records cross-checked against the nine cell outputs."
   ],
   "limitations": [
-    "The original WDC archive ZIP bytes were not independently re-downloaded and rehashed; only the archive digests and sizes recorded in the separate source-integrity artifact and model artifacts were cross-checked.",
-    "The source archive hashes are provenance digests, not publisher-authenticated signatures.",
-    "Full nine-cell performance scorecard is withheld until the final two jobs publish artifacts and pass verification."
+    "The original WDC archive ZIP bytes were not independently re-downloaded and rehashed during this cell-artifact audit; archive size/SHA pins are cross-checked to the separate source-integrity artifact and cell provenance.",
+    "Source archive digests are provenance pins, not publisher-authenticated signatures.",
+    "The cell manifest artifact_signature is a canonical SHA-256 self-digest, not a cryptographic signature.",
+    "Only nine unseen cells are eligible; 18 seen/half-seen configurations remain blocked due original cross-partition overlap.",
+    "Three seeds support descriptive variability only; no inferential significance claim is supported."
   ],
   "cells": [
     {
@@ -47,7 +48,12 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -60,7 +66,12 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -73,7 +84,12 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -86,7 +102,12 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -99,7 +120,30 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
+      "status": "PASS"
+    },
+    {
+      "variant": "50_large_unseen",
+      "artifact_id": 16304121793,
+      "artifact_zip_size_bytes": 122983913,
+      "artifact_zip_sha256": "587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea",
+      "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
+      "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -112,7 +156,12 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     },
     {
@@ -125,7 +174,30 @@
       "test_n": 4500,
       "positive_support": 500,
       "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
       "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
+      "status": "PASS"
+    },
+    {
+      "variant": "80_large_unseen",
+      "artifact_id": 16309785189,
+      "artifact_zip_size_bytes": 129797124,
+      "artifact_zip_sha256": "00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6",
+      "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+      "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+      "test_n": 4500,
+      "positive_support": 500,
+      "negative_support": 4000,
+      "zip_crc": "PASS",
+      "member_count": 216,
+      "payload_count": 215,
+      "prediction_bundles_recomputed": 16,
+      "validation_threshold_reused_for_test": true,
+      "test_metrics_recomputed": true,
       "status": "PASS"
     }
   ],
@@ -146,7 +218,8 @@
         "test_partition_sha256": "b928d8c5dfe87b6e5a3791387adfa4cb2553bfadaa27340a90521c923825413e",
         "variants": [
           "50_small_unseen",
-          "50_medium_unseen"
+          "50_medium_unseen",
+          "50_large_unseen"
         ],
         "ordered_pair_id_label_population_sha256": "4d3ecb4a6e892f49ec6a9cd5094b33e603a2600617112d54ccd8819074baeee2",
         "ordered_pair_ids_and_labels_identical": true,
@@ -156,13 +229,48 @@
         "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
         "variants": [
           "80_small_unseen",
-          "80_medium_unseen"
+          "80_medium_unseen",
+          "80_large_unseen"
         ],
         "ordered_pair_id_label_population_sha256": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
         "ordered_pair_ids_and_labels_identical": true,
         "paired_comparisons": true
       }
     ],
-    "interpretation": "Cells sharing a test partition hash and the same ordered pair-ID/label digest are paired comparisons on the same observations, not independent test samples. Do not pool across test populations or count configurations/seeds as independent observations."
+    "interpretation": "Nine configurations form three paired held-out populations, one per 20%, 50%, and 80% group. Configurations within each group use identical ordered pair IDs and labels; they are not independent test samples. Three seeds (42, 123, 2026) provide descriptive variability only, not a significance test. Do not pool across groups or count cells/seeds as independent observations."
+  },
+  "matrix_source_head_sha": "48f98111814156afd970c16333fa89bbcba517a1",
+  "aggregate_artifact": {
+    "artifact_id": 16307568445,
+    "zip_size_bytes": 60350500,
+    "zip_sha256": "fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716",
+    "matrix_signature": "65c4ad6e2a08e73462ace5954c7f97c3a959a8511cfb8555d8800f2827d7eac0",
+    "completed_variant_count": 9,
+    "missing_variants": [],
+    "invalid_variants": {},
+    "full_matrix_expected_variant_count": 27,
+    "full_matrix_complete": false
+  },
+  "scorecard_counts": {
+    "learned_model_seed_bundles": 108,
+    "exact_rule_bundles": 36,
+    "total_bundles": 144,
+    "learned_models": [
+      "word_tfidf",
+      "character_tfidf",
+      "magellan_random_forest",
+      "xgboost"
+    ],
+    "seeds": [
+      42,
+      123,
+      2026
+    ],
+    "exact_rules": [
+      "brand",
+      "brand_and_title",
+      "model_number",
+      "title"
+    ]
   }
 }
