@@ -110,7 +110,9 @@ def validate_github_artifact_metadata(entry: dict[str, Any]) -> dict[str, Any]:
     )
     expected_size = entry.get("artifact_size_bytes")
     require(
-        isinstance(expected_size, int) and not isinstance(expected_size, bool) and expected_size > 0,
+        isinstance(expected_size, int)
+        and not isinstance(expected_size, bool)
+        and expected_size > 0,
         f"artifact {artifact_id}: GitHub artifact size metadata is invalid",
     )
     archive_path = pathlib.Path(str(entry.get("path", "")))
@@ -118,7 +120,8 @@ def validate_github_artifact_metadata(entry: dict[str, Any]) -> dict[str, Any]:
     actual_size = archive_path.stat().st_size
     require(
         actual_size == expected_size,
-        f"artifact {artifact_id}: downloaded ZIP size {actual_size} differs from GitHub metadata {expected_size}",
+        f"artifact {artifact_id}: downloaded ZIP size {actual_size} "
+        f"differs from GitHub metadata {expected_size}",
     )
     return {
         "artifact_zip_size_bytes": actual_size,
@@ -880,7 +883,10 @@ def main() -> None:
         "--artifacts-json",
         type=pathlib.Path,
         required=True,
-        help="JSON array with local path, GitHub artifact ID/name/size/digest, expected ZIP SHA-256 and cell variant",
+        help=(
+            "JSON array with local path, GitHub artifact ID/name/size/digest, "
+            "expected ZIP SHA-256 and cell variant"
+        ),
     )
     parser.add_argument(
         "--expected-partitions-json",
