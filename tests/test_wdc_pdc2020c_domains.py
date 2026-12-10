@@ -217,10 +217,7 @@ def test_external_offer_contract_keeps_feature_and_metadata_groups_separate() ->
     assert identity == IdentityAttributes("Acme", "Phone X", "128 GB")
     assert set(identity.__dataclass_fields__) == {"brand", "title", "description"}
     assert offer.provenance.offer_id == "offer-1"
-    assert (
-        offer.provenance.canonical_offer_key
-        == "external-offer:wdc-pdc2020-c/PDC2020-C/offer-1"
-    )
+    assert offer.provenance.canonical_offer_key == "external-offer:wdc-pdc2020-c/PDC2020-C/offer-1"
     assert offer.observed_price.currency == "USD"
     assert offer.evaluation_label is not None
     assert offer.evaluation_label.product_entity_id == "entity-1"
