@@ -186,7 +186,11 @@ def test_distilbert_comparison_reuse_requires_pinned_original_file_hashes(
         name: value for name, value in verified.items() if not name.startswith("../")
     } == expected_files
 
-    tampered_file = summary_path if tampered_path == "training_run_summary.json" else source_dir / tampered_path
+    tampered_file = (
+        summary_path
+        if tampered_path == "training_run_summary.json"
+        else source_dir / tampered_path
+    )
     tampered_file.write_bytes(b"modified after provenance verification")
     with pytest.raises(ValueError, match="hash mismatch"):
         comparison_runner._verify_distilbert_legacy_file_hashes(source_dir)
