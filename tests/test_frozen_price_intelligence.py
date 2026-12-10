@@ -24,7 +24,7 @@ def test_price_comparison_metrics_score_only_same_product_same_currency_pairs() 
     predicted_entities = {
         "a": "cluster-1",
         "b": "cluster-1",
-        "c": "cluster-1",
+        "c": "cluster-3",
         "d": "cluster-2",
         "e": "cluster-2",
         "f": "cluster-1",
