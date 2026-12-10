@@ -16,11 +16,11 @@ import sys
 import time
 from collections import Counter
 from difflib import SequenceMatcher
+from importlib import import_module
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
-from scripts import run_wdc_block_small as baseline
 
 from product_resolution.retrieval.bm25_index import BM25Index
 from product_resolution.retrieval.field_aware_hybrid import (
@@ -32,6 +32,8 @@ from product_resolution.retrieval.field_aware_hybrid import (
 from product_resolution.retrieval.metrics import evaluate_labeled_retrieval
 from product_resolution.retrieval.rule_blocker import RuleBlocker
 from product_resolution.retrieval.tfidf_index import TfidfIndex
+
+baseline = cast(Any, import_module("scripts.run_wdc_block_small"))
 
 PROTOCOL = "source_test_preserving_v1"
 VALIDATION_TARGET = 0.995
