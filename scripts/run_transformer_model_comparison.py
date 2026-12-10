@@ -135,14 +135,10 @@ def _verify_distilbert_legacy_file_hashes(source_dir: Path) -> dict[str, str]:
     for relative_path, expected_digest in expected_files.items():
         file_path = source_dir / relative_path
         if not file_path.is_file():
-            raise FileNotFoundError(
-                f"Historical DistilBERT checkpoint is missing {relative_path}."
-            )
+            raise FileNotFoundError(f"Historical DistilBERT checkpoint is missing {relative_path}.")
         actual_digest = _sha256(file_path)
         if actual_digest != expected_digest:
-            raise ValueError(
-                f"Historical DistilBERT checkpoint hash mismatch: {relative_path}"
-            )
+            raise ValueError(f"Historical DistilBERT checkpoint hash mismatch: {relative_path}")
         verified[relative_path] = actual_digest
 
     summary_path = source_dir.parent / "training_run_summary.json"
