@@ -131,16 +131,34 @@ def _merchant_id(offer: Any) -> str | None:
 
 
 def _cross_merchant_pair_count(members: list[MarketplaceOffer]) -> int:
-    """Count pairs with two distinct, explicitly supplied merchant IDs."""
-    counts: dict[str, int] = defaultdict(int)
+    """Count pairs with different verified merchants and different source domains."""
+    by_domain: dict[str, list[MarketplaceOffer]] = defaultdict(list)
     for member in members:
-        merchant = _merchant_id(member)
-        if merchant is not None:
-            counts[merchant] += 1
-    known = sum(counts.values())
-    return known * (known - 1) // 2 - sum(
-        count * (count - 1) // 2 for count in counts.values()
+        if _merchant_id(member) is not None:
+            by_domain[member.source_domain].append(member)
+
+    def cross_domain_count(rows: list[MarketplaceOffer]) -> int:
+        domain_counts: dict[str, int] = defaultdict(int)
+        for row in rows:
+            domain_counts[row.source_domain] += 1
+        total = len(rows)
+        return total * (total - 1) // 2 - sum(
+            count * (count - 1) // 2 for count in domain_counts.values()
+        )
+
+    all_cross_domain = cross_domain_count(
+        [member for domain_rows in by_domain.values() for member in domain_rows]
     )
+    by_merchant: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+    for domain_rows in by_domain.values():
+        for member in domain_rows:
+            merchant = _merchant_id(member)
+            if merchant is not None:
+                by_merchant[merchant].append(member)
+    same_merchant_cross_domain = sum(
+        cross_domain_count(merchant_rows) for merchant_rows in by_merchant.values()
+    )
+    return max(0, all_cross_domain - same_merchant_cross_domain)
 
 
 def gold_cross_merchant_positive_pairs(offers: list[MarketplaceOffer]) -> set[str]:
@@ -161,6 +179,27 @@ def gold_cross_merchant_positive_pairs(offers: list[MarketplaceOffer]) -> set[st
             ):
                 pairs.add(_pair_id(left, right))
     return pairs
+
+
+def cross_merchant_candidate_recall(
+    offers: list[MarketplaceOffer],
+    candidates: list[CandidateRecord],
+) -> dict[str, Any]:
+    """Measure candidate recall only on pairs with distinct verified merchants."""
+    gold = gold_cross_merchant_positive_pairs(offers)
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
+    retrieved = {
+        _pair_id(offer_by_id[row.query_id], offer_by_id[row.candidate_id])
+        for row in candidates
+    }
+    hits = gold & retrieved
+    return {
+        "gold_cross_merchant_positive_pairs": len(gold),
+        "retrieved_positive_pairs": len(hits),
+        "candidate_recall": len(hits) / len(gold) if gold else None,
+        "candidate_pair_count": len(retrieved),
+        "status": "estimable" if gold else "not_estimable_verified_merchant_ids_missing",
+    }
 
 
 def _cross_merchant_cluster_metrics(
