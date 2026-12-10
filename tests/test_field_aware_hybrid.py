@@ -203,9 +203,7 @@ def test_public_search_includes_the_dense_fallback_component() -> None:
         k=2,
         weights=WEIGHT_PROFILES["title_emphasis"],
     )
-    assert [row["offer_id"] for row in results] == [
-        row["offer_id"] for row in expected
-    ]
+    assert [row["offer_id"] for row in results] == [row["offer_id"] for row in expected]
     assert "B:match" in [row["offer_id"] for row in results]
 
 
