@@ -9,7 +9,10 @@ import numpy as np
 from scipy.special import expit
 
 from product_resolution.calibration.decisions import apply_decision_policy
-from product_resolution.price_intelligence.aggregation import aggregate_prices, offer_snapshot_signature
+from product_resolution.price_intelligence.aggregation import (
+    aggregate_prices,
+    offer_snapshot_signature,
+)
 from product_resolution.resolution.cluster_metrics import clustering_metrics
 from product_resolution.resolution.clustering import complete_linkage, constrained_union_find
 from product_resolution.resolution.graph_builder import build_match_graph
