@@ -1,0 +1,236 @@
+name: WDC focused data acceptance
+run-name: WDC focused official-source acceptance (final documented integration HEAD)
+
+on:
+  push:
+    branches:
+      - integration/account1-data-quality
+      - integration/end-to-end-v1
+      - maintenance/identity-and-docs-audit
+    paths:
+      - .github/workflows/wdc-focused-data-acceptance.yml
+      - scripts/download_wdc.py
+      - scripts/profile_wdc.py
+      - src/product_resolution/download.py
+      - src/product_resolution/loader.py
+      - src/product_resolution/schema.py
+      - src/product_resolution/validation.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accept-approved-configuration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install locked project runtime
+        run: uv sync --locked --no-dev
+
+      - name: Acquire and extract the approved official archive
+        run: |
+          uv run --no-sync python scripts/download_wdc.py \
+            --dataset 80pair \
+            --data-dir data/raw/wdc-products
+
+      - name: Validate the approved three-split configuration
+        run: |
+          uv run --no-sync python scripts/profile_wdc.py \
+            --data-dir data/raw/wdc-products/extracted \
+            --task pairwise \
+            --corner-case-percent 80 \
+            --development-size small \
+            --evaluation unseen \
+            --output-dir reports/data-quality/wdc-focused-acceptance
+
+      - name: Assert provenance, split, canonical schema, and identity-only feature contract
+        run: |
+          uv run --no-sync python - <<'PY'
+          import json
+          import os
+          import platform
+          from dataclasses import fields
+          from pathlib import Path
+
+          from product_resolution.download import archive_url, sha256_file
+          from product_resolution.loader import load_benchmark_split
+          from product_resolution.schema import (
+              BenchmarkConfig,
+              Offer,
+              OfferFeatures,
+              offer_to_features,
+          )
+          from product_resolution.validation import validate_splits
+
+          data_dir = Path("data/raw/wdc-products")
+          extracted_dir = data_dir / "extracted"
+          report_path = Path("reports/data-quality/wdc-focused-acceptance/data_quality_report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+
+          config = BenchmarkConfig("pairwise", 80, "small", "unseen")
+          expected_archive_sha256 = "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a"
+          expected_archive_bytes = 21_985_075
+          expected_rows = {"train": 2500, "validation": 2500, "test": 4500}
+          expected_labels = {
+              "train": {"0": 2000, "1": 500},
+              "validation": {"0": 2000, "1": 500},
+              "test": {"0": 4000, "1": 500},
+          }
+
+          archive = data_dir / "80pair.zip"
+          manifest_path = data_dir / "download_manifest.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          manifest_record = manifest["archives"]["80pair"]
+          assert manifest_record["url"] == archive_url("80pair")
+          assert manifest_record["integrity_check"] == "zip_crc_and_local_sha256"
+          assert manifest_record["sha256"] == expected_archive_sha256
+          assert manifest_record["size_bytes"] == expected_archive_bytes
+          assert manifest_record["sha256"] == sha256_file(archive)
+
+          archive_evidence = report["archive_provenance"]
+          assert archive_evidence["url"] == archive_url("80pair")
+          assert archive_evidence["sha256"] == expected_archive_sha256
+          assert archive_evidence["size_bytes"] == expected_archive_bytes
+          assert archive_evidence["zip_crc_ok"] is True
+          assert report["integrity_checks"]["passed"] is True
+          assert report["integrity_checks"]["error_count"] == 0
+
+          splits = {
+              name: load_benchmark_split(extracted_dir, config, name)
+              for name in ("train", "validation", "test")
+          }
+          for split_name, rows in splits.items():
+              assert len(rows) == expected_rows[split_name]
+              assert {str(row.label) for row in rows} == {"0", "1"}
+              observed_labels = {
+                  str(label): sum(row.label == int(label) for row in rows)
+                  for label in ("0", "1")
+              }
+              assert observed_labels == expected_labels[split_name]
+              for row in rows:
+                  assert row.metadata.config == config
+                  assert row.metadata.split == split_name
+                  assert row.metadata.source_sha256
+                  source_path = Path(row.metadata.source_file)
+                  assert source_path.is_file()
+                  assert sha256_file(source_path) == row.metadata.source_sha256
+
+          errors = validate_splits(
+              splits["train"], splits["validation"], splits["test"], "unseen"
+          )
+          assert not errors, errors
+
+          expected_offer_fields = [
+              "offer_id",
+              "brand",
+              "title",
+              "description",
+              "price",
+              "price_currency",
+              "product_entity_id",
+              "source_fields",
+          ]
+          assert [field.name for field in fields(Offer)] == expected_offer_fields
+          assert [field.name for field in fields(OfferFeatures)] == [
+              "brand",
+              "title",
+              "description",
+          ]
+
+          identity_offer_count = 0
+          for rows in splits.values():
+              for row in rows:
+                  for offer in (row.left, row.right):
+                      features = offer_to_features(offer, profile="identity")
+                      assert features.brand == offer.brand
+                      assert features.title == offer.title
+                      assert features.description == offer.description
+                      assert not hasattr(features, "price")
+                      assert not hasattr(features, "price_currency")
+                      assert not hasattr(features, "offer_id")
+                      assert not hasattr(features, "product_entity_id")
+                      identity_offer_count += 1
+
+          membership = report["evaluation_membership"]
+          assert membership["expected_mode"] == "unseen"
+          assert membership["membership_passed"] is True
+          assert membership["seen_entity_count"] == 0
+          assert membership["unseen_entity_count"] == 500
+          assert membership["test_entity_count"] == 500
+
+          comparisons = report["split_disjointness"]["comparisons"]
+          for boundary in ("train/validation", "train/test", "validation/test"):
+              assert comparisons[boundary]["offer_id_overlap_count"] == 0
+              assert comparisons[boundary]["pair_id_overlap_count"] == 0
+              assert comparisons[boundary]["unordered_pair_overlap_count"] == 0
+          assert report["benchmark"] == {
+              "archive_name": "80pair",
+              "corner_case_percent": 80,
+              "development_size": "small",
+              "evaluation": "unseen",
+              "task": "pairwise",
+          }
+
+          summary = {
+              "result": "passed",
+              "source_revision": os.environ["GITHUB_SHA"],
+              "environment": {
+                  "runner_os": os.environ.get("RUNNER_OS"),
+                  "python": platform.python_version(),
+              },
+              "configuration": {
+                  "task": "pairwise",
+                  "archive": "80pair",
+                  "development_size": "small",
+                  "evaluation": "unseen",
+              },
+              "commands": [
+                  "uv python install 3.11",
+                  "uv sync --locked --no-dev",
+                  "uv run --no-sync python scripts/download_wdc.py --dataset 80pair --data-dir data/raw/wdc-products",
+                  "uv run --no-sync python scripts/profile_wdc.py --data-dir data/raw/wdc-products/extracted --task pairwise --corner-case-percent 80 --development-size small --evaluation unseen --output-dir reports/data-quality/wdc-focused-acceptance",
+              ],
+              "archive": {
+                  "url": archive_evidence["url"],
+                  "bytes": archive_evidence["size_bytes"],
+                  "sha256": archive_evidence["sha256"],
+                  "manifest_validated": True,
+                  "zip_crc_validated": True,
+                  "publisher_authenticated_checksum": False,
+              },
+              "partition_rows": expected_rows,
+              "label_counts": expected_labels,
+              "partition_hashes": report["partition_provenance"],
+              "split_integrity": "passed",
+              "entity_membership": "unseen; 0 of 500 test entities overlap development",
+              "cross_split_offer_pair_overlap": 0,
+              "identity_feature_offer_occurrences_checked": identity_offer_count,
+              "canonical_offer_fields": expected_offer_fields,
+              "model_training_or_test_scoring": False,
+          }
+          summary_path = report_path.with_name("acceptance_summary.json")
+          summary_path.write_text(
+              json.dumps(summary, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          print(json.dumps(summary, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload focused acceptance evidence (reports only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdc-focused-acceptance-${{ github.run_number }}
+          path: reports/data-quality/wdc-focused-acceptance/
+          if-no-files-found: warn
+          retention-days: 30

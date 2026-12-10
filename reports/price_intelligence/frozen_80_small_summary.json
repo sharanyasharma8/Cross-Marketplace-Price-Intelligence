@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "evaluation_type": "post_hoc_frozen_prediction_cluster_and_observed_price_diagnostic",
+  "scope": {
+    "configuration": "80pair/small/unseen",
+    "train_rows": 2500,
+    "validation_rows": 2500,
+    "test_pairs": 4500,
+    "unique_offers": 1000,
+    "true_entities": 500,
+    "independent_holdout": false,
+    "marketplace_identity_available": false
+  },
+  "provenance": {
+    "canonical_cell_workflow_run_id": 48292182515,
+    "cell_artifact_id": 16299090953,
+    "cell_artifact_zip_sha256": "bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d",
+    "source_archive_sha256": "b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a",
+    "source_archive_size_bytes": 21985075,
+    "test_partition_sha256": "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+    "test_pair_label_digest": "5eb2cf3340d7804d4eb303605952ba855d53246f8279aa1f42a77756e943b86a",
+    "evaluation_workflow_run_id": 48563373122,
+    "evaluation_artifact_id": 16414216037,
+    "evaluation_artifact_digest": "sha256:951b4009908ecebfb0af5041b60cb73f85a935117da62a370fca2c66d05aea30"
+  },
+  "protocol": {
+    "bundles": "4 learned baselines x 3 frozen seeds + 4 exact rules",
+    "frozen_predictions_used": true,
+    "model_training": false,
+    "test_rescoring": false,
+    "threshold_recalibration": false,
+    "model_or_threshold_selection": false,
+    "clustering_method": "constrained_union_find",
+    "edges": "saved positive decisions only",
+    "price_basis": "observed offer prices",
+    "comparison": "same predicted/true product group and same explicit three-letter currency",
+    "fx_conversion": false,
+    "inferred_prices": false,
+    "marketplace_coverage_claimed": false
+  },
+  "price_coverage": {
+    "eligible_offers": 803,
+    "excluded_missing_invalid_price_or_currency": 197,
+    "distinct_explicit_three_letter_currency_codes": 40,
+    "gold_same_product_same_currency_offer_pairs": 120
+  },
+  "learned_model_means": {
+    "word_tfidf": {
+      "cluster_pairwise_precision": 0.189024,
+      "cluster_pairwise_recall": 0.558,
+      "cluster_pairwise_f1": 0.282389,
+      "cluster_b_cubed_f1": 0.703355,
+      "price_pair_precision": 0.211429,
+      "price_pair_recall": 0.616667,
+      "price_pair_f1": 0.314894,
+      "mean_false_price_pairs": 276
+    },
+    "character_tfidf": {
+      "cluster_pairwise_precision": 0.194581,
+      "cluster_pairwise_recall": 0.632,
+      "cluster_pairwise_f1": 0.297552,
+      "cluster_b_cubed_f1": 0.721537,
+      "price_pair_precision": 0.221374,
+      "price_pair_recall": 0.725,
+      "price_pair_f1": 0.339181,
+      "mean_false_price_pairs": 306
+    },
+    "magellan_random_forest": {
+      "cluster_pairwise_precision": 0.227911,
+      "cluster_pairwise_recall": 0.561333,
+      "cluster_pairwise_f1": 0.324099,
+      "cluster_b_cubed_f1": 0.741036,
+      "price_pair_precision": 0.236648,
+      "price_pair_recall": 0.602778,
+      "price_pair_f1": 0.339799,
+      "mean_false_price_pairs": 233.67
+    },
+    "xgboost": {
+      "cluster_pairwise_precision": 0.22177,
+      "cluster_pairwise_recall": 0.594667,
+      "cluster_pairwise_f1": 0.322995,
+      "cluster_b_cubed_f1": 0.73496,
+      "price_pair_precision": 0.227938,
+      "price_pair_recall": 0.641667,
+      "price_pair_f1": 0.336297,
+      "mean_false_price_pairs": 260.33
+    }
+  },
+  "exact_rules": {
+    "brand": {
+      "cluster_pairwise_f1": 0.108359,
+      "price_pair_precision": 0.262295,
+      "price_pair_recall": 0.133333,
+      "price_pair_f1": 0.176796
+    },
+    "model_number": {
+      "cluster_pairwise_f1": 0.137715,
+      "price_pair_precision": 0.423077,
+      "price_pair_recall": 0.183333,
+      "price_pair_f1": 0.255814
+    },
+    "brand_and_title": {
+      "cluster_pairwise_f1": 0,
+      "price_pair_precision": null,
+      "price_pair_recall": 0,
+      "price_pair_f1": null,
+      "no_positive_decisions": true
+    },
+    "title": {
+      "cluster_pairwise_f1": 0,
+      "price_pair_precision": null,
+      "price_pair_recall": 0,
+      "price_pair_f1": null,
+      "no_positive_decisions": true
+    }
+  }
+}

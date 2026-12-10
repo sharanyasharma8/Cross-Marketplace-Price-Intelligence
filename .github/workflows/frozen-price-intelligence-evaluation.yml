@@ -1,0 +1,76 @@
+name: Frozen price-intelligence evaluation
+
+on:
+  pull_request:
+    branches: ["integration/**"]
+    paths:
+      - .github/workflows/frozen-price-intelligence-evaluation.yml
+      - scripts/evaluate_frozen_price_intelligence.py
+      - tests/test_frozen_price_intelligence.py
+      - src/product_resolution/price_intelligence/**
+      - src/product_resolution/resolution/**
+      - src/product_resolution/loader.py
+  push:
+    branches: ["integration/end-to-end-v1"]
+    paths:
+      - .github/workflows/frozen-price-intelligence-evaluation.yml
+      - scripts/evaluate_frozen_price_intelligence.py
+      - tests/test_frozen_price_intelligence.py
+      - src/product_resolution/price_intelligence/**
+      - src/product_resolution/resolution/**
+      - src/product_resolution/loader.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  evaluate-frozen-test-predictions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install locked project and test dependencies
+        run: |
+          uv lock --check
+          uv sync --locked --extra dev --extra monitoring
+
+      - name: Download the canonical frozen 80pair/small/unseen cell artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: "16299090953"
+          repository: ${{ github.repository }}
+          run-id: 48292182515
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: frozen-cell-artifact
+
+      - name: Download and validate the official WDC 80pair archive
+        run: |
+          uv run --no-sync python scripts/download_wdc.py \
+            --dataset 80pair \
+            --data-dir data/raw/wdc-products
+
+      - name: Evaluate frozen clusters and observed same-currency price comparisons
+        run: |
+          uv run --no-sync python scripts/evaluate_frozen_price_intelligence.py \
+            --data-dir data/raw/wdc-products/extracted \
+            --cell-artifact-dir frozen-cell-artifact \
+            --output-dir reports/price-intelligence/frozen-80-small
+
+      - name: Upload post-hoc evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-price-intelligence-evaluation-${{ github.run_id }}
+          path: reports/price-intelligence/frozen-80-small/
+          if-no-files-found: error
+          retention-days: 90
