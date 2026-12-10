@@ -113,7 +113,6 @@ def validate_unseen_pairwise_manifest(
     return verified
 
 
-
 def _verify_legacy_checkpoint_files(model_dir: Path, model_name: str) -> dict[str, str]:
     """Verify exact historical checkpoint bytes before trusting their provenance."""
     if model_name not in LEGACY_WDC_CHECKPOINT_FILE_SHA256:
