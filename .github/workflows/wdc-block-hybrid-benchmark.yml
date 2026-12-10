@@ -67,7 +67,6 @@ jobs:
           uv run --no-sync mypy
           src/product_resolution/retrieval
           scripts/run_wdc_block_hybrid.py
-          scripts/run_wdc_block_small.py
 
       - name: Retrieval and protocol regression tests
         run: |
