@@ -354,7 +354,9 @@ def build_join_outputs(
                 and source.missing_url_records == 0
             ):
                 domain = next(iter(source.domains))
-                status = "resolved_duplicate_identical" if source.record_count > 1 else "resolved_unique"
+                status = "resolved_unique"
+                if source.record_count > 1:
+                    status = "resolved_duplicate_identical"
             elif source.malformed_url_records > 0:
                 status = "malformed_url"
             else:
