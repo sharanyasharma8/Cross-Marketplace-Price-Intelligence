@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-
 from scripts import run_wdc_block_small as baseline
 
 from product_resolution.retrieval.bm25_index import BM25Index
