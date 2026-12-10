@@ -48,6 +48,7 @@ from product_resolution.marketplace_eval.splits import (
     assign_domain_splits,
     generate_pair_records,
     retrieve_cross_domain_candidates,
+    retrieve_cross_domain_candidates_with_stats,
 )
 
 
@@ -444,6 +445,7 @@ def _fit(args: argparse.Namespace) -> None:
                     "query_id": row.query_id,
                     "candidate_id": row.candidate_id,
                     "retrieval_score": row.retrieval_score,
+                    "retrieval_rank": row.retrieval_rank,
                     "query_domain": row.query_domain,
                     "candidate_domain": row.candidate_domain,
                 }
@@ -679,12 +681,11 @@ def _test(args: argparse.Namespace) -> None:
     # Candidate retrieval uses label-blind test offers and is frozen first.
     test_domains = set(lock["test_domains"])
     test_offers_unlabelled = split.offers_for(offers_unlabelled, "test")
-    candidate_started = time.perf_counter()
-    test_candidates = retrieve_cross_domain_candidates(
+    test_candidates, test_retrieval_stats = retrieve_cross_domain_candidates_with_stats(
         test_offers_unlabelled,
         depth=int(lock["candidate_depth"]),
     )
-    candidate_runtime = time.perf_counter() - candidate_started
+    candidate_runtime = float(test_retrieval_stats["total_seconds"])
     candidate_path = output / "candidate_retrieval_results.json"
     save_json(
         candidate_path,
@@ -695,6 +696,7 @@ def _test(args: argparse.Namespace) -> None:
                     "query_id": row.query_id,
                     "candidate_id": row.candidate_id,
                     "retrieval_score": row.retrieval_score,
+                    "retrieval_rank": row.retrieval_rank,
                     "query_domain": row.query_domain,
                     "candidate_domain": row.candidate_domain,
                 }
@@ -702,6 +704,7 @@ def _test(args: argparse.Namespace) -> None:
             ],
             "candidate_pair_count": len(test_candidates),
             "retrieval_runtime_seconds": candidate_runtime,
+            "index_stats": test_retrieval_stats,
             "labels_opened": False,
         },
     )
@@ -795,6 +798,9 @@ def _test(args: argparse.Namespace) -> None:
             "result_sha256": sha256_file(candidate_path),
             "candidate_pair_count": len(test_candidates),
             "retrieval_runtime_seconds": candidate_runtime,
+            "index_fit_seconds": test_retrieval_stats["index_fit_seconds"],
+            "index_search_seconds": test_retrieval_stats["search_seconds"],
+            "index_memory_bytes": test_retrieval_stats["index_memory_bytes"],
             "depth_selected_on": "validation_only",
         },
         "pairwise_predictions": {
