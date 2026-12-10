@@ -721,6 +721,52 @@ def evaluate_locked_test(
             seed=20261210,
         )
 
+    cross_merchant_indexes = [
+        index
+        for index, row in enumerate(rows)
+        if _merchant_id(row.left) is not None
+        and _merchant_id(row.right) is not None
+        and _merchant_id(row.left) != _merchant_id(row.right)
+    ]
+    if cross_merchant_indexes:
+        merchant_labels = labels[cross_merchant_indexes]
+        merchant_probabilities = probabilities[cross_merchant_indexes]
+        cross_merchant_pairwise = pairwise_metrics(
+            merchant_labels,
+            merchant_probabilities,
+            match_threshold,
+            groups=[rows[index].query_group for index in cross_merchant_indexes],
+            bootstrap_replicates=bootstrap_replicates,
+        )
+        cross_merchant_pairwise["status"] = "estimable"
+        cross_merchant_pairwise["hard_negative_count"] = sum(
+            rows[index].label == 0
+            and rows[index].negative_stratum == "hard"
+            for index in cross_merchant_indexes
+        )
+        cross_merchant_pairwise["low_similarity_negative_count"] = sum(
+            rows[index].label == 0
+            and rows[index].negative_stratum == "low_similarity"
+            for index in cross_merchant_indexes
+        )
+    else:
+        cross_merchant_pairwise = {
+            "status": "not_estimable_verified_merchant_ids_missing",
+            "pair_count": 0,
+            "positive_count": 0,
+            "negative_count": 0,
+            "hard_negative_count": 0,
+            "low_similarity_negative_count": 0,
+            "precision": None,
+            "recall": None,
+            "f1": None,
+            "pr_auc": None,
+            "automatic_match_precision": None,
+            "automatic_match_coverage": None,
+        }
+
+    cross_merchant_recall = cross_merchant_candidate_recall(offers, candidates)
+
     model_offers = [offer.to_model_offer() for offer in offers]
     accepted_edges: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
@@ -786,6 +832,8 @@ def evaluate_locked_test(
         "model": model_name,
         "test_pairwise": metrics,
         "candidate_recall": candidate_recall(offers, candidates),
+        "cross_merchant_candidate_recall": cross_merchant_recall,
+        "cross_merchant_pairwise": cross_merchant_pairwise,
         "decision_counts": counts,
         "negative_strata_breakdown": negative_strata_breakdown,
         "decision_policy": {
