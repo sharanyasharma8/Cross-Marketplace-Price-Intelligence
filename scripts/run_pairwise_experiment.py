@@ -106,7 +106,9 @@ def validate_unseen_pairwise_manifest(
             )
         digest = expected_hashes[split]
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-            raise ValueError(f"Manifest {split} source SHA-256 must be a 64-character lowercase hex digest.")
+            raise ValueError(
+                f"Manifest {split} source SHA-256 must be a 64-character lowercase hex digest."
+            )
         verified[split] = digest
     return verified
 
