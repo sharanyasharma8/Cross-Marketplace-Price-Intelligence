@@ -489,9 +489,7 @@ def test_explicit_model_no_cue_is_case_insensitive_and_high_confidence() -> None
 def test_phone_model_capacity_is_interpreted_as_storage_unless_ram_is_labelled() -> None:
     left = _attrs("Samsung Galaxy S24 256GB")
     right = _attrs("Samsung Galaxy S24 512GB")
-    assert compare_attribute(left, right, "storage_gb").state == (
-        ComparisonState.CONTRADICTION
-    )
+    assert compare_attribute(left, right, "storage_gb").state == (ComparisonState.CONTRADICTION)
 
     ram = _attrs("Samsung Galaxy S24 8GB RAM")
     assert [item.canonical for item in ram.get("ram_gb")] == ["8"]
@@ -501,9 +499,7 @@ def test_phone_model_capacity_is_interpreted_as_storage_unless_ram_is_labelled()
 def test_galaxy_s24_plus_and_base_have_distinct_model_numbers() -> None:
     base = _attrs("Samsung Galaxy S24 smartphone")
     plus = _attrs("Samsung Galaxy S24+ smartphone")
-    assert compare_attribute(base, plus, "model_number").state == (
-        ComparisonState.CONTRADICTION
-    )
+    assert compare_attribute(base, plus, "model_number").state == (ComparisonState.CONTRADICTION)
 
 
 
