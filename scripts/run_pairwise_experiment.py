@@ -21,12 +21,12 @@ from product_resolution.models.common import (
     TransformerModelConfig,
     validate_reusable_checkpoint_configuration,
 )
-from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
-from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.models.legacy_checkpoint import (
     LEGACY_WDC_CHECKPOINT_FILE_SHA256,
     LEGACY_WDC_TRAINING_SUMMARY_SHA256,
 )
+from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
+from product_resolution.models.training import TrainingConfig, train_transformer_models
 from product_resolution.reproducibility import setup_logging
 from product_resolution.schema import BenchmarkConfig, PairwiseExample
 from product_resolution.validation import (
