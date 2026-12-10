@@ -14,6 +14,7 @@ from product_resolution.marketplace_eval.evaluation import (
 )
 from product_resolution.marketplace_eval.protocol import (
     create_test_lock,
+    select_candidate_depth,
     sha256_file,
     verify_test_lock,
 )
@@ -21,6 +22,7 @@ from product_resolution.marketplace_eval.splits import (
     assign_domain_splits,
     generate_pair_records,
     retrieve_cross_domain_candidates,
+    retrieve_cross_domain_candidates_with_stats,
 )
 from product_resolution.retrieval.common import identity_features, offer_text
 
@@ -185,6 +187,60 @@ def test_domain_splits_are_disjoint_and_entity_identity_may_cross_splits() -> No
             first.assignments[offer.source_domain]
         )
     assert all({"train", "validation", "test"}.issubset(values) for values in product_splits.values())
+
+
+def test_candidate_retrieval_uses_one_index_and_preserves_minimum_directed_rank() -> None:
+    offers = synthetic_offers()
+    split = assign_domain_splits(offers)
+    test_offers = split.offers_for(offers, "test")
+    candidates, stats = retrieve_cross_domain_candidates_with_stats(test_offers, depth=50)
+    assert stats["index_record_count"] == len(test_offers)
+    assert stats["index_memory_bytes"] > 0
+    assert stats["query_count"] == len(test_offers)
+    assert candidates
+    assert all(1 <= row.retrieval_rank <= 50 for row in candidates)
+    assert all(row.query_domain != row.candidate_domain for row in candidates)
+
+    # Gold labels cannot change candidate retrieval.
+    label_blind = [
+        MarketplaceOffer(
+            source_dataset=item.source_dataset,
+            source_release=item.source_release,
+            offer_id=item.offer_id,
+            source_domain=item.source_domain,
+            brand=item.brand,
+            title=item.title,
+            description=item.description,
+            price=item.price,
+            currency=item.currency,
+            observed_at=item.observed_at,
+            product_entity_id=None,
+        )
+        for item in test_offers
+    ]
+    unlabelled_candidates = retrieve_cross_domain_candidates(label_blind, depth=50)
+    assert [
+        (row.query_id, row.candidate_id, row.retrieval_rank)
+        for row in candidates
+    ] == [
+        (row.query_id, row.candidate_id, row.retrieval_rank)
+        for row in unlabelled_candidates
+    ]
+
+
+def test_candidate_depth_is_selected_only_from_validation_recall() -> None:
+    offers = synthetic_offers()
+    split = assign_domain_splits(offers)
+    validation_offers = split.offers_for(offers, "validation")
+    selected, evidence = select_candidate_depth(
+        validation_offers,
+        depths=[1, 2, 3],
+        target_recall=1.0,
+    )
+    assert selected == 2
+    assert evidence["target_validation_candidate_recall"] == 1.0
+    assert evidence["shared_index_retrieval_stats"]["query_count"] == len(validation_offers)
+    assert all(row["candidate_recall"] is not None for row in evidence["validation_depth_results"])
 
 
 def test_train_pair_generation_keeps_positive_hard_and_random_negative_strata() -> None:
