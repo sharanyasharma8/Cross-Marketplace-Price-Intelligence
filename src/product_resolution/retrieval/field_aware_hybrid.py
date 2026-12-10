@@ -97,10 +97,7 @@ def model_codes(record: Any) -> dict[str, set[str]]:
     raw: set[str] = set()
     for field in ("title", "description"):
         raw.update(MODEL_RE.findall(_text(record, field)))
-    canonical = {
-        re.sub(r"[^a-z0-9]", "", token.lower())
-        for token in raw
-    }
+    canonical = {re.sub(r"[^a-z0-9]", "", token.lower()) for token in raw}
     return {"raw": raw, "canonical": {token for token in canonical if len(token) >= 3}}
 
 
@@ -216,9 +213,7 @@ class FieldAwareHybridIndex:
         output: dict[str, list[str]] = {}
         for name, index in self.indexes.items():
             view = (
-                query
-                if name in {"identity_fallback", "rare_token"}
-                else _field_view(query, name)
+                query if name in {"identity_fallback", "rare_token"} else _field_view(query, name)
             )
             rows = index.search(view, k=min(depth, len(self.records)))
             output[name] = [str(row["offer_id"]) for row in rows]

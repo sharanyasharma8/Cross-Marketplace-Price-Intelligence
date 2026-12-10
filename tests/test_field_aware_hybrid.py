@@ -140,9 +140,7 @@ def test_reciprocal_rank_fusion_is_deterministic_and_deduplicates() -> None:
 
 
 def test_rrf_rejects_invalid_weights_and_depth() -> None:
-    index = FieldAwareHybridIndex().fit(
-        [{"offer_id": "B:a", "brand": "Acme", "title": "Phone"}]
-    )
+    index = FieldAwareHybridIndex().fit([{"offer_id": "B:a", "brand": "Acme", "title": "Phone"}])
     ranks = {name: [] for name in WEIGHT_PROFILES["balanced"]}
     invalid = dict(WEIGHT_PROFILES["balanced"])
     invalid["title"] = float("nan")
@@ -156,8 +154,7 @@ def test_rrf_rejects_invalid_weights_and_depth() -> None:
 
 def test_search_has_adaptive_depth_and_excludes_duplicate_ids() -> None:
     catalogue = [
-        {"offer_id": f"B:{i}", "brand": "Acme", "title": f"Acme Phone Model {i}"}
-        for i in range(20)
+        {"offer_id": f"B:{i}", "brand": "Acme", "title": f"Acme Phone Model {i}"} for i in range(20)
     ]
     index = FieldAwareHybridIndex().fit(catalogue)
     query = {"offer_id": "A:1", "brand": "Acme", "title": "Acme Phone Model 1"}

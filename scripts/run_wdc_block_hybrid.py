@@ -203,8 +203,7 @@ def _diagnose_validation_misses(
     query_by_id = {str(row["offer_id"]): row for row in queries}
     candidate_by_id = {str(row["offer_id"]): row for row in catalogue}
     ranked = {
-        query_id: {row["offer_id"] for row in rows[:k]}
-        for query_id, rows in retrieved.items()
+        query_id: {row["offer_id"] for row in rows[:k]} for query_id, rows in retrieved.items()
     }
     df = _rare_document_frequency(catalogue)
     categories = (
@@ -244,10 +243,7 @@ def _diagnose_validation_misses(
             counts["abbreviated_or_reformatted_name"] += 1
             assigned += 1
         qmodels, cmodels = model_codes(query), model_codes(candidate)
-        if (
-            qmodels["canonical"] & cmodels["canonical"]
-            and not qmodels["raw"] & cmodels["raw"]
-        ):
+        if qmodels["canonical"] & cmodels["canonical"] and not qmodels["raw"] & cmodels["raw"]:
             counts["model_number_formatting"] += 1
             assigned += 1
         qspec, cspec = specifications(query), specifications(candidate)
@@ -336,8 +332,7 @@ def _difficulty_strata(
             }
             continue
         subset_results = {
-            str(query["offer_id"]): retrieved[str(query["offer_id"])]
-            for query in subset
+            str(query["offer_id"]): retrieved[str(query["offer_id"])] for query in subset
         }
         metrics = evaluate_labeled_retrieval(
             subset, catalogue, subset_results, pair_rows, k_values=cutoffs
@@ -363,9 +358,7 @@ def _difficulty_strata(
     }
 
 
-def _hash_dense_embeddings(
-    records: list[dict[str, Any]], hasher: HashingVectorizer
-) -> np.ndarray:
+def _hash_dense_embeddings(records: list[dict[str, Any]], hasher: HashingVectorizer) -> np.ndarray:
     """Build deterministic dense character-ngram vectors from permitted identity text."""
     sparse = hasher.transform([offer_text(record) for record in records])
     return np.asarray(sparse.toarray(), dtype=np.float32)
@@ -381,9 +374,7 @@ def _dense_rank_map(
     ranked: dict[str, list[dict[str, Any]]] = {}
     for query in queries:
         query_id = str(query["offer_id"])
-        embedding = np.asarray(
-            hasher.transform([offer_text(query)]).toarray()[0], dtype=np.float32
-        )
+        embedding = np.asarray(hasher.transform([offer_text(query)]).toarray()[0], dtype=np.float32)
         ranked[query_id] = [
             {"offer_id": str(row["offer_id"]), "score": float(row["score"])}
             for row in index.search(embedding, k=depth, query_id=query_id)
@@ -545,8 +536,7 @@ def _render_report(result: dict[str, Any]) -> str:
         lines.append(
             f"| {name} | "
             + " | ".join(
-                f"{metrics[str(cutoff)]['pair_completeness_at_k']:.4f}"
-                for cutoff in K_VALUES
+                f"{metrics[str(cutoff)]['pair_completeness_at_k']:.4f}" for cutoff in K_VALUES
             )
             + f" | {chosen['mean_query_recall_at_k']:.4f} | {chosen['mrr_at_k']:.4f} | "
             + f"{chosen['candidate_precision_labelled_at_k']:.4f} | "
@@ -655,9 +645,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     validation_queries = [
         row for row in table_a if str(row["offer_id"]).removeprefix("A:") in validation_ids
     ]
-    test_queries = [
-        row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids
-    ]
+    test_queries = [row for row in table_a if str(row["offer_id"]).removeprefix("A:") in test_ids]
     validation_pairs = baseline._labelled_pairs(data.validation, validation_ids)
     test_pairs = baseline._labelled_pairs(data.test, test_ids)
     if not validation_queries or not test_queries:
@@ -680,16 +668,15 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "source_validation_pair_rows": len(data.validation),
         "source_test_pair_rows": len(data.test),
         "validation_pair_rows": len(
-            data.validation[
-                data.validation["left_id"].astype(str).isin(validation_ids)
-            ]
+            data.validation[data.validation["left_id"].astype(str).isin(validation_ids)]
         ),
         "test_pair_rows": len(data.test[data.test["left_id"].astype(str).isin(test_ids)]),
         "validation_label_counts": baseline._selected_split_counts(data.validation, validation_ids),
         "test_label_counts": baseline._selected_split_counts(data.test, test_ids),
         "test_source_population_preserved": (
             len(test_queries) == len(source_test_ids) and len(test_pairs) == len(data.test)
-            if protocol == PROTOCOL else False
+            if protocol == PROTOCOL
+            else False
         ),
         "git_commit_sha": os.environ.get("GITHUB_SHA", "local"),
         "github_actions_run_id": os.environ.get("GITHUB_RUN_ID"),
@@ -719,9 +706,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         item, ranked = _method_record(
             index, validation_queries, table_b, validation_pairs, K_VALUES
         )
-        selected_k_for_method, target_for_method = _selected_k(
-            item["validation_metrics"]
-        )
+        selected_k_for_method, target_for_method = _selected_k(item["validation_metrics"])
         item["selected_k"] = selected_k_for_method
         item["validation_target_reached"] = target_for_method
         validation_methods[name] = item
@@ -740,9 +725,7 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     )
     dense_build_started = time.perf_counter()
     catalogue_embeddings = _hash_dense_embeddings(table_b, dense_hasher)
-    dense_index = DenseIndex(use_faiss=True, approximate=False).fit(
-        table_b, catalogue_embeddings
-    )
+    dense_index = DenseIndex(use_faiss=True, approximate=False).fit(table_b, catalogue_embeddings)
     dense_build_seconds = time.perf_counter() - dense_build_started
     dense_validation_ranked, dense_validation_seconds = _dense_rank_map(
         dense_index, dense_hasher, validation_queries, max(K_VALUES)
@@ -819,8 +802,13 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
     ablations: dict[str, Any] = {}
     hybrid.rrf_constant = int(best_params["rrf_constant"])
     for component in (
-        "title", "brand", "description", "identity_fallback", "rare_token",
-        "model_code", "specification",
+        "title",
+        "brand",
+        "description",
+        "identity_fallback",
+        "rare_token",
+        "model_code",
+        "specification",
     ):
         weights = {name: 0.0 for name in WEIGHT_PROFILES["balanced"]}
         weights[component] = 1.0
@@ -858,10 +846,24 @@ def run(output_dir: str, protocol: str = PROTOCOL) -> dict[str, Any]:
         "protocol": protocol,
         "feature_allow_list": ["brand", "title", "description"],
         "excluded_features": [
-            "offer_id", "id", "product_entity_id", "cluster_id", "pair_id", "pair_label",
-            "label", "price", "price_currency", "seller", "source_fields", "split_metadata",
-            "hard_negative_flag", "category", "product_type", "model_number",
-            "specifications", "attributes",
+            "offer_id",
+            "id",
+            "product_entity_id",
+            "cluster_id",
+            "pair_id",
+            "pair_label",
+            "label",
+            "price",
+            "price_currency",
+            "seller",
+            "source_fields",
+            "split_metadata",
+            "hard_negative_flag",
+            "category",
+            "product_type",
+            "model_number",
+            "specifications",
+            "attributes",
         ],
         "validation_target_pair_completeness": VALIDATION_TARGET,
         "candidate_cutoffs": list(K_VALUES),
