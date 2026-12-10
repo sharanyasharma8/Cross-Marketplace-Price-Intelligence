@@ -10,7 +10,6 @@ from statistics import median
 from typing import Any
 
 import numpy as np
-from sklearn.metrics import f1_score, precision_score, recall_score
 
 from product_resolution.calibration.decisions import apply_decision_policy
 from product_resolution.price_intelligence.aggregation import aggregate_prices, parse_price
@@ -89,11 +88,13 @@ def gold_cross_domain_positive_pairs(offers: list[MarketplaceOffer]) -> set[str]
     return pairs
 
 
-def candidate_recall(offers: list[MarketplaceOffer], candidates: list[CandidateRecord]) -> dict[str, Any]:
+def candidate_recall(
+    offers: list[MarketplaceOffer], candidates: list[CandidateRecord]
+) -> dict[str, Any]:
     gold = gold_cross_domain_positive_pairs(offers)
+    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     retrieved = {
         _pair_id(offer_by_id[row.query_id], offer_by_id[row.candidate_id])
-        for offer_by_id in [{offer.canonical_offer_id: offer for offer in offers}]
         for row in candidates
     }
     hits = gold & retrieved
@@ -124,7 +125,6 @@ def _price_metrics(
     gold_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
     predicted_groups: dict[tuple[str, str], list[MarketplaceOffer]] = defaultdict(list)
     all_by_entity_currency: dict[tuple[str, str], list[float]] = defaultdict(list)
-    offer_by_id = {offer.canonical_offer_id: offer for offer in offers}
     for offer in offers:
         currency = _currency(offer.currency)
         price = parse_price(offer.price)
@@ -172,11 +172,9 @@ def _price_metrics(
         # A predicted comparison is correct only when both offers share the gold
         # entity. Count cross-domain pairs without enumerating unrelated pairs.
         by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
-        by_domain: dict[str, int] = defaultdict(int)
         for member in members:
             if member.product_entity_id:
                 by_entity[member.product_entity_id].append(member)
-            by_domain[member.source_domain] += 1
         correct = sum(cross_domain_pair_count(entity_members) for entity_members in by_entity.values())
         incorrect = count - correct
         tp += correct
@@ -387,6 +385,10 @@ def evaluate_locked_test(
         offer_ids=[offer.canonical_offer_id for offer in offers],
     )
     prices = _price_metrics(offers, predicted_entities)
+    observed_aggregates = aggregate_prices(
+        model_offers,
+        entity_ids=predicted_entities,
+    )
     elapsed = time.perf_counter() - started
     return {
         "model": model_name,
@@ -400,6 +402,7 @@ def evaluate_locked_test(
         },
         "cluster_quality": cluster,
         "same_currency_price_quality": prices,
+        "observed_price_aggregates": observed_aggregates,
         "per_query_domain": domain_breakdown,
         "errors": errors,
         "runtime": {
