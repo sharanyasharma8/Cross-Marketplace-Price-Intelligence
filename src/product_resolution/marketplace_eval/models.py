@@ -65,6 +65,7 @@ class FittedMatcher:
             "kind": self.kind,
             "training_seed": self.seed,
             "model_revision": self.model_revision,
+            "tokenizer_revision": self.model_revision if self.kind == "transformer" else None,
             "training_seconds": self.fit_seconds,
             "artifact_path": self.artifact_path,
             "artifact_size_bytes": artifact_size(self.artifact_path),
