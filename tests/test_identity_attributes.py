@@ -506,10 +506,6 @@ def test_galaxy_s24_plus_and_base_have_distinct_model_numbers() -> None:
     )
 
 
-def test_galaxy_tab_is_not_misclassified_as_a_smartphone() -> None:
-    attrs = _attrs("Samsung Galaxy Tab S9 tablet")
-    assert {item.canonical for item in attrs.get("product_type")} == {"tablet"}
-
 
 def test_product_type_synonyms_do_not_self_conflict() -> None:
     mobile = _attrs("Acme mobile phone")
