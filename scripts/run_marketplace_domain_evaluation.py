@@ -656,6 +656,7 @@ def _test(args: argparse.Namespace) -> None:
         raise ValueError("Held-out evaluation labels are missing from the locked test population.")
     started = time.perf_counter()
     outputs = []
+    pair_predictions_by_model: dict[str, list[dict[str, Any]]] = {}
     champion_name = str(frozen["validation_champion"]["model"])
     for entry in registry["models"]:
         name = str(entry["model"])
@@ -680,8 +681,19 @@ def _test(args: argparse.Namespace) -> None:
             artifact_info=entry,
             bootstrap_replicates=args.bootstrap_replicates,
         )
+        pair_predictions_by_model[name] = result.pop("pair_predictions")
         result["primary_validation_selected"] = name == champion_name
         outputs.append(result)
+
+    pair_predictions_path = output / "pairwise_test_predictions.json"
+    save_json(
+        pair_predictions_path,
+        {
+            "models": pair_predictions_by_model,
+            "candidate_population_sha256": sha256_file(candidate_path),
+            "labels_opened_after_candidate_population_frozen": True,
+        },
+    )
 
     decision = _scientific_decision(
         outputs,
@@ -722,6 +734,11 @@ def _test(args: argparse.Namespace) -> None:
             "retrieval_runtime_seconds": candidate_runtime,
             "depth_selected_on": "validation_only",
         },
+        "pairwise_predictions": {
+            "result_path": str(pair_predictions_path),
+            "result_sha256": sha256_file(pair_predictions_path),
+            "prediction_count": sum(len(values) for values in pair_predictions_by_model.values()),
+        },
         "validation_champion": frozen["validation_champion"],
         "scientific_decision": decision,
         "models": outputs,
@@ -751,6 +768,8 @@ def _test(args: argparse.Namespace) -> None:
         "input_sha256": sha256_file(args.input),
         "candidate_retrieval_path": str(candidate_path),
         "candidate_retrieval_sha256": sha256_file(candidate_path),
+        "pairwise_predictions_path": str(pair_predictions_path),
+        "pairwise_predictions_sha256": sha256_file(pair_predictions_path),
         "test_source_record_sha256": lock["test_source_record_sha256"],
         "test_report_sha256": sha256_file(report_path),
         "code_sha256": {
