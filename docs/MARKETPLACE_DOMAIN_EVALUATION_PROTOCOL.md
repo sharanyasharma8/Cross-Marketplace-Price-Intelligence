@@ -38,7 +38,7 @@ The split unit is the normalized source hostname. Default assignment is determin
 - 20% for validation.
 - 20% for the locked test population.
 
-At least three distinct domains are required. The 60/20/20 proportions are applied to domains, not offer rows; realized ratios can differ for small domain counts. An evaluation with only one test domain cannot support cross-source testing and must be treated as a readiness failure.
+At least 14 distinct domains are required so the default 60/20/20 allocation contains at least three held-out test domains. The proportions are applied to domains, not offer rows; realized ratios can differ for small domain counts. Fewer than 14 domains is a readiness failure for this pre-registered protocol.
 
 The implementation verifies:
 - each observed source domain maps to exactly one split;
@@ -116,7 +116,19 @@ The evaluator reports correct/incorrect/missed comparable pairs, pair precision/
 
 No foreign-exchange conversion is applied. Unknown currency symbols/codes are not treated as comparable. No forecasting, real-time monitoring, current price, or merchant-wide availability claim is made from historical snapshots.
 
-## 9. Uncertainty, metrics, and error analysis
+## 9. Pre-registered scientific go/no-go criteria
+
+The locked test supports a positive decision only when **all** of the following are met:
+
+- At least 30 independently labelled test product groups across at least three held-out source domains.
+- Candidate recall at least 0.95.
+- Automatic-match precision at least 0.99, with product-group bootstrap 95% lower bound at least 0.95, and automatic-match coverage at least 1% of the candidate population.
+- End-to-end cluster pairwise precision at least 0.99 and recall at least 0.50.
+- Same-currency price-comparison precision at least 0.99, recall at least 0.50, and coverage of at least 5% of eligible priced offers.
+
+Insufficient denominators, missing group-bootstrap bounds, zero automatic matches, or a missing same-currency comparison population are no-go, not implied passes. These thresholds are conservative pre-registration criteria for trustworthy matching and downstream comparisons; they are not thresholds selected after observing test outcomes.
+
+## 10. Uncertainty, metrics, and error analysis
 
 Pairwise confidence intervals use a cluster bootstrap over query product groups, never an independent-pair bootstrap. All pairs belonging to a sampled product/query group travel together. The default is 500 replicates with percentile 95% intervals. When fewer than two independent groups are available, intervals are marked not estimable.
 
@@ -124,7 +136,7 @@ Cluster and price metrics retain exact test counts and denominators. Price summa
 
 Runtime reports candidate-pair inference time, average seconds per scored pair, training time, checkpoint/artifact bytes, backbone revision, and training seed.
 
-## 10. Locked test procedure
+## 11. Locked test procedure
 
 The CLI is intentionally two-phase.
 
@@ -151,7 +163,7 @@ The \`test\` phase:
 
 The test command refuses a second attempt, an existing result, a modified input, or a changed lock. If a process fails after the start marker, the attempt must be audited; the same test population is not silently rerun. Any revised system requires a new independent test population.
 
-## 11. Reproduction commands
+## 12. Reproduction commands
 
 Prepare the approved JSONL locally; do not commit external raw data or source-page URLs.
 
@@ -171,7 +183,7 @@ python scripts/run_marketplace_domain_evaluation.py \\
 
 The fit phase intentionally refuses to reuse an output directory containing a prior lock. The test phase is single-use.
 
-## 12. Current evidence boundary
+## 13. Current evidence boundary
 
 The current external-source foundation PR (#27) is still a draft. It documents that the full PDC2020-C corpus and WDC pairwise archives have not yet been scanned together; measured offer-ID join coverage, duplicate conflicts, domain counts, cross-domain entity counts, and same-currency coverage are therefore not available. The official WDC documentation describes PDC2020-C as the cleansed source corpus for WDC Products, but the reviewed source does not settle corpus redistribution rights. Keep raw data and derived sidecars local pending an authoritative licence review.
 
