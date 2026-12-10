@@ -194,6 +194,31 @@ def test_reusable_checkpoint_accepts_legacy_null_revision_with_verified_resoluti
     assert compatibility == "legacy_null_revision_verified_by_resolved_commit"
 
 
+def test_legacy_revision_exception_requires_both_saved_and_requested_revision_null() -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    legacy_saved = {**requested, "revision": None}
+
+    requested_pinned = {**metadata, "requested_revision": WDC_PRODUCTS_DISTILBERT_REVISION}
+    with pytest.raises(ValueError, match="Saved Transformer architecture configuration"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=legacy_saved,
+            requested_model_config=requested,
+            checkpoint_metadata=requested_pinned,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
+
+    saved_pinned = dict(requested)
+    with pytest.raises(ValueError, match="Legacy null-revision checkpoint differs"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=saved_pinned,
+            requested_model_config=requested,
+            checkpoint_metadata=metadata,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
+
+
 def test_reusable_checkpoint_rejects_mismatched_resolved_revision() -> None:
     requested, training, metadata = _checkpoint_reuse_case()
     legacy = {**requested, "revision": None}
