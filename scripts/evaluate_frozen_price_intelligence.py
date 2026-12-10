@@ -382,28 +382,38 @@ def evaluate_bundle(
 
 def write_markdown(report: dict[str, Any], path: Path) -> None:
     population = report["evaluation_population"]
+    provenance = report["provenance"]
     lines = [
         "# Frozen-prediction clustering and observed-price evaluation",
         "",
-        "**Protocol:** post-hoc evaluation from saved classical WDC test predictions. No model fitting, rescoring, calibration, threshold selection, or model selection was performed.",
+        (
+            "**Protocol:** post-hoc evaluation from saved test predictions. No model fitting, "
+            "rescoring, calibration, threshold selection or model selection was performed."
+        ),
         "",
-        f"- Canonical classical workflow: {report['provenance']['canonical_cell_workflow_run_id']}",
-        f"- Source cell artifact ID: {report['provenance']['cell_artifact_id']}",
-        f"- Source cell artifact ZIP SHA-256 pin: {report['provenance']['cell_artifact_zip_sha256_pin']}",
+        f"- Canonical classical workflow: {provenance['canonical_cell_workflow_run_id']}",
+        f"- Source cell artifact ID: {provenance['cell_artifact_id']}",
+        (
+            "- Source cell artifact ZIP SHA-256 pin: "
+            f"{provenance['cell_artifact_zip_sha256_pin']}"
+        ),
         f"- Cell: {population['configuration']}",
-        f"- Official source archive SHA-256: {report['provenance']['source_archive_sha256']}",
-        f"- Test partition SHA-256: {report['provenance']['test_partition_sha256']}",
+        f"- Official source archive SHA-256: {provenance['source_archive_sha256']}",
+        f"- Test partition SHA-256: {provenance['test_partition_sha256']}",
         f"- Unique test offers: {population['unique_offer_count']}",
         f"- Test pairs: {population['pair_count']}",
         f"- Ground-truth entities: {population['true_entity_count']}",
         "",
         "## Results across all frozen bundles",
         "",
-        "| Frozen bundle | Positive decisions | Predicted clusters | Cluster P | Cluster R | Cluster F1 | B-cubed F1 | Price-pair P | Price-pair R | Price-pair F1 | Predicted price pairs |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        (
+            "| Frozen bundle | Positive decisions | Predicted clusters | Cluster P | Cluster R | "
+            "Cluster F1 | B-cubed F1 | Price-pair P | Price-pair R | Price-pair F1 |"
+        ),
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
-    def format_metric(value: Any) -> str:
+    def metric(value: Any) -> str:
         return "n/a" if value is None else f"{value:.4f}"
 
     for result in report["bundles"]:
@@ -412,14 +422,13 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         lines.append(
             f"| {result['bundle']} | {result['frozen_positive_pair_decisions']} | "
             f"{cluster['predicted_cluster_count']} | "
-            f"{format_metric(cluster['pairwise_precision'])} | "
-            f"{format_metric(cluster['pairwise_recall'])} | "
-            f"{format_metric(cluster['pairwise_f1'])} | "
-            f"{format_metric(cluster['b_cubed_f1'])} | "
-            f"{format_metric(price['price_pair_precision'])} | "
-            f"{format_metric(price['price_pair_recall'])} | "
-            f"{format_metric(price['price_pair_f1'])} | "
-            f"{price['predicted_comparable_price_pairs']} |"
+            f"{metric(cluster['pairwise_precision'])} | "
+            f"{metric(cluster['pairwise_recall'])} | "
+            f"{metric(cluster['pairwise_f1'])} | "
+            f"{metric(cluster['b_cubed_f1'])} | "
+            f"{metric(price['price_pair_precision'])} | "
+            f"{metric(price['price_pair_recall'])} | "
+            f"{metric(price['price_pair_f1'])} |"
         )
 
     lines.extend(
@@ -428,52 +437,51 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             "## Scope and interpretation",
             "",
             (
-                "- Pair predictions come from the canonical frozen 80pair/small/unseen cell artifact. "
-                "Pair IDs, order, labels, scores, thresholds and decisions are checked against "
-                "the freshly downloaded official test partition."
+                "- Pairs come from the canonical frozen 80pair/small/unseen artifact. IDs, "
+                "order, labels, scores, thresholds and decisions are checked against the "
+                "freshly downloaded official test partition."
             ),
             (
-                "- Only saved positive decisions become graph edges. The graph uses the "
-                "production-approved constrained_union_find method and each saved threshold; "
-                "no new score is generated."
+                "- Only saved positive decisions become graph edges. The graph uses "
+                "constrained_union_find and each saved threshold; no new score is generated."
             ),
             (
-                "- Clustering metrics cover the unique offers in the 4,500 official test pairs, "
-                "using their retained product entity IDs as ground truth."
+                "- Clustering metrics cover unique offers in the 4,500 test pairs, using "
+                "their retained product entity IDs as ground truth."
             ),
             (
-                "- Price-pair metrics compare predicted same-cluster pairs with gold same-product "
-                "pairs only when both offers have valid positive observed prices and the same "
-                "explicit currency. Different currencies are never compared."
+                "- Price-pair metrics compare predicted same-cluster pairs with gold "
+                "same-product pairs only when both offers have valid positive observed "
+                "prices and the same explicit currency. Different currencies are not compared."
             ),
             (
-                "- Price summaries use observed minimum, maximum and median only. They do not "
-                "imply live prices or historical price movements."
+                "- Price summaries use observed minimum, maximum and median only. They do "
+                "not imply live prices or historical price movements."
             ),
             (
                 "- WDC Products records do not provide a verified marketplace/site identifier. "
-                "Distinct marketplace coverage and seller diversity therefore cannot be measured."
+                "Marketplace coverage and seller diversity cannot be measured."
             ),
             (
                 "- This is a post-hoc diagnostic on a frozen pairwise-test graph, not a new "
-                "retrieval benchmark, deployment or independent test population. Do not use it "
-                "for model or threshold selection."
+                "retrieval benchmark, deployment or independent test population. Do not use "
+                "it for model or threshold selection."
             ),
             "",
             "## Provenance and safeguards",
             "",
             (
-                "- All 215 manifest-listed payload files pass byte-size and SHA-256 checks; "
-                "the canonical manifest self-digest also passes."
+                "- All 215 payload files pass size and SHA-256 checks; the canonical manifest "
+                "self-digest also passes."
             ),
             (
-                "- The original cell ZIP was independently verified in the final classical audit. "
-                "This workflow downloads the same artifact ID from its canonical run."
+                "- The original cell ZIP passed the final classical artifact audit. This "
+                "workflow downloads the same artifact ID from its canonical run."
             ),
-            "- Clustering uses constrained_union_find, not unconstrained connected components.",
+            "- Clustering uses constrained_union_find, not connected components.",
             (
-                "- FX conversion, inferred prices, model training, test rescoring and test-based "
-                "selection are all false."
+                "- FX conversion, inferred prices, model training, test rescoring and "
+                "test-based selection are all false."
             ),
             "",
             "See the JSON report for per-bundle cluster errors and observed-price aggregates.",
@@ -526,7 +534,10 @@ def main() -> None:
     true_entity_ids = {
         offer_id(offer): str(get_value(offer, "product_entity_id")) for offer in offers
     }
-                "using their retained product entity IDs as ground truth.",
+    if any(
+        not value or value.lower() in {"none", "null", "nan"}
+        for value in true_entity_ids.values()
+    ):
         raise ValueError("Every test offer must have a ground-truth product entity identifier.")
 
     bundles = []
