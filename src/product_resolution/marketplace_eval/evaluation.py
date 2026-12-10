@@ -140,7 +140,8 @@ def _price_metrics(
     predicted_counts: dict[str, int] = defaultdict(int)
     true_positive_counts: dict[str, int] = defaultdict(int)
     false_positive_counts: dict[str, int] = defaultdict(int)
-    covered_offer_ids: set[str] = set()
+    predicted_covered_offer_ids: set[str] = set()
+    correctly_covered_offer_ids: set[str] = set()
     eligible_offer_ids: set[str] = set()
     total_gold = 0
     total_predicted = 0
@@ -172,9 +173,16 @@ def _price_metrics(
         # A predicted comparison is correct only when both offers share the gold
         # entity. Count cross-domain pairs without enumerating unrelated pairs.
         by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+        by_domain: dict[str, list[MarketplaceOffer]] = defaultdict(list)
         for member in members:
+            by_domain[member.source_domain].append(member)
             if member.product_entity_id:
                 by_entity[member.product_entity_id].append(member)
+        for domain_members in by_domain.values():
+            if len(by_domain) > 1:
+                predicted_covered_offer_ids.update(
+                    member.canonical_offer_id for member in domain_members
+                )
         correct = sum(cross_domain_pair_count(entity_members) for entity_members in by_entity.values())
         incorrect = count - correct
         tp += correct
@@ -183,7 +191,9 @@ def _price_metrics(
         false_positive_counts[currency] += incorrect
         for entity_members in by_entity.values():
             if cross_domain_pair_count(entity_members):
-                covered_offer_ids.update(member.canonical_offer_id for member in entity_members)
+                correctly_covered_offer_ids.update(
+                    member.canonical_offer_id for member in entity_members
+                )
 
     fn = max(0, total_gold - tp)
     precision = tp / (tp + fp) if tp + fp else 0.0
@@ -206,6 +216,59 @@ def _price_metrics(
             "recall": c_recall,
             "f1": 2 * c_precision * c_recall / (c_precision + c_recall)
             if c_precision + c_recall else 0.0,
+        }
+
+    source_pair_counts: dict[tuple[str, str], dict[str, int]] = defaultdict(
+        lambda: {"gold": 0, "predicted": 0, "correct": 0}
+    )
+
+    def add_domain_pairs(
+        members: list[MarketplaceOffer],
+        bucket: str,
+    ) -> None:
+        counts: dict[str, int] = defaultdict(int)
+        for member in members:
+            counts[member.source_domain] += 1
+        domains = sorted(counts)
+        for index, left_domain in enumerate(domains):
+            for right_domain in domains[index + 1 :]:
+                source_pair_counts[(left_domain, right_domain)][bucket] += (
+                    counts[left_domain] * counts[right_domain]
+                )
+
+    for members in gold_groups.values():
+        add_domain_pairs(members, "gold")
+    for members in predicted_groups.values():
+        add_domain_pairs(members, "predicted")
+    for members in predicted_groups.values():
+        by_entity: dict[str, list[MarketplaceOffer]] = defaultdict(list)
+        for member in members:
+            if member.product_entity_id:
+                by_entity[member.product_entity_id].append(member)
+        for entity_members in by_entity.values():
+            add_domain_pairs(entity_members, "correct")
+
+    source_domain_breakdown: dict[str, dict[str, int | float]] = {}
+    for (left_domain, right_domain), counts in sorted(source_pair_counts.items()):
+        source_precision = (
+            counts["correct"] / counts["predicted"] if counts["predicted"] else 0.0
+        )
+        source_recall = (
+            counts["correct"] / counts["gold"] if counts["gold"] else 0.0
+        )
+        source_domain_breakdown[f"{left_domain} <> {right_domain}"] = {
+            "gold_pairs": counts["gold"],
+            "predicted_pairs": counts["predicted"],
+            "correct_pairs": counts["correct"],
+            "incorrect_pairs": counts["predicted"] - counts["correct"],
+            "missed_pairs": counts["gold"] - counts["correct"],
+            "precision": source_precision,
+            "recall": source_recall,
+            "f1": (
+                2 * source_precision * source_recall / (source_precision + source_recall)
+                if source_precision + source_recall
+                else 0.0
+            ),
         }
 
     domain_counts: list[int] = []
@@ -264,11 +327,18 @@ def _price_metrics(
         "recall": recall,
         "f1": f1,
         "eligible_priced_offer_count": len(eligible_offer_ids),
-        "eligible_priced_offers_covered_by_correct_comparison": len(covered_offer_ids),
+        "eligible_priced_offers_covered_by_any_predicted_comparison": len(
+            predicted_covered_offer_ids & eligible_offer_ids
+        ),
+        "eligible_priced_offers_covered_by_correct_comparison": len(
+            correctly_covered_offer_ids & eligible_offer_ids
+        ),
         "eligible_priced_offer_coverage": (
-            len(covered_offer_ids) / len(eligible_offer_ids) if eligible_offer_ids else None
+            len(predicted_covered_offer_ids & eligible_offer_ids) / len(eligible_offer_ids)
+            if eligible_offer_ids else None
         ),
         "currency_breakdown": by_currency,
+        "source_domain_pair_breakdown": source_domain_breakdown,
         "predicted_cluster_domain_diversity": {
             "clusters_with_multiple_domains": multi_domain_clusters,
             "mean_domains_per_cluster_currency": float(np.mean(domain_counts))
