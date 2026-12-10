@@ -39,11 +39,14 @@ class _DeterministicScorer:
 
 def _rows(split: str) -> list[PairwiseExample]:
     config = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    source_hashes = {"train": "a" * 64, "validation": "b" * 64, "test": "c" * 64}
     metadata = BenchmarkSplitMetadata(
         config,
         split,
-        f"{split}.jsonl",
-        f"approved-{split}-source-sha256",
+        f"wdcproducts80cc20rnd000un_{'valid' if split == 'validation' else split}_small.json.gz"
+        if split != "test"
+        else "wdcproducts80cc20rnd100un_gs.json.gz",
+        source_hashes[split],
     )
     rows = []
     for index in range(4):
@@ -79,6 +82,57 @@ def _rows(split: str) -> list[PairwiseExample]:
     return rows
 
 
+@pytest.mark.parametrize(
+    ("split", "filename"),
+    (
+        ("train", "wdcproducts20cc80rnd000un_train_small.json.gz"),
+        ("train", "wdcproducts80cc20rnd000un_train_large.json.gz"),
+        ("validation", "wdcproducts80cc20rnd100un_gs.json.gz"),
+        ("test", "wdcproducts80cc20rnd000un_gs.json.gz"),
+        ("test", "wdcproducts50cc50rnd100un_gs.json.gz"),
+    ),
+)
+def test_unseen_manifest_rejects_mismatched_partition_identity(
+    split: str,
+    filename: str,
+) -> None:
+    manifest = {
+        "evaluation": "unseen",
+        "train": "wdcproducts80cc20rnd000un_train_small.json.gz",
+        "validation": "wdcproducts80cc20rnd000un_valid_small.json.gz",
+        "test": "wdcproducts80cc20rnd100un_gs.json.gz",
+        "source_sha256": {
+            "train": "a" * 64,
+            "validation": "b" * 64,
+            "test": "c" * 64,
+        },
+    }
+    manifest[split] = filename
+    benchmark = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    with pytest.raises(ValueError):
+        runner.validate_unseen_pairwise_manifest(manifest, benchmark)
+
+
+def test_unseen_manifest_requires_complete_valid_source_hashes() -> None:
+    manifest = {
+        "evaluation": "unseen",
+        "train": "wdcproducts80cc20rnd000un_train_small.json.gz",
+        "validation": "wdcproducts80cc20rnd000un_valid_small.json.gz",
+        "test": "wdcproducts80cc20rnd100un_gs.json.gz",
+        "source_sha256": {
+            "train": "a" * 64,
+            "validation": "b" * 64,
+        },
+    }
+    benchmark = BenchmarkConfig("pairwise", 80, "small", "unseen")
+    with pytest.raises(ValueError, match="train, validation and test"):
+        runner.validate_unseen_pairwise_manifest(manifest, benchmark)
+
+    manifest["source_sha256"]["test"] = "NOT-A-SHA256"
+    with pytest.raises(ValueError, match="64-character"):
+        runner.validate_unseen_pairwise_manifest(manifest, benchmark)
+
+
 def test_pairwise_runner_finalizes_report_before_detached_manifest(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -89,9 +143,14 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
         json.dumps(
             {
                 "evaluation": "unseen",
-                "train": "train.jsonl",
-                "validation": "validation.jsonl",
-                "test": "rnd100un-test.jsonl",
+                "train": "wdcproducts80cc20rnd000un_train_small.json.gz",
+                "validation": "wdcproducts80cc20rnd000un_valid_small.json.gz",
+                "test": "wdcproducts80cc20rnd100un_gs.json.gz",
+                "source_sha256": {
+                    "train": "a" * 64,
+                    "validation": "b" * 64,
+                    "test": "c" * 64,
+                },
             }
         ),
         encoding="utf-8",
@@ -265,9 +324,9 @@ def test_pairwise_runner_finalizes_report_before_detached_manifest(
     assert report["run_provenance"]["checkpoint_reuse_evidence"] == checkpoint_evidence
     assert detached_manifest["run_provenance"] == report["run_provenance"]
     assert detached_manifest["source_sha256"] == {
-        "train": ["approved-train-source-sha256"],
-        "validation": ["approved-validation-source-sha256"],
-        "test": ["approved-test-source-sha256"],
+        "train": ["a" * 64],
+        "validation": ["b" * 64],
+        "test": ["c" * 64],
     }
     assert set(detached_manifest["checkpoint_hashes"]) == {"bi_encoder", "pairwise_scorer"}
     for model_name in ("bi_encoder", "pairwise_scorer"):
