@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,10 @@ from product_resolution.models.common import (
     WDC_PRODUCTS_DISTILBERT_REVISION,
     TransformerModelConfig,
     validate_reusable_checkpoint_configuration,
+)
+from product_resolution.models.legacy_checkpoint import (
+    LEGACY_WDC_CHECKPOINT_FILE_SHA256,
+    LEGACY_WDC_TRAINING_SUMMARY_SHA256,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
 from product_resolution.models.training import TrainingConfig, train_transformer_models
@@ -47,71 +52,65 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-LEGACY_WDC_TRAINING_SUMMARY_SHA256 = (
-    "2d09cca1510cb34a5c273638755cf0e5b5b6867bb6c447f763c246bda5be7007"
-)
-LEGACY_WDC_CHECKPOINT_FILE_SHA256 = {
-    "bi_encoder": {
-        "backbone_config/config.json": (
-            "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
-        ),
-        "checkpoint_metadata.json": (
-            "bb912e62019f4fb20f67d75203562205d38bc32667bdb26cc9040abf07856e9d"
-        ),
-        "dataset_provenance.json": (
-            "ae72a8c4233d5266342a4254d156448a1e6787d3c8dc0f13666e3f76898d4034"
-        ),
-        "model_state.pt": "d09abe00d07fd67d16f7003c9a2e562f8cef16b60d55a562f319e958af0a54c7",
-        "tokenizer/special_tokens_map.json": (
-            "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
-        ),
-        "tokenizer/tokenizer.json": (
-            "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
-        ),
-        "tokenizer/tokenizer_config.json": (
-            "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
-        ),
-        "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
-        "training_config.json": (
-            "f41129ca22d70f2bdc455fd1f2657709281cdb4c1aa401b58c821d96159597e6"
-        ),
-        "training_history.json": "4dce0f902b58c0867645b2b6bc9ae7f6f01c98251815c5a9a0656e06c598f3ce",
-        "transformer_config.json": (
-            "0b8278af218e63ebbd268d1951774879f46ac210c525e08a561a3371eed940ba"
-        ),
-    },
-    "pairwise_scorer": {
-        "backbone_config/config.json": (
-            "8e8e447fb44aa155c0a2e51d25d85eceb95900cbf885a91897242a382c1745f6"
-        ),
-        "checkpoint_metadata.json": (
-            "43e3a8f73c60561ce06e912ca512ce63c60e4c36518df5fedb83ad59da241c91"
-        ),
-        "dataset_provenance.json": (
-            "ae72a8c4233d5266342a4254d156448a1e6787d3c8dc0f13666e3f76898d4034"
-        ),
-        "model_state.pt": "a5bfa628e8dc289dfd668bd91c555307d792e901fcc653c4d46ea998dde01beb",
-        "tokenizer/special_tokens_map.json": (
-            "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
-        ),
-        "tokenizer/tokenizer.json": (
-            "2fc687b11de0bc1b3d8348f92e3b49ef1089a621506c7661fbf3248fcd54947e"
-        ),
-        "tokenizer/tokenizer_config.json": (
-            "a3c9410f27554c6e26af779fd147e536c6c5f9e5cb0e6b8f38ddaa25e1b0f6af"
-        ),
-        "tokenizer/vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
-        "training_config.json": (
-            "f41129ca22d70f2bdc455fd1f2657709281cdb4c1aa401b58c821d96159597e6"
-        ),
-        "training_history.json": (
-            "8846da5558d4aac6746ae7beac61020f8a9ae5edd2ce9d2e7d1f541b44a85bfb"
-        ),
-        "transformer_config.json": (
-            "0b8278af218e63ebbd268d1951774879f46ac210c525e08a561a3371eed940ba"
-        ),
-    },
-}
+def validate_unseen_pairwise_manifest(
+    manifest: dict[str, Any],
+    benchmark: BenchmarkConfig,
+) -> dict[str, str]:
+    """Require matching official source members and complete hashes for one unseen cell."""
+    if benchmark.task != "pairwise" or benchmark.evaluation != "unseen":
+        raise ValueError("Only unseen WDC Products pairwise manifests are approved.")
+    if manifest.get("evaluation") != "unseen":
+        raise ValueError(
+            "Pairwise resolution manifests must explicitly declare evaluation='unseen'."
+        )
+
+    corner_marker = {20: "20cc80", 50: "50cc50", 80: "80cc20"}[benchmark.corner_case_percent]
+    development_size = benchmark.development_size
+    expected_hashes = manifest.get("source_sha256")
+    if not isinstance(expected_hashes, dict) or set(expected_hashes) != {
+        "train",
+        "validation",
+        "test",
+    }:
+        raise ValueError("Manifest must contain SHA-256 values for train, validation and test.")
+
+    verified: dict[str, str] = {}
+    for split in ("train", "validation", "test"):
+        raw_path = manifest.get(split)
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError(f"Manifest is missing a valid {split} file path.")
+        filename = Path(raw_path).name.lower()
+        if "wdcproducts" not in filename or corner_marker not in filename:
+            raise ValueError(
+                f"{split} partition does not match the selected WDC Products archive family."
+            )
+        if split == "train":
+            split_matches = "train" in filename
+        elif split == "validation":
+            split_matches = any(token in filename for token in ("validation", "valid", "val"))
+        else:
+            split_matches = "rnd100un" in filename and (
+                "_gs" in filename or "goldstandard" in filename
+            )
+        if not split_matches:
+            raise ValueError(
+                f"{split} partition filename does not identify the official unseen split."
+            )
+        if (
+            split != "test"
+            and f"_{development_size}." not in filename
+            and (f"_{development_size}_" not in filename)
+        ):
+            raise ValueError(
+                f"{split} partition filename does not match development size {development_size!r}."
+            )
+        digest = expected_hashes[split]
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError(
+                f"Manifest {split} source SHA-256 must be a 64-character lowercase hex digest."
+            )
+        verified[split] = digest
+    return verified
 
 
 def _verify_legacy_checkpoint_files(model_dir: Path, model_name: str) -> dict[str, str]:
@@ -335,20 +334,13 @@ def main() -> None:
         run_provenance = loaded_run_provenance
 
     manifest: dict[str, Any] = json.loads(args.manifest.read_text(encoding="utf-8"))
-    if manifest.get("evaluation") != "unseen":
-        parser.error("Pairwise resolution manifests must explicitly declare evaluation='unseen'.")
-    for split in ("train", "validation", "test"):
-        if split not in manifest:
-            parser.error(f"Manifest is missing the {split!r} file path.")
-    if "rnd100un" not in Path(str(manifest["test"])).name.lower():
-        parser.error("The unseen-only workflow requires the official rnd100un test partition.")
-
     benchmark = BenchmarkConfig(
         task="pairwise",
         corner_case_percent=args.corner_case_percent,
         development_size=args.development_size,
         evaluation=args.evaluation,
     )
+    manifest_source_hashes = validate_unseen_pairwise_manifest(manifest, benchmark)
     model_settings = json.loads(args.model_config.read_text(encoding="utf-8"))
     dataset_settings = model_settings["dataset"]
     expected_dataset = {
@@ -370,14 +362,10 @@ def main() -> None:
     training_errors.extend(validate_split_overlap(train, validation, "validation"))
     raise_for_errors(training_errors)
     for split_name, rows in (("train", train), ("validation", validation)):
-        expected_sha = manifest.get("source_sha256", {}).get(split_name)
-        source_hashes: set[str] = set()
-        for row in rows:
-            source_hash = row.metadata.source_sha256
-            if source_hash:
-                source_hashes.add(source_hash)
-        observed = sorted(source_hashes)
-        if expected_sha is not None and observed != [expected_sha]:
+        observed = sorted(
+            {row.metadata.source_sha256 for row in rows if row.metadata.source_sha256}
+        )
+        if observed != [manifest_source_hashes[split_name]]:
             raise ValueError(f"{split_name} partition SHA-256 differs from the manifest.")
 
     transformer_config = TransformerModelConfig(**model_settings["model"])
@@ -423,12 +411,11 @@ def main() -> None:
     # the validation-only calibrator and thresholds.
     def load_test_after_policy_freeze() -> list[PairwiseExample]:
         test_rows = _load_split(Path(manifest["test"]), benchmark, "test")
-        expected_test_sha = manifest.get("source_sha256", {}).get("test")
         observed_test = sorted(
             {row.metadata.source_sha256 for row in test_rows if row.metadata.source_sha256}
         )
-        if expected_test_sha is not None and observed_test != [expected_test_sha]:
-            raise ValueError("test partition SHA-256 does not match the generated unseen manifest.")
+        if observed_test != [manifest_source_hashes["test"]]:
+            raise ValueError("test partition SHA-256 does not match the unseen manifest.")
         raise_for_errors(validate_splits(train, validation, test_rows, args.evaluation))
         return test_rows
 

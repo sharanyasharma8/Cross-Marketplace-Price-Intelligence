@@ -21,6 +21,7 @@ from product_resolution.models.common import (
     WDC_PRODUCTS_DISTILBERT_REVISION,
     TransformerModelConfig,
     offer_identity_text,
+    validate_backbone_revision,
     validate_reusable_checkpoint_configuration,
 )
 from product_resolution.models.pairwise_scorer import TransformerPairwiseScorer
@@ -165,6 +166,21 @@ def _checkpoint_reuse_case() -> tuple[dict[str, object], dict[str, object], dict
     return requested_model, saved_training, metadata
 
 
+def test_remote_backbone_loading_requires_immutable_revision(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="requires an immutable commit revision"):
+        validate_backbone_revision("distilbert-base-uncased", None)
+    with pytest.raises(ValueError, match="immutable 40-character commit SHAs"):
+        validate_backbone_revision("distilbert-base-uncased", "main")
+
+    validate_backbone_revision(
+        "distilbert-base-uncased",
+        WDC_PRODUCTS_DISTILBERT_REVISION,
+    )
+    local_checkpoint = tmp_path / "local-backbone"
+    local_checkpoint.mkdir()
+    validate_backbone_revision(str(local_checkpoint), None)
+
+
 def test_reusable_checkpoint_accepts_legacy_null_revision_with_verified_resolution() -> None:
     requested, training, metadata = _checkpoint_reuse_case()
     legacy = {**requested, "revision": None}
@@ -176,6 +192,31 @@ def test_reusable_checkpoint_accepts_legacy_null_revision_with_verified_resoluti
         expected_training_config=training,
     )
     assert compatibility == "legacy_null_revision_verified_by_resolved_commit"
+
+
+def test_legacy_revision_exception_requires_both_saved_and_requested_revision_null() -> None:
+    requested, training, metadata = _checkpoint_reuse_case()
+    legacy_saved = {**requested, "revision": None}
+
+    requested_pinned = {**metadata, "requested_revision": WDC_PRODUCTS_DISTILBERT_REVISION}
+    with pytest.raises(ValueError, match="Saved Transformer architecture configuration"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=legacy_saved,
+            requested_model_config=requested,
+            checkpoint_metadata=requested_pinned,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
+
+    saved_pinned = dict(requested)
+    with pytest.raises(ValueError, match="Legacy null-revision checkpoint differs"):
+        validate_reusable_checkpoint_configuration(
+            saved_model_config=saved_pinned,
+            requested_model_config=requested,
+            checkpoint_metadata=metadata,
+            saved_training_config=training,
+            expected_training_config=training,
+        )
 
 
 def test_reusable_checkpoint_rejects_mismatched_resolved_revision() -> None:
