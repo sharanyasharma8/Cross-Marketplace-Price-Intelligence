@@ -449,7 +449,22 @@ def evaluate_locked_test(
     model_offers = [offer.to_model_offer() for offer in offers]
     accepted_edges: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
+    pair_predictions: list[dict[str, Any]] = []
     for row, probability, decision in zip(rows, probabilities, decisions, strict=True):
+        pair_predictions.append(
+            {
+                "pair_id": row.pair_id,
+                "left_offer_id": offer_id(row.left),
+                "right_offer_id": offer_id(row.right),
+                "left_source_domain": row.query_domain,
+                "right_source_domain": row.candidate_domain,
+                "retrieval_score": row.retrieval_score,
+                "gold_match": row.label,
+                "negative_stratum": row.negative_stratum,
+                "calibrated_match_probability": float(probability),
+                "decision": decision,
+            }
+        )
         if decision == "automatic_match":
             accepted_edges.append(
                 {
@@ -506,6 +521,7 @@ def evaluate_locked_test(
         "cluster_quality": cluster,
         "same_currency_price_quality": prices,
         "observed_price_aggregates": observed_aggregates,
+        "pair_predictions": pair_predictions,
         "per_query_domain": domain_breakdown,
         "errors": errors,
         "runtime": {
