@@ -105,3 +105,61 @@ The suite's optional FAISS-dependent test is skipped in the lightweight environm
 5. Keep PR #2 draft until focused data acceptance and clean-checkout reproduction gates are complete. Do not merge to `main` without explicit authorization.
 
 **Current recommendation remains NOT READY for a product-quality or production release claim.** The code integration and offline suite are green, the eligible classical empirical artifacts are verified, but the focused final-tip data gate and reproduction smoke remain open. The 18 blocked cells and negative WDC Block/Transformer outcomes remain part of the accepted evidence, not hidden release exceptions.
+
+
+---
+
+## Final closeout update — 10 December 2026
+
+This section supersedes earlier pending-gate statements in the historical snapshots above.
+
+### Final focused source acceptance
+
+<badge>PASS</badge>
+
+The focused official-data workflow [48552458099](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099) passed on source revision `f157167e51415ceaf42b385be18dc49496b13d3c`.
+
+- The official 80pair archive was downloaded: **21,985,075 bytes**, SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`; the ZIP CRC and download manifest checks passed.
+- The train, validation and test partitions were loaded and validated with **2,500 / 2,500 / 4,500 rows**.
+- Class counts were train 2,000/500, validation 2,000/500, test 4,000/500 (negative/positive).
+- All three source partition hashes matched their pinned expected values.
+- Split integrity passed with **zero cross-split offer-ID, pair-ID and unordered-pair overlap**.
+- Unseen membership passed: **500 unseen test entities and zero overlap with development entities**.
+- Canonical Offer fields and the identity-only OfferFeatures allow-list passed; **19,000 offer endpoint occurrences** were checked.
+- No model training and no test scoring occurred.
+
+The report-only evidence artifact is ID `16407349908`, name `wdc-focused-acceptance-7`, ZIP SHA-256 `add1e5a16c957b1ee7824ad7d974616875c4ce301fb5a5fe9d9d1d8692cb0218`. The audit summary records `publisher_authenticated_checksum=false`: the downloaded file matched the pinned SHA/size and passed CRC, but that checksum is not publisher-authenticated.
+
+The acceptance is on the same implementation tree as the final integration code; subsequent changes on the integration branch have been the release-document refresh and workflow run-label only. The exact latest branch SHA and any repeated closeout workflow run are tracked by PR #2.
+
+### Exact-head software and clean-checkout acceptance
+
+<badge>PASS</badge>
+
+The latest CI [48552458268](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458268) passed on source revision `f157167e51415ceaf42b385be18dc49496b13d3c`:
+- Python 3.11: clean checkout, lockfile verification, pinned runtime installation, Ruff lint/format, strict mypy, **332 passed, 1 skipped**.
+- Python 3.12: same, **332 passed, 1 skipped**.
+- Separate FAISS/NumPy exact retrieval parity: **1 passed**.
+
+The single skip per quality job is the optional FAISS-dependent lightweight test when the optional package is not installed in that job; the separate dedicated FAISS job installed FAISS and passed. One warning is emitted by the regression test that deliberately creates duplicate ZIP member names.
+
+The focused acceptance workflow is itself a clean GitHub Actions checkout and reproduces the documented locked runtime install, official data download and source-profile validation commands. Its saved command list and report are in artifact `16407349908`. It is a data-integrity/reproduction smoke, not a model training or scoring run.
+
+### Final release-gate status
+
+| Gate | Result |
+|---|---|
+| PR #17 final audit/report, exact six-path review and exact-head CI | **PASS; merged** at `fd04f90fbfd78a7714ad521be7bc1195337e996e` |
+| PR #14 final three-document refresh, exact three-path review and exact-head CI | **PASS; merged** at `fcee5a860274e49ed1d8e697c3dd8f59defe7f18` |
+| Focused official 80pair/small/unseen data acceptance | **PASS** in run 48552458099 |
+| Exact-head Python 3.11/3.12 software CI and FAISS parity | **PASS** in run 48552458268 |
+| Clean-checkout locked install and official data acquisition/profile smoke | **PASS** in the focused workflow and CI |
+| Classical nine approved unseen cell artifact audit | **PASS, 9/9**; see final audit paths |
+| Full official 27-cell matrix | **NOT COMPLETE by design**; 18 cells remain blocked for source overlap |
+| WDC Block 99.5% validation target | **FAIL / target not met**; K=50 was 96.95%, K=200 99.24% |
+| Transformer successful product resolution | **FAIL / negative empirical outcome**; zero automatic matches and zero pairwise F1 |
+| Historical Transformer report-to-manifest digest contract | **FAIL / excluded**; original mismatch preserved without test reopening |
+
+The implementation, data-integrity, evidence-audit, documentation and CI gates are complete. Two empirical performance findings remain failures and are deliberately not “fixed” by changing metrics, scope, thresholds, or held-out evidence: WDC Block is below its 99.5% validation target, and the historical WDC Products Transformer did not resolve products successfully. They must remain visible to reviewers.
+
+**Final status:** ready for technical review as a fully documented, reproducible research release candidate with explicit negative results and limitations. **Not a production-ready or performance-approved product matcher.** PR #2 remains draft against `main` while the WDC Block target miss remains an unmet empirical target. Main remains at `0eb1532f21bf63e092b3b8befd8193f3527fe5e1`; no merge to main has been made.
