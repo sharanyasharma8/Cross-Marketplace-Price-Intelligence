@@ -463,6 +463,16 @@ def _parse_storage(text: str, source_field: str, result: dict[str, list[Attribut
             name, confidence = "ram_gb", 0.98
         elif prefix_storage:
             name, confidence = "storage_gb", 0.98
+        elif re.search(
+            r"\b(?:iphone|ipad|smartphone|mobile phone|cell phone|"
+            r"galaxy\s+(?:[sa]\d{1,3}|z\s+(?:flip|fold)\s*\d{1,2})|"
+            r"pixel\s+\d{1,2})\b",
+            text,
+            re.I,
+        ):
+            # Recognized phone/tablet model families commonly omit the word
+            # "storage" from product titles; RAM still requires an explicit cue.
+            name, confidence = "storage_gb", 0.90
         else:
             name, confidence = "capacity_gb", 0.74
         _add(result, name, match.group(0), _decimal_key(number * factor), confidence, source_field)
