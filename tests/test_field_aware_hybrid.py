@@ -163,3 +163,19 @@ def test_search_has_adaptive_depth_and_excludes_duplicate_ids() -> None:
     assert len(ids) == len(set(ids))
     assert "A:1" not in ids
     assert len(result) <= 10
+
+
+def test_empty_identity_field_views_are_skipped_safely() -> None:
+    catalogue = [
+        {"offer_id": "B:one", "title": "Router AX3000", "brand": None, "description": None},
+        {"offer_id": "B:two", "title": "Router AX1800", "brand": "", "description": ""},
+    ]
+    index = FieldAwareHybridIndex().fit(catalogue)
+    ranks = index.rank_components(
+        {"offer_id": "A:q", "title": "Router AX3000", "brand": None, "description": None},
+        depth=2,
+    )
+    assert ranks["brand"] == []
+    assert ranks["description"] == []
+    assert ranks["title"]
+    assert ranks["identity_fallback"]

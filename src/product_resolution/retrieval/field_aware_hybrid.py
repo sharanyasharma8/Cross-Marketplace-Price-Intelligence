@@ -154,14 +154,11 @@ class FieldAwareHybridIndex:
         self.by_id = dict(zip(self.ids, self.records, strict=True))
 
         self.indexes = {
-            "title": TfidfIndex().fit([_field_view(row, "title") for row in self.records]),
-            "brand": TfidfIndex().fit([_field_view(row, "brand") for row in self.records]),
-            "description": TfidfIndex().fit(
-                [_field_view(row, "description") for row in self.records]
-            ),
-            "identity_fallback": TfidfIndex().fit(self.records),
-            "rare_token": BM25Index(with_trigrams=True).fit(self.records),
+            name: self._fit_field_index(name)
+            for name in ("title", "brand", "description")
         }
+        self.indexes["identity_fallback"] = TfidfIndex().fit(self.records)
+        self.indexes["rare_token"] = BM25Index(with_trigrams=True).fit(self.records)
         self.postings = {"model_code": defaultdict(list), "specification": defaultdict(list)}
         for position, record in enumerate(self.records):
             for code in model_codes(record)["canonical"]:
@@ -185,6 +182,17 @@ class FieldAwareHybridIndex:
         )
         self.fit_seconds = time.perf_counter() - started
         return self
+
+    def _fit_field_index(self, field: str) -> Any | None:
+        """Fit a field view, or mark it unavailable when every field is empty."""
+        views = [_field_view(record, field) for record in self.records]
+        field_text = [
+            _text(view, field)
+            for view in views
+        ]
+        if not any(field_text):
+            return None
+        return TfidfIndex().fit(views)
 
     def _structured_rank(self, query: Any, name: str) -> list[str]:
         tokens = model_codes(query)["canonical"] if name == "model_code" else specifications(query)
@@ -212,6 +220,9 @@ class FieldAwareHybridIndex:
             raise ValueError("depth must be positive.")
         output: dict[str, list[str]] = {}
         for name, index in self.indexes.items():
+            if index is None:
+                output[name] = []
+                continue
             view = (
                 query if name in {"identity_fallback", "rare_token"} else _field_view(query, name)
             )
