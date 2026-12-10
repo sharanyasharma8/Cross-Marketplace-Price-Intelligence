@@ -1,0 +1,57 @@
+name: Typed identity attribute validation ablation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/identity-attribute-ablation.yml"
+      - "scripts/run_identity_attribute_ablation.py"
+      - "src/product_resolution/classical/identity_attributes.py"
+      - "src/product_resolution/classical/development_splits.py"
+      - "src/product_resolution/classical/structured.py"
+      - "src/product_resolution/classical/models.py"
+      - "src/product_resolution/resolution/constraints.py"
+      - "tests/test_identity_attributes.py"
+      - "tests/test_identity_ablation_protocol.py"
+      - "tests/test_resolution.py"
+      - "config/classical_baselines.json"
+      - "requirements-runtime.lock"
+      - "uv.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validation-only-ablation:
+    name: WDC 50-small unseen train/validation ablation
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the pinned classical runtime
+        run: |
+          python -m pip install --upgrade pip uv
+          uv sync --locked --python "$(which python)" --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+      - name: Run train/validation-only feature and model ablations
+        run: |
+          uv run --no-sync python scripts/run_identity_attribute_ablation.py \
+            --data-root data/raw/wdc-products \
+            --output-root reports/identity_attribute_ablation
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-attribute-validation-evidence-${{ github.run_id }}
+          path: |
+            reports/identity_attribute_ablation/identity_attribute_ablation.json
+            reports/identity_attribute_ablation/IDENTITY_ATTRIBUTE_ABLATION.md
+          if-no-files-found: warn
+          retention-days: 90
+          compression-level: 6
