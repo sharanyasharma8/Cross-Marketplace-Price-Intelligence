@@ -194,6 +194,32 @@ def test_distilbert_comparison_reuse_requires_pinned_original_file_hashes(
         comparison_runner._verify_distilbert_legacy_file_hashes(source_dir)
 
 
+def test_distilbert_comparison_requires_validation_selection_evidence() -> None:
+    history = {
+        "selection_metric": "validation_pr_auc",
+        "best_epoch": 2,
+        "best_validation_metrics": {"pr_auc": 0.61},
+    }
+    summary = {
+        "best_epoch": 2,
+        "best_validation_metrics": {"pr_auc": 0.61},
+    }
+    comparison_runner._verify_validation_selection_evidence(history, summary)
+
+    invalid_cases = (
+        ({**history, "selection_metric": "test_pr_auc"}, summary),
+        ({**history, "best_epoch": 1}, summary),
+        (history, {**summary, "best_epoch": 1}),
+        (history, {**summary, "best_validation_metrics": {"pr_auc": 0.59}}),
+    )
+    for invalid_history, invalid_summary in invalid_cases:
+        with pytest.raises(ValueError, match="validation PR-AUC-only"):
+            comparison_runner._verify_validation_selection_evidence(
+                invalid_history,
+                invalid_summary,
+            )
+
+
 def test_shared_scorer_runs_on_local_roberta_backbone() -> None:
     transformers = pytest.importorskip("transformers")
     config = transformers.RobertaConfig(
