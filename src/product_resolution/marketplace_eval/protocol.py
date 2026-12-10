@@ -177,6 +177,10 @@ def create_test_lock(
     test_offers = split.offers_for(offers, "test")
     test_ids = sorted(offer.canonical_offer_id for offer in test_offers)
     input_digest = sha256_file(input_path)
+    source_record_hashes = {
+        offer.canonical_offer_id: offer.record_sha256
+        for offer in test_offers
+    }
     payload = {
         "protocol": PRE_REGISTERED_PROTOCOL,
         "protocol_sha256": sha256_text(json.dumps(PRE_REGISTERED_PROTOCOL, sort_keys=True)),
@@ -191,6 +195,10 @@ def create_test_lock(
         "test_offer_ids": test_ids,
         "test_offer_population_sha256": sha256_text("\n".join(test_ids)),
         "test_offer_count": len(test_ids),
+        "test_source_record_sha256": source_record_hashes,
+        "test_source_record_hash_coverage": (
+            sum(value is not None for value in source_record_hashes.values()) / len(test_ids)
+        ),
         "candidate_depth": candidate_depth,
         "candidate_depth_selected_on": "validation_only",
         "test_labels_loaded": False,
