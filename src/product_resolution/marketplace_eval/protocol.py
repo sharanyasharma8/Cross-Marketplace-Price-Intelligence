@@ -95,6 +95,7 @@ PRE_REGISTERED_PROTOCOL: dict[str, Any] = {
         "minimum_locked_test_product_groups": 30,
         "minimum_locked_test_source_domains": 3,
         "minimum_verified_merchant_id_offer_coverage": 0.95,
+        "required_test_source_record_hash_coverage": 1.0,
         "minimum_distinct_verified_merchants": 3,
         "minimum_cross_merchant_product_groups": 30,
         "minimum_cross_merchant_gold_candidate_pairs": 30,
