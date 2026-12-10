@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from pathlib import Path
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -51,6 +52,16 @@ class TransformerModelConfig:
 
 
 WDC_PRODUCTS_DISTILBERT_REVISION = "12040accade4e8a0f71eabdb258fecc2e7e948be"
+
+
+def validate_backbone_revision(checkpoint: str, revision: str | None) -> None:
+    """Require immutable revisions for Hub models while allowing local checkpoint loads."""
+    if revision is not None and re.fullmatch(r"[0-9a-f]{40}", revision) is None:
+        raise ValueError("Transformer Hub revisions must be immutable 40-character commit SHAs.")
+    if revision is None and not Path(checkpoint).is_dir():
+        raise ValueError(
+            "Loading a remote Transformer backbone requires an immutable commit revision."
+        )
 
 
 def validate_reusable_checkpoint_configuration(
@@ -145,6 +156,7 @@ def load_huggingface_components(
     revision: str | None = None,
 ) -> tuple[Any, Any]:
     """Load a tokenizer and encoder backbone from a local path or model hub."""
+    validate_backbone_revision(checkpoint, revision)
     try:
         from transformers import AutoModel, AutoTokenizer  # type: ignore[import-untyped]
     except ImportError as exc:
