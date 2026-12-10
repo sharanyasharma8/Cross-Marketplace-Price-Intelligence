@@ -316,6 +316,11 @@ def generate_pair_records(
             continue
         selected.add(key)
         random_rows.append((left, right))
+    if len(random_rows) < random_target:
+        raise ValueError(
+            "The training partition does not contain enough independently sampled random "
+            "cross-domain negatives to satisfy the pre-registered pair ratio."
+        )
 
     pair_rows: list[PairRecord] = []
     for left, right in positives:
