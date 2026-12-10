@@ -72,8 +72,16 @@ ATTRIBUTE_NAMES = (
 )
 MODEL_ATTRIBUTES = ("model_number",)
 SPEC_ATTRIBUTES = (
-    "storage_gb", "ram_gb", "capacity_gb", "screen_size_mm", "dimensions_mm",
-    "weight_g", "battery_capacity_mah", "voltage_v", "power_w", "frequency_hz",
+    "storage_gb",
+    "ram_gb",
+    "capacity_gb",
+    "screen_size_mm",
+    "dimensions_mm",
+    "weight_g",
+    "battery_capacity_mah",
+    "voltage_v",
+    "power_w",
+    "frequency_hz",
 )
 PACK_ATTRIBUTES = ("pack_quantity",)
 VARIANT_ATTRIBUTES = ("generation", "product_type", "variant_tier", "connectivity")
@@ -95,17 +103,22 @@ COMPARISON_STATES = (
 # Connectivity and electrical ratings are useful pair features, but not universal
 # cluster vetoes: regional, accessory and bundle specifications may differ.
 HARD_CONTRADICTION_ATTRIBUTES = (
-    "model_number", "storage_gb", "ram_gb", "screen_size_mm", "dimensions_mm",
-    "pack_quantity", "generation", "product_type", "variant_tier",
+    "model_number",
+    "storage_gb",
+    "ram_gb",
+    "screen_size_mm",
+    "dimensions_mm",
+    "pack_quantity",
+    "generation",
+    "product_type",
+    "variant_tier",
 )
 
 _NUMBER = r"\d+(?:[.,]\d+)?"
 _STORAGE_RE = re.compile(
     rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>tib|tb|gib|gb|mib|mb)\b", re.I
 )
-_BATTERY_RE = re.compile(
-    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>mah|ah)\b", re.I
-)
+_BATTERY_RE = re.compile(rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>mah|ah)\b", re.I)
 _SCREEN_RE = re.compile(
     rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*[-]?\s*"
     rf"(?P<unit>inches|inch|in|[\"″])(?=$|[^a-z0-9])",
@@ -115,18 +128,13 @@ _DIMENSION_RE = re.compile(
     rf"(?P<body>{_NUMBER}(?:\s*(?:mm|cm|inch|in))?\s*[x×]\s*"
     rf"{_NUMBER}(?:\s*(?:mm|cm|inch|in))?"
     rf"(?:\s*[x×]\s*{_NUMBER}(?:\s*(?:mm|cm|inch|in))?)?)"
-    rf"\s*(?P<unit>mm|cm|inch|in)?\b", re.I
+    rf"\s*(?P<unit>mm|cm|inch|in)?\b",
+    re.I,
 )
 _DIMENSION_COMPONENT_RE = re.compile(rf"(?P<number>{_NUMBER})\s*(?P<unit>mm|cm|inch|in)?", re.I)
-_WEIGHT_RE = re.compile(
-    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kg|mg|g|oz|lb)\b", re.I
-)
-_VOLTAGE_RE = re.compile(
-    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kv|mv|v)\b", re.I
-)
-_POWER_RE = re.compile(
-    rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kw|mw|w)\b", re.I
-)
+_WEIGHT_RE = re.compile(rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kg|mg|g|oz|lb)\b", re.I)
+_VOLTAGE_RE = re.compile(rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kv|mv|v)\b", re.I)
+_POWER_RE = re.compile(rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>kw|mw|w)\b", re.I)
 _FREQUENCY_RE = re.compile(
     rf"(?<![a-z0-9])(?P<number>{_NUMBER})\s*(?P<unit>ghz|mhz|khz|hz)\b", re.I
 )
@@ -137,25 +145,73 @@ _PACK_PATTERNS = (
 )
 _GENERATION_RE = re.compile(
     r"\b(?:gen(?:eration)?\s*[-:#]?\s*(?P<first>\d{1,3})|"
-    r"(?P<second>\d{1,3})(?:st|nd|rd|th)?\s*[- ]?(?:gen|generation))\b", re.I
+    r"(?P<second>\d{1,3})(?:st|nd|rd|th)?\s*[- ]?(?:gen|generation))\b",
+    re.I,
 )
 _MODEL_FAMILY_RE = re.compile(
     r"\b(?:iphone|ipad|pixel|thinkpad|macbook|surface|xps|zenbook|vivobook|"
     r"ideapad|playstation|xbox)\s*[- ]\s*[a-z]?\d{1,3}[a-z]?(?:\+)?(?=\b|[\s,.;])"
     r"|\bgalaxy\s+(?:z\s+(?:flip|fold)\s*\d{1,2}(?:\+)?|"
-    r"[a-z]?\d{1,3}[a-z]?(?:\+)?)(?=\b|[\s,.;])", re.I
+    r"[a-z]?\d{1,3}[a-z]?(?:\+)?)(?=\b|[\s,.;])",
+    re.I,
 )
 _MODEL_CODE_RE = re.compile(
     r"(?<![a-z0-9])[a-z]{1,8}[-_/]?[a-z0-9]{2,}(?:[-_/][a-z0-9]{1,8})?(?![a-z0-9])", re.I
 )
 _MODEL_EXCLUSIONS = {
-    "2g", "3g", "4g", "5g", "wifi6", "wifi6e", "wifi7", "bluetooth50",
-    "bluetooth51", "bluetooth52", "bluetooth53", "bluetooth54", "usb3", "usb30",
-    "usb31", "usb32", "usb4", "hdmi20", "hdmi21", "dp14", "ddr3", "ddr4",
-    "ddr5", "lpddr4", "lpddr5", "pcie3", "pcie4", "pcie5", "m2", "nvme2",
-    "1080p", "1440p", "2160p", "4k", "8k", "ip54", "ip55", "ip67", "ip68",
-    "ipx4", "ipx5", "ipx7", "ipx8", "bt5", "bt50", "bt51", "bt52", "bt53",
-    "bt54", "pd20", "pd30", "pd31", "pd32",
+    "2g",
+    "3g",
+    "4g",
+    "5g",
+    "wifi6",
+    "wifi6e",
+    "wifi7",
+    "bluetooth50",
+    "bluetooth51",
+    "bluetooth52",
+    "bluetooth53",
+    "bluetooth54",
+    "usb3",
+    "usb30",
+    "usb31",
+    "usb32",
+    "usb4",
+    "hdmi20",
+    "hdmi21",
+    "dp14",
+    "ddr3",
+    "ddr4",
+    "ddr5",
+    "lpddr4",
+    "lpddr5",
+    "pcie3",
+    "pcie4",
+    "pcie5",
+    "m2",
+    "nvme2",
+    "1080p",
+    "1440p",
+    "2160p",
+    "4k",
+    "8k",
+    "ip54",
+    "ip55",
+    "ip67",
+    "ip68",
+    "ipx4",
+    "ipx5",
+    "ipx7",
+    "ipx8",
+    "bt5",
+    "bt50",
+    "bt51",
+    "bt52",
+    "bt53",
+    "bt54",
+    "pd20",
+    "pd30",
+    "pd31",
+    "pd32",
 }
 _NON_IDENTIFYING_MODEL_CODE_PATTERNS = (
     re.compile(r"(?:ac|ax|be)\d{3,5}\Z"),
@@ -171,19 +227,24 @@ _VARIANT_TIER_RE = re.compile(
 )
 _CONNECTIVITY_RE = re.compile(
     r"\b(?:wi[\s-]?fi(?:\s*(?:6e|[567]))?|5g|4g|lte|cellular|"
-    r"bluetooth(?:\s*[0-9]+(?:\.[0-9]+)?)?)\b", re.I
+    r"bluetooth(?:\s*[0-9]+(?:\.[0-9]+)?)?)\b",
+    re.I,
 )
 _PRODUCT_TYPE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "screen_protector",
         re.compile(r"\b(?:screen protector|tempered glass|privacy glass)\b", re.I),
     ),
-    ("phone_case", re.compile(
-        r"\b(?:phone|smartphone|mobile)\s+(?:protective\s+)?case\b|"
-        r"\bcase\s+for\s+(?:iphone|phone|smartphone|"
-        r"galaxy\s+(?:[sa]\d{1,3}|z\s+(?:flip|fold)\s*\d{1,2})|"
-        r"pixel\s+\d{1,2})\b", re.I
-    )),
+    (
+        "phone_case",
+        re.compile(
+            r"\b(?:phone|smartphone|mobile)\s+(?:protective\s+)?case\b|"
+            r"\bcase\s+for\s+(?:iphone|phone|smartphone|"
+            r"galaxy\s+(?:[sa]\d{1,3}|z\s+(?:flip|fold)\s*\d{1,2})|"
+            r"pixel\s+\d{1,2})\b",
+            re.I,
+        ),
+    ),
     ("earbuds", re.compile(r"\b(?:earbuds?|in[- ]ear headphones?)\b", re.I)),
     ("headphones", re.compile(r"\b(?:headphones?|over[- ]ear headphones?|headsets?)\b", re.I)),
     ("charger", re.compile(r"\b(?:charger|charging adapter|power adapter)\b", re.I)),
@@ -359,12 +420,14 @@ def _parse_model_numbers(
         _add(result, "model_number", raw, canonical, confidence, source_field)
 
 
-def _parse_storage(
-    text: str, source_field: str, result: dict[str, list[AttributeValue]]
-) -> None:
+def _parse_storage(text: str, source_field: str, result: dict[str, list[AttributeValue]]) -> None:
     factors = {
-        "tb": "1000", "tib": "1024", "gb": "1", "gib": "1.073741824",
-        "mb": "0.001", "mib": "0.001048576",
+        "tb": "1000",
+        "tib": "1024",
+        "gb": "1",
+        "gib": "1.073741824",
+        "mb": "0.001",
+        "mib": "0.001048576",
     }
     for match in _STORAGE_RE.finditer(text):
         number = _decimal(match.group("number"))
@@ -385,9 +448,7 @@ def _parse_storage(
             prefix,
         )
         prefix_ram = re.search(rf"\b{ram_cues}\b\s*[:#=-]?\s*$", prefix)
-        prefix_storage = re.search(
-            rf"\b{storage_cues}\b\s*[:#=-]?\s*$", prefix
-        )
+        prefix_storage = re.search(rf"\b{storage_cues}\b\s*[:#=-]?\s*$", prefix)
         if re.match(rf"\s*{ram_cues}\b", suffix):
             name, confidence = "ram_gb", 0.98
         elif re.match(rf"\s*{storage_cues}\b", suffix):
@@ -486,8 +547,12 @@ def _parse_pack_quantity(
     for pattern in _PACK_PATTERNS:
         for match in pattern.finditer(text):
             _add(
-                result, "pack_quantity", match.group(0), str(int(match.group("count"))),
-                0.98, source_field
+                result,
+                "pack_quantity",
+                match.group(0),
+                str(int(match.group("count"))),
+                0.98,
+                source_field,
             )
 
 
@@ -535,9 +600,7 @@ def _parse_product_types(
         _add(result, "product_type", raw, name, confidence, source_field)
 
 
-def _parse_variants(
-    text: str, source_field: str, result: dict[str, list[AttributeValue]]
-) -> None:
+def _parse_variants(text: str, source_field: str, result: dict[str, list[AttributeValue]]) -> None:
     has_model_family = _MODEL_FAMILY_RE.search(text) is not None
     for match in _VARIANT_TIER_RE.finditer(text):
         raw = match.group(0)
@@ -576,18 +639,38 @@ def extract_identity_attributes(record: Any) -> IdentityAttributes:
             "battery_capacity_mah",
             {"mah": "1", "ah": "1000"},
         )
-        _parse_numeric_unit(source_text, source_field, values, _WEIGHT_RE, "weight_g", {
-            "g": "1", "kg": "1000", "mg": "0.001", "oz": "28.349523125", "lb": "453.59237"
-        })
-        _parse_numeric_unit(source_text, source_field, values, _VOLTAGE_RE, "voltage_v", {
-            "v": "1", "mv": "0.001", "kv": "1000"
-        })
-        _parse_numeric_unit(source_text, source_field, values, _POWER_RE, "power_w", {
-            "w": "1", "mw": "0.001", "kw": "1000"
-        })
-        _parse_numeric_unit(source_text, source_field, values, _FREQUENCY_RE, "frequency_hz", {
-            "hz": "1", "khz": "1000", "mhz": "1000000", "ghz": "1000000000"
-        })
+        _parse_numeric_unit(
+            source_text,
+            source_field,
+            values,
+            _WEIGHT_RE,
+            "weight_g",
+            {"g": "1", "kg": "1000", "mg": "0.001", "oz": "28.349523125", "lb": "453.59237"},
+        )
+        _parse_numeric_unit(
+            source_text,
+            source_field,
+            values,
+            _VOLTAGE_RE,
+            "voltage_v",
+            {"v": "1", "mv": "0.001", "kv": "1000"},
+        )
+        _parse_numeric_unit(
+            source_text,
+            source_field,
+            values,
+            _POWER_RE,
+            "power_w",
+            {"w": "1", "mw": "0.001", "kw": "1000"},
+        )
+        _parse_numeric_unit(
+            source_text,
+            source_field,
+            values,
+            _FREQUENCY_RE,
+            "frequency_hz",
+            {"hz": "1", "khz": "1000", "mhz": "1000000", "ghz": "1000000000"},
+        )
         _parse_screen_size(source_text, source_field, values)
         _parse_pack_quantity(source_text, source_field, values)
         _parse_generation(source_text, source_field, values)
