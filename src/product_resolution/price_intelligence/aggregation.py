@@ -48,8 +48,7 @@ def _snapshot_value(value: Any) -> Any:
     if isinstance(value, Mapping):
         return tuple(
             sorted(
-                (str(key).strip().casefold(), _snapshot_value(item))
-                for key, item in value.items()
+                (str(key).strip().casefold(), _snapshot_value(item)) for key, item in value.items()
             )
         )
     if isinstance(value, (list, tuple, set)):
@@ -70,8 +69,7 @@ def offer_snapshot_signature(offer: Any) -> tuple[Any, ...]:
     """
     features = identity_features(offer)
     identity = tuple(
-        _snapshot_value(getattr(features, name))
-        for name in ("brand", "title", "description")
+        _snapshot_value(getattr(features, name)) for name in ("brand", "title", "description")
     )
     structured_fields = (
         "model_number",
