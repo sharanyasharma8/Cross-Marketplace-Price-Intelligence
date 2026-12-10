@@ -2,185 +2,151 @@
 
 A reproducible research repository for product candidate retrieval, pairwise entity matching, product clustering, and currency-safe summaries of observed marketplace offer prices.
 
-The research question is whether product offers from different marketplace listings can be retrieved and resolved into product entities using only identity text, and what the resulting evidence says about coverage, matching quality, clustering errors, and observed price variation. This repository is an offline benchmark and research implementation, not a live price-monitoring service or a production-approved matching system.
+The project evaluates whether marketplace offers can be matched to product entities using only identity text. It separates candidate generation, pairwise scoring, cluster construction, and observed-price analysis. **WDC Block and WDC Products are different tasks and their results must not be compared as if they were the same benchmark.**
 
-## Two benchmarks, two different tasks
+This is a research implementation, not a production-ready matcher or a live marketplace price service.
 
-The repository deliberately keeps WDC Products and WDC Block results separate.
+## Problem and architecture
 
-| Benchmark | Research task | Input and principal evaluation |
-|---|---|---|
-| **WDC Products** | Pairwise product matching and downstream entity resolution | Official labelled offer pairs; classify match/non-match, then evaluate clusters against product entities. |
-| **WDC Block** | Candidate generation / product-to-catalogue retrieval | Table A query offers and Table B catalogue offers; retrieve relevant catalogue candidates and measure pair completeness, query recall, MRR, labelled-candidate precision/coverage, reduction and runtime. |
+Product listings for the same item can differ in brand completeness, abbreviations, title formatting, model numbers, specifications, quantities, and descriptions. A matching system therefore needs to retrieve plausible candidates, score identity similarity, make conservative match/review/reject decisions, and avoid transitive cluster errors.
 
-WDC Block retrieval does not establish pairwise classifier quality or successful clustering. WDC Products pairwise scores do not establish retrieval coverage. The tasks, populations, metrics and source-split caveats must not be conflated.
+The pipeline is organised into these stages:
 
-## Research pipeline
+1. **Source acquisition and integrity:** download the official WDC archives, record retrieval metadata and local hashes, validate ZIP integrity, inspect partition membership, and retain source rows unchanged.
+2. **Canonical identity representation:** normalise identity text and expose only brand, title, and description to predictive feature builders.
+3. **Candidate generation:** lexical, rule-based, and dense retrieval are available for their respective tasks. WDC Block measures candidate generation only.
+4. **Pairwise scoring:** classical TF-IDF and structured-feature baselines, plus Transformer bi-encoder and cross-encoder components, score candidate pairs.
+5. **Validation-only policy:** use validation data for model/candidate selection, early stopping, calibration, and match/review/reject thresholds. Freeze models and policies before test scoring.
+6. **Constrained entity resolution:** only accepted automatic-match edges enter clustering. Price-bearing resolution uses conservative constrained clustering and rejects inconsistent duplicate offer snapshots.
+7. **Observed-price intelligence:** aggregate observed offers by resolved entity and currency. The system does not convert currencies or infer unobserved prices.
 
-1. **Acquire and preserve the sources.** Download the official archives, verify ZIP integrity, record archive and partition SHA-256 values, and retain source/split provenance. Source rows are not rewritten to make an invalid split pass.
-2. **Canonicalise identity text.** Normalize the allowed brand, title and description strings.
-3. **Generate candidates.** The integrated code provides lexical TF-IDF, BM25, deterministic rule blocking and dense retrieval interfaces. The completed integrated WDC Block study covers lexical and rule methods; a separate dense/hybrid study is available in open PR #13 and is not yet integrated.
-4. **Classify candidate pairs.** Available implementations include fixed exact-match rules, word-only and character-only TF-IDF with Logistic Regression, structured identity-only Random Forest and XGBoost, and a Transformer cross-encoder.
-5. **Calibrate and decide.** Temperature scaling and isotonic calibration are supported. Match, manual-review and reject decisions are selected using validation data only.
-6. **Resolve entities.** Automatic-match edges form the accepted match graph. Price-bearing release paths must use contradiction-aware constrained union-find or complete linkage; unconstrained connected components is not an acceptable price-aggregation policy. PR #15 adds enforcement and regression coverage, but remains unmerged pending its separate evidence-hash correction.
-7. **Summarise observed prices.** The price layer groups observed offers by resolved entity and explicit currency. It does not infer prices, convert currencies or claim live price availability.
+## Benchmark scope and data integrity
 
-## Predictive feature and evaluation policy
+### WDC Products pairwise matching
 
-The predictive offer representation is exactly:
+The source-integrity investigation examined the complete 27-configuration design: 20%, 50%, and 80% corner-case proportions crossed with small, medium, and large development sizes and seen, half-seen, and unseen evaluation modes.
 
-- **brand**
-- **title**
-- **description**
+- **Nine unseen configurations are eligible.** Their source partitions pass offer-ID, pair-ID, unordered-pair and unseen-entity separation checks.
+- **Eighteen configurations remain blocked.** All nine seen and all nine half-seen configurations contain original cross-partition offer/pair overlap.
+- No source rows are filtered, reassigned, regenerated, or rewritten to make blocked cells pass.
 
-Offer and pair IDs, entity/cluster IDs, labels, split/evaluation flags, hard-negative flags, source metadata, price and currency are not predictive features. They may be retained for source integrity, joins, training targets, diagnostics, evaluation or downstream observed-price aggregation as appropriate. In particular, price and currency are not inputs to the primary matchers.
+The completed classical unseen matrix evaluates all nine eligible cells using seeds 42, 123, and 2026. Each cell has 4,500 held-out pairs, with 500 positive and 4,000 negative examples. The final aggregate reports 9/9 selected unseen configurations, no missing or invalid selected cells, and `full_matrix_complete=false` for the 27-cell design.
 
-TF-IDF vocabularies and learned model parameters are fitted on training data. Candidate/model selection, early stopping, calibration and decision thresholds use validation data only. The final test set is opened only after the model and policy are frozen, and is used for final evaluation rather than tuning.
+**Test populations are paired, not independent.** All three 20% cells share one ordered test pair-ID/label population; all three 50% cells share a second; all three 80% cells share a third. Three seeds provide descriptive variability only and do not support significance testing. Do not pool the nine cells as independent samples.
 
-For WDC Products pairwise scoring, only the nine **unseen** configurations are approved: 20%, 50% and 80% corner-case settings crossed with small, medium and large development sizes. The nine **seen** and nine **half-seen** configurations are blocked by cross-partition offer/pair overlap found in the original archive members. Do not score these 18 configurations as leakage-free, or filter/reassign source rows to bypass the audit.
+The full per-cell and per-seed classical scorecard, deterministic exact-rule results, artifact IDs, ZIP hashes, and limitations are in [docs/CLASSICAL_UNSEEN_RESULTS.md](docs/CLASSICAL_UNSEEN_RESULTS.md). The machine-readable and Markdown audit records are in `reports/validation/classical_unseen_final_artifact_audit.json` and `reports/validation/classical_unseen_final_artifact_audit.md`.
 
-## What is implemented
+### WDC Block candidate generation
 
-- Typed shared schemas, canonical source loaders and strict split/identity validation.
-- Official WDC Products source acquisition, archive/partition provenance and integrity reporting.
-- Lexical and rule-based WDC Block candidate generators, retrieval metrics and a benchmark runner.
-- Exact-match, TF-IDF, structured classical and Transformer pairwise scoring implementations.
-- Validation-only calibration and selective match/review/reject policy interfaces.
-- Graph-based entity resolution, constrained clustering and cluster metrics.
-- Observed-price parsing and aggregation within explicit currency groups.
-- Classical unseen-only cell execution, resumable state, signed cell manifests, artifact hashing and a complete-matrix aggregation gate.
-- CI for Python 3.11 and 3.12 plus optional FAISS-versus-NumPy exact retrieval parity.
+WDC Block evaluates retrieval/candidate generation, not pairwise product resolution or final clusters. Thirteen left-query IDs overlapped between the original validation and test files, so the measured held-out comparison uses a derived query-disjoint population and is not an untouched official test result.
 
-Implementation and test completion do not imply strong empirical performance. See the [evidence register](docs/PROJECT_EVIDENCE_STATUS.md) for current runs, negative results, limitations and release gates. Detailed methods are linked below rather than duplicated here.
+At K=50, word plus character TF-IDF achieved 96.95% validation pair completeness and 96.58% derived held-out pair completeness. The configured 99.5% validation target was not reached. Supplementary K=200 lexical/hybrid research reached 130/131 validation pairs (99.24%), also below target; its 495/497 derived-test result uses the same derived query-disjoint population, not a new independent official holdout. See `docs/WDC_BLOCK_EVALUATION_AUDIT.md`.
 
-## Current evidence at a glance
+## Measured outcomes and negative findings
 
-**Audit timestamp:** 2026-12-09 20:41:54 IST (UTC+05:30)  
-**Audited integration tip:** `integration/end-to-end-v1` at `31ae0044990c7ea72ecb0f9b108b4a38357e65dc`. PR #2 remains open and draft.
+### Classical unseen baselines
 
-- The integration tip passed exact-head CI: push run [48299682336](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299682336) and pull-request run [48299694206](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48299694206). Both cover Python 3.11/3.12 quality checks; FAISS exact parity passed.
-- **WDC Block K=50:** the integrated lexical/rule benchmark did not meet its 99.5% validation pair-completeness target (best word+character TF-IDF validation result 96.95%). It uses derived query-disjoint populations because 13 query IDs overlapped in the source validation/test files. This miss remains a negative finding.
-- **WDC Block K=200:** the separate PR #13 report was recovered from its saved experiment JSON, not by rerunning retrieval. The experiment commit was `0f17ba157555908b5abb808e3371f1c33ebcb472`; saved result JSON SHA-256 is `9479fd089d09ffb9a534b37d4873da58d05010fe0a8954f84049b9a0e2a7c8dd`. Lexical and hybrid each found 130/131 validation positives (99.24%), below 99.5%; their 495/497 derived-test positives (99.60%) are from the same derived query-disjoint population as K=50, not a new official holdout. K=200 report content remains recovered from saved JSON rather than a retrieval rerun. Current PR #13 head `bcbd66cf5f99ca7c36fcfbfdbef12158b85b28b1` has exact-head CI [48326719971](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326719971) passed on Python 3.11 and 3.12 quality plus FAISS exact parity. An immediately preceding head had a formatting-only failure [48326432633](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48326432633), corrected by the current head; earlier pass 48318069623 applied to an older head. See the [K=200 technical report](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/research/wdc-block-dense-hybrid-k200/reports/metrics/wdc_block_dense_hybrid_k200.md). PR #13 is not integrated.
-- **WDC Products Transformer:** predecessor-head run [48295418480](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480), on code HEAD `626c936d837cea4ef05d191d9cbce31b4f8baeea`, retrieved 213/500 positive test pairs at K=50 (42.6%). It produced **zero automatic matches and zero selective pairwise F1**; clustering pairwise F1 was also zero, with 1,000 singleton clusters for 500 true entities. This is a negative result, not final-integration acceptance.
-- **Transformer reproducibility:** current PR #15 head `41b9d754629e4fe2347ba5b0e5e058e01517ebc4` passes exact-head CI [48332073746](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48332073746) on Python 3.11, Python 3.12 and FAISS exact parity. The immediately preceding head `904cbf427fa13b7469999a3467d641d43f810810` failed only Ruff formatting in [48331893355](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48331893355); the latest head includes the correction. The latest revision adds an external `reproducibility_index.json` with finalized report and manifest digests. No new WDC Products result artifact has been produced from the latest head; the old report-hash mismatch remains for Account 4 to reconcile without test rescoring.
-- **Classical unseen matrix:** workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) runs from PR #10 source head `48f98111814156afd970c16333fa89bbcba517a1`, not the integration tip. Six cells are complete (20_small, 20_medium, 20_large, 50_small, 50_medium and 80_small); 50_large, 80_medium and 80_large are running. Six ZIP artifacts are uploaded (16284015614, 16283319000, 16292867942, 16289254282, 16291804230 and 16299090953), but none is accepted solely on job completion or upload. Account 3's signed-artifact verifier and complete aggregate remain outstanding. The current Account 3 technical report still describes the older cancelled run 48143529296 rather than this live run; Account 3 has been notified to reconcile the report against workflow 48292182515.
-- **Archive extraction:** PR #16 head `e28ed633818b513ab08e8b4034f92c064abd4849` passes Python 3.11/3.12 and FAISS CI [48315445410](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48315445410). Independent review found a temporary-marker filename collision with archive member `.extracted.tmp`; a fix and regression test are requested before approval.
-- PR #15/#16/#13 changes are separate open PRs, not part of integration HEAD `31ae0044990c7ea72ecb0f9b108b4a38357e65dc`. Green CI does not override empirical failure or unresolved review findings.
+Across the 27 learned-model/seed runs per model in the nine eligible cells, descriptive test F1 ranges were:
 
-Offline CI is not empirical benchmark acceptance. No benchmark score should be treated as a release result without the corresponding source, split, model/policy, artifact and report provenance checks. See [PROJECT_EVIDENCE_STATUS.md](docs/PROJECT_EVIDENCE_STATUS.md) and [INTEGRATION_SEQUENCE.md](docs/INTEGRATION_SEQUENCE.md).
+| Model | Test F1 range across cells and seeds |
+|---|---:|
+| Word TF-IDF | 0.289 to 0.355 |
+| Character TF-IDF | 0.311 to 0.394 |
+| Magellan Random Forest | 0.370 to 0.528 |
+| XGBoost | 0.350 to 0.555 |
 
-## Reproduce from a clean checkout
+These are descriptive results on three shared held-out populations, not independent replications, and are not a champion-selection rule. Exact-match rule F1 ranged from 0 to 0.232. The detailed scorecard records validation and test metrics per seed and all four deterministic rules.
 
-### Environment and quality checks
+### WDC Products Transformer
 
-Python 3.11 and 3.12 are the CI-tested runtimes. **pyproject.toml** permits Python 3.13, but Python 3.13 is not currently CI-verified.
+The current implementation pins the DistilBERT backbone to immutable revision `12040accade4e8a0f71eabdb258fecc2e7e948be`. Reusable checkpoints are checked against saved configuration, resolved revision, training summary, model-state files, backbone and tokenizer hashes. Calibration and decision thresholds are validation-only and are persisted before the test loader is opened. Transformer comparison runs also pin their RoBERTa revision.
 
-~~~bash
-git clone https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence.git
-cd Cross-Marketplace-Price-Intelligence
-git switch integration/end-to-end-v1
-git checkout 31ae0044990c7ea72ecb0f9b108b4a38357e65dc
+The historical WDC Products evaluation is a **negative result**, not successful product resolution: retrieval found 213 of 500 positive pairs at K=50 (42.6% candidate recall); there were zero automatic matches and zero selective pairwise precision, recall, and F1. Clustering returned 1,000 singleton clusters for 500 true entities. B-cubed F1 was 0.6667, but pairwise clustering F1 was zero.
 
-make install
+The historical report's SHA-256 does not match the digest recorded in its original manifest. The original report and manifest are preserved unchanged, and `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` records the historical evidence as excluded from reproducibility-verified acceptance. The report has not been rewritten and the held-out test has not been reopened for reconciliation.
 
+### Observed-price intelligence
+
+Price summaries use observed offer prices only and remain separated by currency. There is no FX conversion, fabricated seller count, inferred historical price, or claim of live marketplace coverage. The source data provides observed listing snapshots, not a continuously updated marketplace feed. Conflicting duplicate offer snapshots and unconstrained cluster merges are rejected before price aggregation.
+
+## Scientific and engineering safeguards
+
+- Predictive inputs are brand, title, and description only. Offer IDs, entity IDs, labels, prices, currencies, hard-negative flags, and source/split metadata remain outside the predictive representation.
+- Train data fits vocabularies and model parameters. Validation selects models, hyperparameters, early stopping, calibration, and thresholds. Test is used only after the model and decision policy are frozen.
+- Only the nine source-integrity-passed unseen configurations are eligible. The other 18 remain blocked.
+- The archive extraction cache uses atomic marker creation and exact file/directory inventory and content-hash checks. Unsafe paths, symlinks, duplicate names, case/Unicode collisions, file/directory conflicts, and altered cache contents fail closed.
+- Price-bearing clustering uses constrained union-find or complete linkage. Plain connected-components clustering is not accepted for price aggregation.
+- Green unit tests and offline CI verify software behaviour; they do not establish empirical product-matching quality.
+
+## Install and run
+
+Python 3.11 and 3.12 are the CI-verified versions. Python 3.13 is not currently CI-verified.
+
+Install the locked development, monitoring, classical, and Transformer runtimes:
+
+```bash
+uv sync --locked --extra dev --extra monitoring
+uv pip install --python .venv/bin/python -r requirements-runtime.lock
+uv pip install --python .venv/bin/python --no-deps \
+  --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
+  -r requirements-transformer.lock
+```
+
+Run the standard offline quality suite:
+
+```bash
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
 uv run --no-sync mypy
 uv run --no-sync pytest
-~~~
+```
 
-**make install** uses the committed **uv.lock**, **requirements-runtime.lock** and **requirements-transformer.lock**. It installs the development/monitoring extras, the pinned runtime, CPU PyTorch and Transformer dependencies. **make check** runs lint, type checking and tests; use the explicit format-check command above as well.
+FAISS is optional. When installed, verify exact retrieval parity against the NumPy fallback:
 
-### Acquire and validate WDC Products
+```bash
+uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
+uv run --no-sync pytest tests/test_retrieval.py -k faiss -q
+```
 
-Raw archives and extracted benchmark rows are intentionally excluded from Git. Download the official archives:
+### Acquire and validate WDC Products data
 
-~~~bash
-uv run --no-sync python scripts/download_wdc.py --dataset 20pair
-uv run --no-sync python scripts/download_wdc.py --dataset 50pair
+Raw archives and extracted data are stored outside version control.
+
+```bash
 uv run --no-sync python scripts/download_wdc.py --dataset 80pair
-~~~
-
-Validate the approved unseen configuration and generate a data profile:
-
-~~~bash
-uv run --no-sync python scripts/validate_wdc.py \
-  --task pairwise \
-  --corner-case-percent 80 \
-  --development-size small \
-  --evaluation unseen
-
+uv run --no-sync python scripts/validate_wdc.py --task pairwise \
+  --corner-case-percent 80 --development-size small --evaluation unseen
 uv run --no-sync python scripts/profile_wdc.py \
-  --data-dir data/raw/wdc-products/extracted \
-  --task pairwise \
-  --corner-case-percent 80 \
-  --development-size small \
-  --evaluation unseen \
+  --data-dir data/raw/wdc-products/extracted --task pairwise \
+  --corner-case-percent 80 --development-size small --evaluation unseen \
   --output-dir reports/data-quality/wdc-80pair-small-unseen
-~~~
+```
 
-The tracked **config/pairwise_manifest.json** pins the approved train, validation and unseen test paths and SHA-256 values. The validator checks the evaluation mode and source/split integrity; it does not modify the official source rows.
+The focused source acceptance workflow is `.github/workflows/wdc-focused-data-acceptance.yml`. It downloads the official 80pair archive, checks the pinned source hash and ZIP CRC, validates split provenance and unseen membership, and asserts the canonical Offer and identity-only feature contracts. It is a data-integrity check, not a model-scoring run.
 
-### Run the WDC Block K=50 benchmark
+### Run the benchmark workflows
 
-~~~bash
-uv run --no-sync python scripts/run_wdc_block_small.py \
-  --output reports/metrics/wdc_block_small.json \
-  --manifest reports/metrics/wdc_block_small_manifest.json \
-  --report reports/metrics/wdc_block_small.md
-~~~
+- Classical unseen matrix: `.github/workflows/classical-unseen-benchmark.yml`. The completed canonical run is [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515). Do not rerun completed empirical cells merely to obtain another green run.
+- WDC Block candidate generation: `.github/workflows/wdc-block-benchmark.yml`.
+- WDC Products resolution: `.github/workflows/wdc-products-pairwise-resolution.yml`.
+- Transformer model comparison: `.github/workflows/transformer-model-comparison.yml`.
 
-The report and **docs/WDC_BLOCK_EVALUATION_AUDIT.md** explain the derived query-disjoint validation/test assignment and its limitations.
+The commands and report locations for each workstream are described in the detailed evidence documents below. Running the full benchmark workflows may download official data and execute expensive models; the checked-in acceptance artifacts are the reproducibility record for the completed experiments.
 
-### Run the WDC Products Transformer experiment
+## Evidence and repository map
 
-Use the approved manifest and model config:
+| Topic | Implementation or evidence |
+|---|---|
+| Source integrity and split eligibility | `src/product_resolution/download.py`, `src/product_resolution/validation.py`, `config/pairwise_manifest.json`, `docs/PROJECT_EVIDENCE_STATUS.md` |
+| WDC Block candidate generation | `docs/WDC_BLOCK_EVALUATION_AUDIT.md`, `reports/metrics/` |
+| Classical unseen baselines | `docs/CLASSICAL_UNSEEN_RESULTS.md`, `reports/validation/classical_unseen_final_artifact_audit.*` |
+| Transformer model, checkpoint, calibration and resolution | `docs/TRANSFORMER_MODELS.md`, `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` |
+| Retrieval, clustering and observed prices | `src/product_resolution/retrieval/`, `src/product_resolution/pipeline.py`, `src/product_resolution/price_intelligence/` |
+| Release sequencing and integration evidence | `docs/INTEGRATION_SEQUENCE.md`, `docs/PROJECT_EVIDENCE_STATUS.md` |
 
-~~~bash
-uv run --no-sync python scripts/run_pairwise_experiment.py \
-  --manifest config/pairwise_manifest.json \
-  --model-config configs/models/transformer_wdc_80_small.json \
-  --corner-case-percent 80 \
-  --development-size small \
-  --evaluation unseen \
-  --calibration temperature \
-  --seed 42
-~~~
+## Current release status
 
-The CLI verifies the official partitions and checkpoint provenance, uses validation for calibration and decision-policy selection, and scores the unseen test only after the model and policy are frozen. The standalone **scripts/train_transformer_models.py** command is train/validation-only; it does not open test.
+Current integration is `integration/end-to-end-v1` at `fd04f90fbfd78a7714ad521be7bc1195337e996e`. PR #17 has been reviewed and merged into this branch. PR #2 remains open and draft against `main`, which remains at `0eb1532f21bf63e092b3b8befd8193f3527fe5e1`. There has been no merge to `main`.
 
-### Run the classical unseen benchmark
-
-After downloading and validating the official archives:
-
-~~~bash
-uv run --no-sync python scripts/run_classical_benchmarks.py \
-  --evaluation-modes unseen
-~~~
-
-The approved matrix contains exactly nine configurations and seeds 42, 123 and 2026. The workflow shards cells, verifies each cell's source provenance and signed artifact manifest, and publishes the aggregate only when all nine cells are complete and valid. The 18 overlapping seen/half-seen configurations remain excluded.
-
-## Evidence and methodology documents
-
-- [Project evidence status and release checklist](docs/PROJECT_EVIDENCE_STATUS.md)
-- [Integration sequence and PR disposition](docs/INTEGRATION_SEQUENCE.md)
-- [Shared data contract](docs/DATA_CONTRACT.md) and [experiment protocol](docs/EXPERIMENT_PROTOCOL.md)
-- [WDC source partition integrity investigation](docs/WDC_PARTITION_INTEGRITY_INVESTIGATION.md)
-- [WDC Block evaluation audit](docs/WDC_BLOCK_EVALUATION_AUDIT.md) and [benchmark report](docs/WDC_BLOCK_BENCHMARK_REPORT.md)
-- Account 2's separate [WDC Block dense/hybrid protocol](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/research/wdc-block-dense-hybrid-k200/docs/WDC_BLOCK_DENSE_HYBRID_PROTOCOL.md), [K=50 report](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/research/wdc-block-dense-hybrid-k200/reports/metrics/wdc_block_dense_hybrid.md) and [K=200 report](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/research/wdc-block-dense-hybrid-k200/reports/metrics/wdc_block_dense_hybrid_k200.md)
-- [Retrieval methodology](docs/RETRIEVAL_METHODOLOGY.md)
-- [Classical baseline implementation](docs/CLASSICAL_BASELINES.md) and [unseen-run evidence audit](docs/CLASSICAL_UNSEEN_RESULTS.md)
-- [Transformer model comparison](docs/TRANSFORMER_MODEL_COMPARISON.md), [reproducibility record](docs/TRANSFORMER_REPRODUCIBILITY.md) and [unseen pairwise audit](docs/WDC_PRODUCTS_PAIRWISE_UNSEEN_AUDIT.md); Account 4 owns the [Transformer model-layer document](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/fix/transformer-revision-checkpoint-compatibility/docs/TRANSFORMER_MODELS.md)
-- [Calibration methodology](docs/CALIBRATION_METHODOLOGY.md) and [clustering methodology](docs/CLUSTERING_METHODOLOGY.md)
-
-## Project documentation ownership
-
-The integration/release owner maintains `README.md`, `docs/PROJECT_EVIDENCE_STATUS.md` and `docs/INTEGRATION_SEQUENCE.md`. Account 2 owns the WDC Block dense/hybrid protocol and its K=50/K=200 technical reports. Account 3 owns `docs/CLASSICAL_UNSEEN_RESULTS.md`, cell verification and the classical aggregate. Account 4 owns `docs/TRANSFORMER_MODELS.md`, Transformer reproducibility implementation and tests. Project-level documents link to those technical sources rather than rewriting them.
-
-## Data, provenance and scope boundaries
-
-Raw archives, extracted source rows, generated embeddings, indexes, checkpoints, predictions and large run outputs belong under ignored **data/**, **artifacts/** and **reports/** paths and are not committed. Commit source code, tests, small configuration files and reviewable evidence/provenance documents. Retain archive and partition hashes, model/tokenizer revisions, checkpoint hashes, seeds, calibration/threshold settings, code revision and output checksums for each accepted run.
-
-Observed-price summaries describe historical source observations only. They are grouped by explicit currency; no FX conversion, inferred price or live-price claim is made.
-
-The current integration is a research repository. It is **not approved for production deployment or automatic real-world product resolution**. Final release review remains blocked until the empirical acceptance gates in the evidence register are satisfied.
+The nine eligible classical unseen configurations have complete verified evidence. The full 27-cell matrix is not complete because 18 cells are integrity-blocked. WDC Block did not meet its 99.5% validation target. The historical Transformer product-resolution result is negative, and its report/manifest digest discrepancy is excluded from reproducibility-verified acceptance. This repository does not claim a production-ready product matcher or live marketplace pricing.
