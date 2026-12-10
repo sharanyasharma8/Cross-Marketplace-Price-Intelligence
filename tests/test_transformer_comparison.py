@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
+from scripts import run_transformer_model_comparison as comparison_runner
 from torch import nn
 
 from product_resolution.experiments.transformer_comparison import (
@@ -132,6 +134,62 @@ def example(
         else hard_negative,
         metadata=metadata,
     )
+
+
+@pytest.mark.parametrize(
+    "tampered_path",
+    (
+        "checkpoint_metadata.json",
+        "transformer_config.json",
+        "training_config.json",
+        "dataset_provenance.json",
+        "training_history.json",
+        "backbone_config/config.json",
+        "model_state.pt",
+        "tokenizer/special_tokens_map.json",
+        "tokenizer/tokenizer.json",
+        "training_run_summary.json",
+    ),
+)
+def test_distilbert_comparison_reuse_requires_pinned_original_file_hashes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tampered_path: str,
+) -> None:
+    source_dir = tmp_path / "pairwise_scorer"
+    expected_files = {
+        relative_path: hashlib.sha256(f"verified:{relative_path}".encode()).hexdigest()
+        for relative_path in comparison_runner.LEGACY_WDC_CHECKPOINT_FILE_SHA256["pairwise_scorer"]
+    }
+    for relative_path in expected_files:
+        path = source_dir / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(f"verified:{relative_path}".encode())
+    summary_path = source_dir.parent / "training_run_summary.json"
+    summary_path.write_bytes(b"verified historical summary")
+    expected_summary_hash = hashlib.sha256(summary_path.read_bytes()).hexdigest()
+
+    monkeypatch.setattr(
+        comparison_runner,
+        "LEGACY_WDC_CHECKPOINT_FILE_SHA256",
+        {"pairwise_scorer": expected_files},
+    )
+    monkeypatch.setattr(
+        comparison_runner,
+        "LEGACY_WDC_TRAINING_SUMMARY_SHA256",
+        expected_summary_hash,
+    )
+
+    verified = comparison_runner._verify_distilbert_legacy_file_hashes(source_dir)
+    assert verified["../training_run_summary.json"] == expected_summary_hash
+    assert {
+        name: value for name, value in verified.items() if not name.startswith("../")
+    } == expected_files
+
+    tampered_file = summary_path if tampered_path == "training_run_summary.json" else source_dir / tampered_path
+    tampered_file.write_bytes(b"modified after provenance verification")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        comparison_runner._verify_distilbert_legacy_file_hashes(source_dir)
 
 
 def test_shared_scorer_runs_on_local_roberta_backbone() -> None:
