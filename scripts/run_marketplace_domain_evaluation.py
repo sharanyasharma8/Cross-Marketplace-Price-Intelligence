@@ -459,7 +459,6 @@ def _fit(args: argparse.Namespace) -> None:
     validation_results["validation_champion"] = champion
     frozen["policies_frozen"] = True
     frozen["test_labels_loaded"] = False
-    save_json(policy_path, frozen)
     save_json(
         registry_path,
         {
@@ -469,6 +468,8 @@ def _fit(args: argparse.Namespace) -> None:
             "transformer_training_requested": args.train_transformers,
         },
     )
+    frozen["model_registry_sha256"] = sha256_file(registry_path)
+    save_json(policy_path, frozen)
     save_json(report_path, validation_results)
     print(
         json.dumps(
@@ -523,6 +524,25 @@ def _test(args: argparse.Namespace) -> None:
     frozen = json.loads(policy_path.read_text(encoding="utf-8"))
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
 
+    # Verify all frozen files before the single-use test marker is created.
+    from product_resolution.marketplace_eval.models import artifact_sha256
+
+    if frozen.get("model_registry_sha256") != sha256_file(registry_path):
+        raise ValueError("Model registry changed after validation policies were frozen.")
+    for model_entry in registry.get("models", []):
+        artifact_path = model_entry.get("artifact_path")
+        if model_entry.get("kind") != "tfidf":
+            observed_hash = artifact_sha256(artifact_path)
+            if observed_hash is None or observed_hash != model_entry.get("artifact_sha256"):
+                raise ValueError(
+                    f"Model artifact hash mismatch for {model_entry.get('model')!r}."
+                )
+    for policy_entry in frozen.get("policies", {}).values():
+        if sha256_file(policy_entry["calibrator_path"]) != policy_entry["calibrator_sha256"]:
+            raise ValueError("A validation-fitted calibrator changed after policy freeze.")
+        if sha256_file(policy_entry["policy_path"]) != policy_entry["policy_sha256"]:
+            raise ValueError("A validation decision policy changed after policy freeze.")
+
     # Label-blind verification must pass before the single-use test marker is created.
     offers_unlabelled = load_jsonl(args.input, include_labels_for_domains=set())
     split = assign_domain_splits(offers_unlabelled, seed=int(lock["split_seed"]))
@@ -553,11 +573,33 @@ def _test(args: argparse.Namespace) -> None:
     if any(offer.product_entity_id is None for offer in test_offers):
         raise ValueError("Held-out evaluation labels are missing from the locked test population.")
 
-    started = time.perf_counter()
+    candidate_started = time.perf_counter()
     test_candidates = retrieve_cross_domain_candidates(
         test_offers,
         depth=int(lock["candidate_depth"]),
     )
+    candidate_runtime = time.perf_counter() - candidate_started
+    candidate_path = output / "candidate_retrieval_results.json"
+    save_json(
+        candidate_path,
+        {
+            "depth": int(lock["candidate_depth"]),
+            "candidate_population": [
+                {
+                    "query_id": row.query_id,
+                    "candidate_id": row.candidate_id,
+                    "retrieval_score": row.retrieval_score,
+                    "query_domain": row.query_domain,
+                    "candidate_domain": row.candidate_domain,
+                }
+                for row in test_candidates
+            ],
+            "candidate_pair_count": len(test_candidates),
+            "retrieval_runtime_seconds": candidate_runtime,
+            "labels_opened": False,
+        },
+    )
+    started = time.perf_counter()
     outputs = []
     champion_name = str(frozen["validation_champion"]["model"])
     for entry in registry["models"]:
@@ -602,13 +644,33 @@ def _test(args: argparse.Namespace) -> None:
         "test_offer_count": len(test_offers),
         "test_domain_count": len(test_domains),
         "test_domains": sorted(test_domains),
+        "test_source_record_hash_coverage": lock["test_source_record_hash_coverage"],
+        "marketplace_identity": {
+            "offers_with_explicit_marketplace_id": sum(
+                offer.marketplace_id is not None for offer in test_offers
+            ),
+            "offer_coverage": sum(
+                offer.marketplace_id is not None for offer in test_offers
+            ) / len(test_offers),
+            "distinct_explicit_marketplace_ids": len(
+                {offer.marketplace_id for offer in test_offers if offer.marketplace_id}
+            ),
+            "platform_generalisation_estimable": (
+                len({offer.marketplace_id for offer in test_offers if offer.marketplace_id}) >= 3
+                and all(offer.marketplace_id is not None for offer in test_offers)
+            ),
+        },
+        "candidate_retrieval": {
+            "result_path": str(candidate_path),
+            "result_sha256": sha256_file(candidate_path),
+            "candidate_pair_count": len(test_candidates),
+            "retrieval_runtime_seconds": candidate_runtime,
+            "depth_selected_on": "validation_only",
+        },
         "validation_champion": frozen["validation_champion"],
         "scientific_decision": decision,
         "models": outputs,
-        "test_runtime_seconds": time.perf_counter() - started,
-        "independent_marketplace_identity_present": all(
-            offer.marketplace_id is not None for offer in test_offers
-        ),
+        "test_scoring_runtime_seconds": time.perf_counter() - started,
         "claim_boundary": (
             "A domain-held-out result measures generalisation to unseen hostnames. It does not "
             "establish generalisation to unseen marketplace platforms unless explicit marketplace "
@@ -631,6 +693,9 @@ def _test(args: argparse.Namespace) -> None:
         "frozen_validation_policies_sha256": sha256_file(policy_path),
         "model_registry_sha256": sha256_file(registry_path),
         "input_sha256": sha256_file(args.input),
+        "candidate_retrieval_path": str(candidate_path),
+        "candidate_retrieval_sha256": sha256_file(candidate_path),
+        "test_source_record_sha256": lock["test_source_record_sha256"],
         "test_report_sha256": sha256_file(report_path),
         "code_sha256": {
             path.name: sha256_file(path) for path in code_files if path.is_file()
