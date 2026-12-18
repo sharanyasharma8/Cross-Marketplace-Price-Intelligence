@@ -159,7 +159,7 @@ rechecked if the upstream archive changes.
 
 ## Entity visibility versus offer leakage
 
-The WDC evaluation modes describe **product-entity membership**, not permission to reuse
+The WDC evaluation modes describe product-entity membership, not permission to reuse
 the same offer in different partitions:
 
 - `seen`: every test product entity is represented in train or validation.

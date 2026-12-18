@@ -1,6 +1,6 @@
 # Classical pairwise matching baselines
 
-This workstream provides fixed exact-match rules, TF-IDF plus logistic regression, a structured Random Forest, and a structured XGBoost classifier for the official WDC Products **pair-wise** task. Inputs are loaded through the shared `PairwiseExample` schema and the canonical WDC partition loader; this runner does not regenerate or reshuffle benchmark partitions.
+This workstream provides fixed exact-match rules, TF-IDF plus logistic regression, a structured Random Forest, and a structured XGBoost classifier for the official WDC Products pair-wise task. Inputs are loaded through the shared `PairwiseExample` schema and the canonical WDC partition loader; this runner does not regenerate or reshuffle benchmark partitions.
 
 ## Official benchmark matrix
 
@@ -28,15 +28,15 @@ The exact rules, TF-IDF vectorizers, and structured Magellan-style feature build
 
 The following fields are excluded from all predictive feature representations: offer IDs, pair IDs, pair labels, cluster/product entity IDs, source fields, source-file metadata, split/evaluation metadata, hard-negative flags, prices and currency, category/product type, and separately supplied model-number/specification/attribute fields. IDs and entity IDs are used only by the shared partition checks and audit outputs; labels are used only as targets and metrics. Hard-negative flags are used only for post-evaluation negative diagnostics.
 
-TF-IDF vocabularies and IDF statistics are fitted on **training offers only**. Validation and test records are transformed using those frozen vectorizers. Structured feature construction is deterministic and stateless and consumes only the three permitted identity strings. Model-number and numeric-specification signals are derived by parsing title/description text, never from separate metadata columns.
+TF-IDF vocabularies and IDF statistics are fitted on training offers only. Validation and test records are transformed using those frozen vectorizers. Structured feature construction is deterministic and stateless and consumes only the three permitted identity strings. Model-number and numeric-specification signals are derived by parsing title/description text, never from separate metadata columns.
 
 ## Model fitting and selection
 
-- **Exact rules:** normalized brand equality, model-number equality, title equality, and combined brand/title equality. Rules are fixed in advance and have no learned threshold.
-- **Word-only TF-IDF + logistic regression:** one word analyzer (default unigrams/bigrams) per identity field; pair features are field-wise cosine similarities. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
-- **Character-only TF-IDF + logistic regression:** an independent character analyzer (default 3–5 grams) per identity field; it does not share a vocabulary with the word model. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
-- **Random Forest:** deterministic structured pair features and the configured tree candidate set. `class_weight=balanced_subsample` is the default.
-- **XGBoost:** same identity-only structured features; `scale_pos_weight` is calculated as negative/positive counts from the training labels only. CPU training uses one thread to reduce nondeterminism. Early stopping and candidate selection use validation only.
+- Exact rules: normalized brand equality, model-number equality, title equality, and combined brand/title equality. Rules are fixed in advance and have no learned threshold.
+- Word-only TF-IDF + logistic regression: one word analyzer (default unigrams/bigrams) per identity field; pair features are field-wise cosine similarities. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
+- Character-only TF-IDF + logistic regression: an independent character analyzer (default 3–5 grams) per identity field; it does not share a vocabulary with the word model. Vocabulary and IDF are fit on training offers only. Candidate `C` and threshold are selected on validation.
+- Random Forest: deterministic structured pair features and the configured tree candidate set. `class_weight=balanced_subsample` is the default.
+- XGBoost: same identity-only structured features; `scale_pos_weight` is calculated as negative/positive counts from the training labels only. CPU training uses one thread to reduce nondeterminism. Early stopping and candidate selection use validation only.
 
 The learned models select their decision threshold by maximizing positive-class F1 on validation. Equal-F1 thresholds are resolved in favour of the higher threshold. The test split is not passed to vectorizer fitting, candidate search, early stopping or threshold selection. The runner fits every configured model/seed first; only after every model's parameters and thresholds are fixed does it compute test predictions and metrics.
 
@@ -102,7 +102,7 @@ Each of the nine approved unseen cell directories also contains its dataset prov
 
 ## Metric definitions and denominators
 
-All classification metrics treat **match (label 1)** as the positive class.
+All classification metrics treat match (label 1) as the positive class.
 
 | Metric | Definition | Denominator / interpretation |
 |---|---|---|

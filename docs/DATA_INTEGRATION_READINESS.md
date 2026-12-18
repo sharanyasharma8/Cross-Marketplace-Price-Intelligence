@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Data foundation acceptance: passed for the approved unseen configuration.** The source-level investigation and focused acceptance evidence support integrating the data foundation into `integration/end-to-end-v1`, subject to keeping the upstream-invalid configurations blocked.
+Data foundation acceptance: passed for the approved unseen configuration. The source-level investigation and focused acceptance evidence support integrating the data foundation into `integration/end-to-end-v1`, subject to keeping the upstream-invalid configurations blocked.
 
 This report does not approve model performance, model training, test scoring, or the use of the blocked configurations. No records were modified and no validator was weakened.
 
@@ -12,18 +12,18 @@ This report does not approve model performance, model training, test scoring, or
 |---|---|---|
 | Source-level investigation revision | `3538db4142fac2c71fcfabb170b5330c766ee375` | 27/27 configurations investigated; source attribution complete |
 | Focused acceptance checkout | `1bfae02c786363b5953c935f5250eb70eacefa9a` | Clean GitHub Actions checkout; 80pair / small / unseen accepted |
-| Focused acceptance workflow | [Run #1 / 48150769037](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037) | Passed; all steps succeeded |
-| Focused acceptance artifact | [Artifact 16210342454](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037/artifacts/16210342454) | Three report files only; ZIP SHA-256 `6c408298a402f4f6edadbed0cd7605eb0fc1a5775a4dcea161025473f86eb22d` |
-| Full source investigation | [Run #40 / 48144220917](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917) | 27/27 profiled; investigation and artifact upload passed; matrix correctly identified 18 integrity failures |
-| Investigation evidence artifact | [Artifact 16207807777](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917/artifacts/16207807777) | 58 JSON/Markdown files; 21,342,847 bytes; ZIP SHA-256 `ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc` |
-| CI on focused-acceptance commit | [CI run #537 / 48150769021](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769021) | Passed on Python 3.11 and 3.12; 153 tests per version |
-| CI on investigation revision | [CI run #515 / 48144220955](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220955) | Passed on Python 3.11 and 3.12; 153 tests per version |
+| Focused acceptance workflow | Run #1 / 48150769037 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037) | Passed; all steps succeeded |
+| Focused acceptance artifact | Artifact 16210342454 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769037/artifacts/16210342454) | Three report files only; ZIP SHA-256 `6c408298a402f4f6edadbed0cd7605eb0fc1a5775a4dcea161025473f86eb22d` |
+| Full source investigation | Run #40 / 48144220917 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917) | 27/27 profiled; investigation and artifact upload passed; matrix correctly identified 18 integrity failures |
+| Investigation evidence artifact | Artifact 16207807777 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220917/artifacts/16207807777) | 58 JSON/Markdown files; 21,342,847 bytes; ZIP SHA-256 `ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc` |
+| CI on focused-acceptance commit | CI run #537 / 48150769021 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48150769021) | Passed on Python 3.11 and 3.12; 153 tests per version |
+| CI on investigation revision | CI run #515 / 48144220955 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48144220955) | Passed on Python 3.11 and 3.12; 153 tests per version |
 
 The focused acceptance was run in a fresh Actions checkout of `1bfae02c786363b5953c935f5250eb70eacefa9a`. It is the exact code revision tested by workflow run `48150769037`; this report was added after that acceptance run. CI run `48150769021` also ran on that same revision. The earlier source investigation and CI runs are anchored to `3538db4142fac2c71fcfabb170b5330c766ee375`.
 
 ## Environment and reproduction
 
-The focused workflow used `ubuntu-latest`, CPython **3.11.18**, `actions/checkout@v4`, `astral-sh/setup-uv@v5`, and the repository's locked dependency set.
+The focused workflow used `ubuntu-latest`, CPython 3.11.18, `actions/checkout@v4`, `astral-sh/setup-uv@v5`, and the repository's locked dependency set.
 
 Commands executed:
 
@@ -48,7 +48,7 @@ A post-profile assertion step independently loaded all three typed partitions, r
 
 ### Focused acceptance result: 80pair / small / unseen
 
-**Result: PASS**
+Result: PASS
 
 | Check | Measured result |
 |---|---|
@@ -81,8 +81,8 @@ The acceptance assertion verified the canonical `Offer` field contract: `offer_i
 
 On commit `1bfae02c786363b5953c935f5250eb70eacefa9a`, run `48150769021` passed both matrix jobs:
 
-- Python 3.11.18: Ruff lint, Ruff format check (85 files), strict mypy (47 source files), **153 tests passed**.
-- Python 3.12.16: Ruff lint, Ruff format check (85 files), strict mypy (47 source files), **153 tests passed**.
+- Python 3.11.18: Ruff lint, Ruff format check (85 files), strict mypy (47 source files), 153 tests passed.
+- Python 3.12.16: Ruff lint, Ruff format check (85 files), strict mypy (47 source files), 153 tests passed.
 
 The full-matrix workflow's top-level conclusion is a failure by design when the quality runner detects invalid source partitions. It profiled all 27 cells, wrote the reports, then returned non-zero because 18 configurations violate the split contract. The separate raw-source investigation step and report artifact upload both succeeded. This status must not be misrepresented as a lint, typing, download, loader, or test-suite regression.
 
@@ -90,7 +90,7 @@ The full-matrix workflow's top-level conclusion is a failure by design when the 
 
 The 27 configurations are the Cartesian product of archive family (20pair, 50pair, 80pair), development size (small, medium, large), and evaluation mode (seen, half-seen, unseen).
 
-**Eligible for empirical evaluation: all nine unseen configurations.**
+Eligible for empirical evaluation: all nine unseen configurations.
 
 | Archive | Eligible development sizes |
 |---|---|
@@ -98,7 +98,7 @@ The 27 configurations are the Cartesian product of archive family (20pair, 50pai
 | 50pair | small, medium, large |
 | 80pair | small, medium, large |
 
-**Blocked: all eighteen seen and half-seen configurations.**
+Blocked: all eighteen seen and half-seen configurations.
 
 | Archive | Blocked development sizes |
 |---|---|
@@ -116,13 +116,13 @@ The validation distinguishes product-entity membership from offer/pair split iso
 
 The 18 failures are already present in the original JSON members in the acquired archives. The investigation found no archive/member selection errors, no source-to-loader identifier mismatches, no source pair-ID construction mismatches, and no local partition-hash mismatches. The source report retains 29,169 distinct affected raw source rows as evidence.
 
-**Do not delete, filter, reassign, regenerate, or rewrite official records to force a pass. Do not loosen the validator.** The blocked cells stay blocked unless an authoritative corrected release or source explanation resolves the conflict.
+Do not delete, filter, reassign, regenerate, or rewrite official records to force a pass. Do not loosen the validator. The blocked cells stay blocked unless an authoritative corrected release or source explanation resolves the conflict.
 
 ## Archive provenance versus publisher authentication
 
 The archive SHA-256 values above, and those in the source investigation, are the digests of the bytes retrieved and recorded in the local downloader manifest. The manifest confirms the configured source URL, retrieval timestamp, byte size, local digest, and local integrity marker. ZIP CRC verifies internal member consistency.
 
-WDC does not publish signed upstream archive checksums in the evidence reviewed. Therefore these checks establish reproducible local byte provenance and archive/member integrity; they do **not** authenticate the bytes against a publisher-signed checksum. An authoritative upstream checksum or corrected source release remains an external dependency for resolving the blocked configurations.
+WDC does not publish signed upstream archive checksums in the evidence reviewed. Therefore these checks establish reproducible local byte provenance and archive/member integrity; they do not authenticate the bytes against a publisher-signed checksum. An authoritative upstream checksum or corrected source release remains an external dependency for resolving the blocked configurations.
 
 ## Shared-contract compatibility
 
@@ -139,7 +139,7 @@ No breaking change to shared schemas or loader interfaces was identified. PR #8 
 
 ## Integration risks and required order
 
-1. **Integrate PR #7 into `integration/end-to-end-v1` first**, after review. Keep the 18 invalid configurations explicitly blocked and preserve the focused acceptance workflow and investigation report.
+1. Integrate PR #7 into `integration/end-to-end-v1` first, after review. Keep the 18 invalid configurations explicitly blocked and preserve the focused acceptance workflow and investigation report.
 2. Update PR #8's branch against the integration head containing PR #7. Resolve any ordinary documentation/workflow context conflicts without changing Account 2 retrieval modules solely to accommodate data-loader hardening.
 3. Re-run PR #8 CI and its WDC Block / pairwise retrieval validations on the integrated base. Its existing WDC Block benchmark artifact is separate from, and does not clear, the WDC Products seen/half-seen split failures.
 4. Allow downstream classical/Transformer integration only against approved data configurations and their own independent checks. Do not present the data acceptance result as model-performance evidence.

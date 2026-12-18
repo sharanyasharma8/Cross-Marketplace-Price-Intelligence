@@ -1,11 +1,11 @@
 # Classical WDC Products benchmark — final unseen results and independent evidence
 
-**Status: final nine-cell unseen evidence independently verified.** The canonical workflow completed all nine eligible unseen cells and the final `--require-complete` aggregation. This report is built from the generated aggregate artifact, then extended with an independently recomputed per-seed appendix and artifact-level verification.
+Status: final nine-cell unseen evidence independently verified. The canonical workflow completed all nine eligible unseen cells and the final `--require-complete` aggregation. This report is built from the generated aggregate artifact, then extended with an independently recomputed per-seed appendix and artifact-level verification.
 
-- Canonical workflow: [run 48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — completed successfully.
-- Final aggregate artifact: [16307568445](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+- Canonical workflow: run 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — completed successfully.
+- Final aggregate artifact: 16307568445 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 - Aggregate job: `148479811211` — successful.
-- Selected configurations completed: **9 / 9**. This is an evaluation-mode subset; the complete 27-cell matrix remains incomplete.
+- Selected configurations completed: 9 / 9. This is an evaluation-mode subset; the complete 27-cell matrix remains incomplete.
 - Independent audit record: [`reports/validation/classical_unseen_final_artifact_audit.json`](../reports/validation/classical_unseen_final_artifact_audit.json).
 
 ## Executive interpretation
@@ -14,27 +14,27 @@ The learned tree baselines (Magellan-style Random Forest and XGBoost) generally 
 
 The deterministic exact-match rules are narrow fallbacks, not broad matchers: exact title and exact brand-plus-title return no positive predictions in these test splits; brand-only and model-number matching have low recall. In particular, model-number matching has useful precision on some cases but still misses most positive pairs.
 
-These results support offline baseline comparison and error analysis only. They **do not establish production-safe automatic entity matching**, safe automated merge decisions, or generalization beyond the WDC Products unseen benchmark. Keep human review, calibrated operating constraints, blocking/candidate-generation safeguards and a separately validated decision policy in any practical downstream system.
+These results support offline baseline comparison and error analysis only. They do not establish production-safe automatic entity matching, safe automated merge decisions, or generalization beyond the WDC Products unseen benchmark. Keep human review, calibrated operating constraints, blocking/candidate-generation safeguards and a separately validated decision policy in any practical downstream system.
 
 ## Acceptance and independent audit
 
 All nine downloaded cell ZIPs were independently checked against the GitHub Actions artifact IDs, names, published sizes and SHA-256 digests; ZIP CRC; duplicate member names; safe archive paths; exact file manifest; each file's byte size and SHA-256; strict JSON parsing; canonical manifest SHA-256 self-digest; cell and archive identity; source partition path/hash/row-count provenance; feature allow-list; three seeds; four models; four rules; checkpoints; all 16 prediction bundles; validation-selected threshold reuse; threshold/prediction consistency; recomputed confusion matrices, supports, denominators, precision, recall, F1, average precision, ROC-AUC, FPR/FNR; and seed summary means/sample SDs.
 
-The manifest's `artifact_signature` is treated solely as a **canonical SHA-256 self-digest**, not a cryptographic signature. The detailed audit JSON retains each cell's artifact ID, name, byte size, SHA-256, partition references, population digest and all per-seed metrics.
+The manifest's `artifact_signature` is treated solely as a canonical SHA-256 self-digest, not a cryptographic signature. The detailed audit JSON retains each cell's artifact ID, name, byte size, SHA-256, partition references, population digest and all per-seed metrics.
 
 ### Canonical cell artifact inventory
 
 | Cell | Artifact ID | ZIP size (bytes) | SHA-256 |
 |---|---:|---:|---|
-| 20_large_unseen | [16292867942](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` |
-| 20_medium_unseen | [16283319000](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` |
-| 20_small_unseen | [16284015614](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` |
-| 50_large_unseen | [16304121793](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` |
-| 50_medium_unseen | [16291804230](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` |
-| 50_small_unseen | [16289254282](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` |
-| 80_large_unseen | [16309785189](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` |
-| 80_medium_unseen | [16303595902](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` |
-| 80_small_unseen | [16299090953](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` |
+| 20_large_unseen | 16292867942 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` |
+| 20_medium_unseen | 16283319000 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` |
+| 20_small_unseen | 16284015614 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` |
+| 50_large_unseen | 16304121793 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` |
+| 50_medium_unseen | 16291804230 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` |
+| 50_small_unseen | 16289254282 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` |
+| 80_large_unseen | 16309785189 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` |
+| 80_medium_unseen | 16303595902 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` |
+| 80_small_unseen | 16299090953 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` |
 
 ### Aggregate artifact integrity
 
@@ -178,13 +178,13 @@ The following values are read from the generated model-level aggregate JSON outp
 
 ## Official source archives and provenance limitation
 
-The official [WDC Products benchmark download page](https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html) links the pairwise archive ZIPs at the following Mannheim URLs:
+The official WDC Products benchmark download page (Link: Link: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html) links the pairwise archive ZIPs at the following Mannheim URLs:
 
-- [20pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip)
-- [50pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip)
-- [80pair.zip](https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip)
+- 20pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip)
+- 50pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip)
+- 80pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip)
 
-I attempted a direct byte download of the official 20pair archive in this environment; the retrieval failed before source bytes were available. Therefore the three original WDC archive ZIPs were **not** independently re-downloaded and rehashed in this closeout. Their recorded SHA-256 hashes, sizes and archive identity agree with the independently inspected PR #7 source-integrity artifact and with every relevant cell artifact. This is cross-artifact provenance agreement, not a second publisher-byte verification. The official download page does not publish upstream archive checksums.
+I attempted a direct byte download of the official 20pair archive in this environment; the retrieval failed before source bytes were available. Therefore the three original WDC archive ZIPs were not independently re-downloaded and rehashed in this closeout. Their recorded SHA-256 hashes, sizes and archive identity agree with the independently inspected PR #7 source-integrity artifact and with every relevant cell artifact. This is cross-artifact provenance agreement, not a second publisher-byte verification. The official download page does not publish upstream archive checksums.
 
 The independent partition reference is workflow run `48144220917`, source revision `3538db4142fac2c71fcfabb170b5330c766ee375`, artifact `16207807777` (`wdc-pairwise-investigation-40`), size `21,342,847` bytes, SHA-256 `ae7aa744894768a31c1123e071694f3ce756233bcd390ee60d203fb3070237bc` (ZIP CRC passed). Its nine unseen partition records match the cell artifacts' exact source paths, row counts and SHA-256 digests. The same source investigation identifies 18 seen/half-seen configurations as integrity-blocked due offer/pair overlap; they remain unscored and unmodified.
 
@@ -202,13 +202,13 @@ The independent partition reference is workflow run `48144220917`, source revisi
 
 ## Baseline usefulness and operational recommendation
 
-- **Word-only TF-IDF + Logistic Regression:** retain as the fastest, transparent lexical reference and a sensible first-pass comparator. It is not a safe automatic matcher: its test precision and hard-negative false-positive burden make thresholded matches unsuitable as unattended merge decisions.
-- **Character-only TF-IDF + Logistic Regression:** retain as a complementary text baseline for token spelling, formatting and character-level variants. Its stronger lexical discrimination comes with higher inference cost than word-only TF-IDF, and its errors still require review.
-- **Magellan-style Random Forest:** useful as an offline structured-feature benchmark and potential second-stage rescoring candidate where latency is less constrained. Its higher discrimination than TF-IDF is offset by substantially heavier fitting and inference and by residual false positives/false negatives.
-- **XGBoost:** useful as an offline comparison and diagnostic model for nonlinear interactions in the approved identity-derived features. It is not established as a universal winner; any small metric edge is descriptive across three seeds and paired shared test sets, not a significance result.
-- **Exact-match rules:** preserve as narrow deterministic fallbacks only. Exact title and brand-plus-title are too restrictive on these unseen pairs; brand and model-number rules show limited recall despite some useful precision. They should not be used alone as broad entity-resolution policies.
+- Word-only TF-IDF + Logistic Regression: retain as the fastest, transparent lexical reference and a sensible first-pass comparator. It is not a safe automatic matcher: its test precision and hard-negative false-positive burden make thresholded matches unsuitable as unattended merge decisions.
+- Character-only TF-IDF + Logistic Regression: retain as a complementary text baseline for token spelling, formatting and character-level variants. Its stronger lexical discrimination comes with higher inference cost than word-only TF-IDF, and its errors still require review.
+- Magellan-style Random Forest: useful as an offline structured-feature benchmark and potential second-stage rescoring candidate where latency is less constrained. Its higher discrimination than TF-IDF is offset by substantially heavier fitting and inference and by residual false positives/false negatives.
+- XGBoost: useful as an offline comparison and diagnostic model for nonlinear interactions in the approved identity-derived features. It is not established as a universal winner; any small metric edge is descriptive across three seeds and paired shared test sets, not a significance result.
+- Exact-match rules: preserve as narrow deterministic fallbacks only. Exact title and brand-plus-title are too restrictive on these unseen pairs; brand and model-number rules show limited recall despite some useful precision. They should not be used alone as broad entity-resolution policies.
 
-**Recommendation:** keep the text models as reproducible fast baselines, use the tree models only for offline comparison or controlled candidate rescoring, and retain human review plus separately validated decision policies for any downstream action. Do not promote any model to automatic matching or automatic entity merge.
+Recommendation: keep the text models as reproducible fast baselines, use the tree models only for offline comparison or controlled candidate rescoring, and retain human review plus separately validated decision policies for any downstream action. Do not promote any model to automatic matching or automatic entity merge.
 
 ## Generated nine-cell report
 
@@ -964,7 +964,7 @@ False positives are ordered by highest predicted match score; false negatives by
 | 80_medium_unseen | character_tfidf | 2026 | false_positive | 33045941#94791347 | 0.9551 | different_capacities_or_quantities | yes |  / Tissot T111.417.37.441.06 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |  / Tissot T111.417.37.441.04 T-Race Cycling Chrono… / The Tissot T-Race Cycling celebrates our passio… |
 | 80_medium_unseen | character_tfidf | 2026 | false_negative | 18178431#32252152 | 0.2029 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
 | 80_medium_unseen | character_tfidf | 2026 | false_negative | 320211#44579234 | 0.2173 | missing_brand | no |  / G04Ti Metal Disc Brake Pads / Shimano G04Ti Metal Disc Brake Pads deliver sup… | SHIMANO / Shimano Plaquettes De Frein Mtal G04TI / Rf. :Y8LW98010Description |
-| 80_medium_unseen | magellan_random_forest | 42 | false_positive | 37931146#17954127 | 0.8654 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-OR-GG 30'' High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-BK-GG 30 High Backless Black Metal … /  |
+| 80_medium_unseen | magellan_random_forest | 42 | false_positive | 37931146#17954127 | 0.8654 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-OR-GG 30 High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-BK-GG 30 High Backless Black Metal … /  |
 | 80_medium_unseen | magellan_random_forest | 42 | false_positive | 4895903#53397183 | 0.8546 | different_capacities_or_quantities | yes |  / Butcher GRID 2Bliss Ready 29-inch / The latest generation of the World-Cup-proven i… |  / Butcher BLCK DMND 2Bliss Ready / The latest generation of the World-Cup-proven i… |
 | 80_medium_unseen | magellan_random_forest | 42 | false_negative | 13951675#12673715 | 0.0016 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
 | 80_medium_unseen | magellan_random_forest | 42 | false_negative | 18178431#32252152 | 0.0254 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
@@ -993,7 +993,7 @@ False positives are ordered by highest predicted match score; false negatives by
 | 80_medium_unseen | xgboost | 42 | false_negative | 18178431#32252152 | 0.0140 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
 | 80_medium_unseen | xgboost | 42 | false_negative | 13951675#12673715 | 0.0235 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
 | 80_medium_unseen | xgboost | 123 | false_positive | 10816#7472344 | 0.9622 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
-| 80_medium_unseen | xgboost | 123 | false_positive | 82364086#41505583 | 0.9559 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-YL-GG 30'' High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-SIL-GG 30 High Backless Silver Meta… /  |
+| 80_medium_unseen | xgboost | 123 | false_positive | 82364086#41505583 | 0.9559 | different_capacities_or_quantities | yes |  / Flash Furniture CH-31320-30-YL-GG 30 High Bac… / The clean lines and simple design of this squar… |  / CH-31320-30-SIL-GG 30 High Backless Silver Meta… /  |
 | 80_medium_unseen | xgboost | 123 | false_negative | 18178431#32252152 | 0.0167 | abbreviation_or_formatting_difference | no | Ray Ban / Ray Ban Sunglasses RB3589 90548G / Gold Top / Black metal frame, Grey Gradient Dar… | Luxottica / Gold Top on Black / Grey Gradient Dark Grey / 55 / Have fun with bold colors and unmissable rims i… |
 | 80_medium_unseen | xgboost | 123 | false_negative | 13951675#12673715 | 0.0175 | missing_brand | no |  / 2MP Dark Fighter X PTZ Dome 36 X Optical Zoom /  | Hikvision / Speed Dome IP Hikvision DS-2DF8236IX-AEL 2MP Ul… / Produs disponibil in stoc furnizor, livrare 2-3… |
 | 80_medium_unseen | xgboost | 2026 | false_positive | 10816#7472344 | 0.9730 | different_product_variants_or_wording | yes |  / Charge Controller BlueSolar DUO PWM 24V-20A / Victron Charge Controller BlueSolar DUO 24V/20A… |  / BlueSolar PWM-Pro Charge Controller 12/24V-20A /  |
