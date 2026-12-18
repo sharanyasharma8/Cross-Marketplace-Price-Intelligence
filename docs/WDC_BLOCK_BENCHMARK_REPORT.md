@@ -42,7 +42,7 @@ The source validation and test partitions share 13 left-side query IDs. The runn
 | Derived validation | 206 | 326 | 131 | 195 |
 | Derived test | 993 | 4,469 | 497 | 3,972 |
 
-Thus, 31 rows (3 positive, 28 negative) are removed from source test and ten rows (2 positive, 8 negative) from source validation. The reported test pair-completeness denominator is 497 positive labelled pairs, not all 500 positives in source test. The exact IDs, per-ID assignment order, overlapping pair audit and interpretation are in WDC_BLOCK_EVALUATION_AUDIT.md (Link: WDC_BLOCK_EVALUATION_AUDIT.md).
+Thus, 31 rows (3 positive, 28 negative) are removed from source test and ten rows (2 positive, 8 negative) from source validation. The reported test pair-completeness denominator is 497 positive labelled pairs, not all 500 positives in source test. The exact IDs, per-ID assignment order, overlapping pair audit and interpretation are in WDC_BLOCK_EVALUATION_AUDIT.md (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/main/docs/WDC_BLOCK_EVALUATION_AUDIT.md).
 
 Claim boundary: “official WDC Block source archive” is accurate. The reported test values must be called results on the derived query-disjoint population from that source test partition, not results on the complete official test partition.
 

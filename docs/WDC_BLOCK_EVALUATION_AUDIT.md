@@ -134,7 +134,7 @@ This alternative has a smaller validation population and therefore less validati
 - The existing scores must be reported as derived-population results. The configured 99.5% validation target remains unmet.
 - No model, algorithm, candidate K or test score was changed or retuned during this audit.
 
-See WDC_BLOCK_BENCHMARK_REPORT.md (Link: WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected result tables and metric interpretation.
+See WDC_BLOCK_BENCHMARK_REPORT.md (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/main/docs/WDC_BLOCK_BENCHMARK_REPORT.md) for the corrected result tables and metric interpretation.
 
 
 ## 8. Feature-manifest discrepancy and corrected rerun
