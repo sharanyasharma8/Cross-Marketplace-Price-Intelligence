@@ -1,6 +1,6 @@
 # WDC Block small — corrected benchmark report
 
-**Evaluation status:** completed once; the current test metrics apply to a deterministic, query-disjoint **derived evaluation population** from the official source test partition. They are not results on the complete, untouched official test partition.
+Evaluation status: completed once; the current test metrics apply to a deterministic, query-disjoint derived evaluation population from the official source test partition. They are not results on the complete, untouched official test partition.
 
 This is a reporting correction based on the archived outputs from the completed benchmark. It does not rerun retrieval, rescore test queries, change K, or select a different model.
 
@@ -8,13 +8,13 @@ This is a reporting correction based on the archived outputs from the completed 
 
 - Dataset: WDC Block small
 - Source archive: wdcproducts80cc20rnd050un_block_s_train_s.zip
-- Canonical source: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
+- Canonical source: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Archive bytes: 2,239,301
 - Archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`
-- Latest corrected-feature benchmark Actions run: [48153629785](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
-- Latest evidence artifact: [wdc-block-small-retrieval-evidence, artifact 16211494120](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
+- Latest corrected-feature benchmark Actions run: 48153629785 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
+- Latest evidence artifact: wdc-block-small-retrieval-evidence, artifact 16211494120 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
 - Corrected benchmark source commit: `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`
-- Historical initial run: [48146543579](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is retained as historical evidence
+- Historical initial run: 48146543579 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is retained as historical evidence
 - Environment recorded in manifest: Python 3.12.16, pandas 3.1.2, Linux x86_64
 
 All five CSV members passed ZIP CRC verification. Per-member byte sizes, SHA-256 hashes, CRC32 values, column names, inferred dtypes, null counts and pair label counts are in the evidence artifact.
@@ -42,13 +42,13 @@ The source validation and test partitions share 13 left-side query IDs. The runn
 | Derived validation | 206 | 326 | 131 | 195 |
 | Derived test | 993 | 4,469 | 497 | 3,972 |
 
-Thus, 31 rows (3 positive, 28 negative) are removed from source test and ten rows (2 positive, 8 negative) from source validation. The reported test pair-completeness denominator is 497 positive labelled pairs, not all 500 positives in source test. The exact IDs, per-ID assignment order, overlapping pair audit and interpretation are in [WDC_BLOCK_EVALUATION_AUDIT.md](WDC_BLOCK_EVALUATION_AUDIT.md).
+Thus, 31 rows (3 positive, 28 negative) are removed from source test and ten rows (2 positive, 8 negative) from source validation. The reported test pair-completeness denominator is 497 positive labelled pairs, not all 500 positives in source test. The exact IDs, per-ID assignment order, overlapping pair audit and interpretation are in WDC_BLOCK_EVALUATION_AUDIT.md (Link: WDC_BLOCK_EVALUATION_AUDIT.md).
 
-**Claim boundary:** “official WDC Block source archive” is accurate. The reported test values must be called results on the derived query-disjoint population from that source test partition, not results on the complete official test partition.
+Claim boundary: “official WDC Block source archive” is accurate. The reported test values must be called results on the derived query-disjoint population from that source test partition, not results on the complete official test partition.
 
 ## Retrieval result at K=50
 
-The configured validation target is **99.5% pair completeness**. K is selected using derived validation only: the smallest K from 1 to 50 meeting the target. No method met the target, so K=50 is retained and the target is marked unmet for every method. Each method's derived test queries were searched once after validation selection; the test results were not used to tune K, parameters or method selection.
+The configured validation target is 99.5% pair completeness. K is selected using derived validation only: the smallest K from 1 to 50 meeting the target. No method met the target, so K=50 is retained and the target is marked unmet for every method. Each method's derived test queries were searched once after validation selection; the test results were not used to tune K, parameters or method selection.
 
 | Candidate generator | Validation pair completeness@50 | Target met | Derived-test recall@50 / pair completeness | Mean query recall@50 | MRR@50 | Labelled-subset precision@50 | Label coverage@50 | Reduction ratio@50 | Candidates |
 |---|---:|:---:|---:|---:|---:|---:|---:|---:|---:|
@@ -61,21 +61,21 @@ Word + character TF-IDF is the strongest of the four evaluated candidate generat
 
 ## Candidate generators and measurement
 
-- **Word + character TF-IDF:** two fitted TF-IDF spaces; word unigrams/bigrams and character 3–5 grams, weighted 0.6/0.4, with deterministic score and offer-ID ordering.
-- **BM25:** lexical token retrieval with the configured BM25 parameters (k1=1.5, b=0.75) and deterministic tie ordering.
-- **BM25 + character trigrams:** BM25 over word tokens augmented with padded character trigrams for each token.
-- **Rule-based blocking:** deterministic blocks for model identifiers parsed from title/description, brand+model and brand+specification combinations parsed from title/description, with weighted hits, de-duplication and deterministic ordering.
+- Word + character TF-IDF: two fitted TF-IDF spaces; word unigrams/bigrams and character 3–5 grams, weighted 0.6/0.4, with deterministic score and offer-ID ordering.
+- BM25: lexical token retrieval with the configured BM25 parameters (k1=1.5, b=0.75) and deterministic tie ordering.
+- BM25 + character trigrams: BM25 over word tokens augmented with padded character trigrams for each token.
+- Rule-based blocking: deterministic blocks for model identifiers parsed from title/description, brand+model and brand+specification combinations parsed from title/description, with weighted hits, de-duplication and deterministic ordering.
 
 All four indexes are fitted on Table B. Retrieval text and rule features use exactly brand, title and description. Model-number and numeric-specification signals are parsed from the allowed title/description text only. Category, product type, separately supplied model-number/specification/attribute fields, offer IDs, cluster IDs, pair labels, pair IDs, price and currency are excluded. The train pair split is loaded and integrity-checked but is not used to fit the unsupervised candidate generators.
 
 ### Metric definitions
 
-- **Recall@K / pair completeness:** positive labelled A–B pairs retrieved in the top K divided by all positive labelled pairs in the evaluated population (micro pair recall).
-- **Mean query recall@K:** macro-average of per-query recall over queries having at least one positive labelled pair.
-- **MRR@K:** reciprocal rank averaged over every query ID; queries without a positive labelled pair contribute zero.
-- **Candidate precision@K:** positive retrieved pairs divided only by retrieved candidates with an explicit label in the evaluated source split.
-- **Label coverage@K:** retrieved candidates with an explicit label divided by all retrieved candidates.
-- **Reduction ratio@K:** one minus returned candidates divided by the full query × catalogue comparison population. For derived test this denominator is 993 × 5,000 = 4,965,000 comparisons.
+- Recall@K / pair completeness: positive labelled A–B pairs retrieved in the top K divided by all positive labelled pairs in the evaluated population (micro pair recall).
+- Mean query recall@K: macro-average of per-query recall over queries having at least one positive labelled pair.
+- MRR@K: reciprocal rank averaged over every query ID; queries without a positive labelled pair contribute zero.
+- Candidate precision@K: positive retrieved pairs divided only by retrieved candidates with an explicit label in the evaluated source split.
+- Label coverage@K: retrieved candidates with an explicit label divided by all retrieved candidates.
+- Reduction ratio@K: one minus returned candidates divided by the full query × catalogue comparison population. For derived test this denominator is 993 × 5,000 = 4,965,000 comparisons.
 
 WDC Block labels do not exhaustively annotate the full A×B Cartesian product. Unlabelled retrieved candidates are unknown, not negatives. Precision is therefore explicitly labelled-subset precision, and label coverage must be read beside it. For example, TF-IDF's 0.2864 precision applies only to its labelled retrieved candidates; label coverage is 0.0338 (3.38%).
 
@@ -94,7 +94,7 @@ These timings come from one completed Actions run, not repeated trials; there ar
 
 ## Dense retrieval boundary
 
-Dense retrieval is available through a separate embedding interface. The NumPy exact fallback is tested, and a separate optional Faiss CPU CI job verifies exact Faiss IDs/scores against NumPy. Dense retrieval is **not** ranked in this WDC Block leaderboard because this completed run did not supply a controlled, benchmark-ready embedding encoder and embedding-generation protocol. Backend parity is not empirical WDC Block retrieval performance.
+Dense retrieval is available through a separate embedding interface. The NumPy exact fallback is tested, and a separate optional Faiss CPU CI job verifies exact Faiss IDs/scores against NumPy. Dense retrieval is not ranked in this WDC Block leaderboard because this completed run did not supply a controlled, benchmark-ready embedding encoder and embedding-generation protocol. Backend parity is not empirical WDC Block retrieval performance.
 
 ## Candidate generation is not pairwise matching
 
@@ -114,7 +114,7 @@ No FX conversion, inferred or estimated price, live-price assertion, seller-coun
 
 ## Conclusion
 
-The completed benchmark provides reproducible comparative evidence for four existing candidate generators on a derived query-disjoint population. Word + character TF-IDF is best at K=50, with 96.95% derived-validation pair completeness and 96.58% derived-test pair completeness. The configured 99.5% target is unmet. The current held-out scores are **not** measurements on the complete official WDC Block test partition. No new retrieval algorithm, re-scoring run or test-driven tuning is part of this correction.
+The completed benchmark provides reproducible comparative evidence for four existing candidate generators on a derived query-disjoint population. Word + character TF-IDF is best at K=50, with 96.95% derived-validation pair completeness and 96.58% derived-test pair completeness. The configured 99.5% target is unmet. The current held-out scores are not measurements on the complete official WDC Block test partition. No new retrieval algorithm, re-scoring run or test-driven tuning is part of this correction.
 
 
 ## Corrected feature contract and rerun

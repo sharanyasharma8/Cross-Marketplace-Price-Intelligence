@@ -1,6 +1,6 @@
 # Controlled DistilBERT vs RoBERTa cross-encoder comparison
 
-**Evidence status:** model training and the single held-out unseen evaluation were completed by the recorded comparison run. The original Actions job failed after it wrote the machine-readable summary and pair predictions, during Markdown rendering. This report is regenerated from the verified stored evidence; no model training or held-out scoring is performed by the recovery path.
+Evidence status: model training and the single held-out unseen evaluation were completed by the recorded comparison run. The original Actions job failed after it wrote the machine-readable summary and pair predictions, during Markdown rendering. This report is regenerated from the verified stored evidence; no model training or held-out scoring is performed by the recovery path.
 
 ## Research question
 
@@ -54,7 +54,7 @@ Test PR-AUC is average precision. Precision, recall and F1 use each model's froz
 | distilbert | 4000 | 0 | 500 | 0 | 0.0% | 41.4% | 58.6% |
 | roberta | 4000 | 0 | 500 | 0 | 0.0% | 27.2% | 72.8% |
 
-**Operating-point limitation:** Both models produced zero automatic matches and zero true positives at their frozen validation-selected match thresholds, missing all 500 positive test pairs. This does not contradict the nonzero PR-AUC/ROC-AUC: the models rank some pairs usefully, but the chosen match policies did not convert any unseen positives into automatically accepted matches. The policies were not retuned on test. The review/reject proportions and risk-coverage curves describe alternative coverage trade-offs; they do not authorize post-hoc threshold changes.
+Operating-point limitation: Both models produced zero automatic matches and zero true positives at their frozen validation-selected match thresholds, missing all 500 positive test pairs. This does not contradict the nonzero PR-AUC/ROC-AUC: the models rank some pairs usefully, but the chosen match policies did not convert any unseen positives into automatically accepted matches. The policies were not retuned on test. The review/reject proportions and risk-coverage curves describe alternative coverage trade-offs; they do not authorize post-hoc threshold changes.
 
 ### Hard-negative and random-negative errors
 
@@ -97,7 +97,7 @@ Risk-coverage curves were calculated for both models from their held-out probabi
 
 ### Difficult false positives and false negatives
 
-**distilbert — examples closest to the match threshold:**
+distilbert — examples closest to the match threshold:
 - false_negative; hard negative=False; left: missing brand / 70mm X 120mm Tarot Card Board Game Sleeves 50ct; right: Ultra PRO / 70mm X 120mm Tarot Card Board Game Sleeves (50 ct.); p=0.8810.
 - false_negative; hard negative=False; left: Manfrotto / Manfrotto MVK500190 XV Fluid Video Head with 190X Video Aluminium Tripod & Levelling Column Kit; right: Manfrotto / Manfrotto tripod kit MVK500190XV Alu Video Kit; p=0.8730.
 - false_negative; hard negative=False; left: missing brand / Ernie Ball 2250 Classic Pure Nickel 11-48; right: missing brand / Ernie Ball 2250 Power Slinky Classic Rock N Roll Electric Guitar Strings 11-48; p=0.8663.
@@ -107,7 +107,7 @@ Risk-coverage curves were calculated for both models from their held-out probabi
 - false_negative; hard negative=False; left: Nikon / Nikkor AF-S 105mm f/2.8 G IF-ED VR Micro; right: Nikon / NikonAF-S 105mm F2.8G VR IF-ED Micro Lens; p=0.8632.
 - false_negative; hard negative=False; left: missing brand / Replica watch Rolex Datejust 31 Oystersteel 18 ct yellow gold M278243-0013; right: missing brand / Copy Rolex Datejust 31 Oystersteel 18 ct yellow gold M278243-0013 Champagne-colour Dial; p=0.8620.
 
-**roberta — examples closest to the match threshold:**
+roberta — examples closest to the match threshold:
 - false_negative; hard negative=False; left: missing brand / Replica watch Rolex Datejust 31 Oystersteel 18 ct yellow gold M278243-0013; right: missing brand / Copy Rolex Datejust 31 Oystersteel 18 ct yellow gold M278243-0013 Champagne-colour Dial; p=0.8341.
 - false_negative; hard negative=False; left: missing brand / Replica Rolex Datejust 31 Oystersteel 18 ct yellow gold M278273-0003 Replica; right: missing brand / Copy Rolex Datejust 31 Oystersteel 18 ct yellow gold M278273-0003 Silver set with diamonds Dial; p=0.8334.
 - false_negative; hard negative=False; left: missing brand / Rolex Datejust 31 Oystersteel 18 ct yellow gold M278343RBR-0019 Silver set with diamonds Dial; right: missing brand / Rolex Datejust 31 Oystersteel 18 ct yellow gold M278343RBR-0019 Replica; p=0.8316.

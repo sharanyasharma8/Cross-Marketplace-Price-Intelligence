@@ -1,6 +1,6 @@
 # Transformer comparison artifact inspection
 
-**Disposition:** verified for report-only recovery; no model training or held-out test scoring was rerun.
+Disposition: verified for report-only recovery; no model training or held-out test scoring was rerun.
 
 ## Artifact and workflow
 

@@ -1,12 +1,12 @@
 # Transformer reproducibility record
 
-**Status:** controlled DistilBERT-versus-RoBERTa experiment evidence independently verified; report recovered without retraining or held-out test rescoring. The original experiment workflow (48152872502) remains recorded as failed during Markdown report rendering. Its 774 MB artifact (16218372871) passed the report-only inspection workflow (48285721601); the regenerated report and audit files are committed to PR #9.
+Status: controlled DistilBERT-versus-RoBERTa experiment evidence independently verified; report recovered without retraining or held-out test rescoring. The original experiment workflow (48152872502) remains recorded as failed during Markdown report rendering. Its 774 MB artifact (16218372871) passed the report-only inspection workflow (48285721601); the regenerated report and audit files are committed to PR #9.
 
-**Record date:** 2026-12-09.
+Record date: 2026-12-09.
 
 ## Approved benchmark population
 
-The comparison is restricted to **WDC Products / pairwise / 80% corner-case / small / unseen**. Account 1's all-splits quality matrix reports this configuration as integrity-passed. All seen and half-seen variants remain excluded because the official source files contain cross-split offer or pair overlap.
+The comparison is restricted to WDC Products / pairwise / 80% corner-case / small / unseen. Account 1's all-splits quality matrix reports this configuration as integrity-passed. All seen and half-seen variants remain excluded because the official source files contain cross-split offer or pair overlap.
 
 - Official 80pair archive SHA-256: b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a
 - Archive size: 21,985,075 bytes; ZIP CRC check passed.
@@ -58,9 +58,9 @@ The original job was configured with the label seen, and that label is retained 
 
 Those exact bytes are also the approved development partitions for unseen mode. The old training log and run summary both record test_split_loaded=false; the test partition was not loaded. Therefore the learned weights are reusable for unseen-mode evaluation because training and validation examples are identical, not because the old seen label is ignored without evidence.
 
-The uploaded artifact contains both bi-encoder and pairwise-scorer checkpoint directories, tokenizer files, backbone configs, training configs/histories, checkpoint metadata, dataset provenance, the top-level training summary and the official archive download manifest. It does **not** contain the per-file checkpoint_manifest.json referenced by checkpoint metadata. The comparison workflow does not silently accept that missing manifest: it strictly reloads the checkpoint using the current code, creates a new SHA-256 manifest over the reused local files and provenance sidecar, then reloads a second time to verify each hash. The newly generated manifest is distinguished from the missing original manifest.
+The uploaded artifact contains both bi-encoder and pairwise-scorer checkpoint directories, tokenizer files, backbone configs, training configs/histories, checkpoint metadata, dataset provenance, the top-level training summary and the official archive download manifest. It does not contain the per-file checkpoint_manifest.json referenced by checkpoint metadata. The comparison workflow does not silently accept that missing manifest: it strictly reloads the checkpoint using the current code, creates a new SHA-256 manifest over the reused local files and provenance sidecar, then reloads a second time to verify each hash. The newly generated manifest is distinguished from the missing original manifest.
 
-Disposition: **reuse the existing DistilBERT pairwise cross-encoder; do not retrain it**. The existing DistilBERT bi-encoder is preserved for dense retrieval and is not part of this cross-encoder backbone comparison.
+Disposition: reuse the existing DistilBERT pairwise cross-encoder; do not retrain it. The existing DistilBERT bi-encoder is preserved for dense retrieval and is not part of this cross-encoder backbone comparison.
 
 ## Controlled comparison protocol
 
