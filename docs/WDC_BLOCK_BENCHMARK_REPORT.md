@@ -11,10 +11,10 @@ This is a reporting correction based on the archived outputs from the completed 
 - Canonical source: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-block/wdcproducts80cc20rnd050un_block_s_train_s.zip
 - Archive bytes: 2,239,301
 - Archive SHA-256: `dd18af229f14376c50dc63c67f44354bb05d9e7b1ddfde5efdedb85a0edefc88`
-- Latest corrected-feature benchmark Actions run: 48153629785 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
-- Latest evidence artifact: wdc-block-small-retrieval-evidence, artifact 16211494120 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
+- Latest corrected-feature benchmark Actions run: 48153629785 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785)
+- Latest evidence artifact: wdc-block-small-retrieval-evidence, artifact 16211494120 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629785/artifacts/16211494120)
 - Corrected benchmark source commit: `9d8a2bf833ce8ee4c977af50346a7f1a77000d1e`
-- Historical initial run: 48146543579 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is retained as historical evidence
+- Historical initial run: 48146543579 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48146543579); it is retained as historical evidence
 - Environment recorded in manifest: Python 3.12.16, pandas 3.1.2, Linux x86_64
 
 All five CSV members passed ZIP CRC verification. Per-member byte sizes, SHA-256 hashes, CRC32 values, column names, inferred dtypes, null counts and pair label counts are in the evidence artifact.
