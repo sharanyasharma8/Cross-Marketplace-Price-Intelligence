@@ -1,17 +1,17 @@
 # Project evidence status and release acceptance
 
-**Audit date:** 10 December 2026  
-**Repository:** `sharanyasharma8/Cross-Marketplace-Price-Intelligence`  
-**Integration branch:** `integration/end-to-end-v1`  
-**Release PR:** [#2](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
-**PR #2 release merge commit:** `30f0af93794faf019f63d56968422183ec60ef47`.  
-**Pre-merge integration HEAD:** `8b325f174f772db6545f4a336956a6cc0d28b66e`.
+Audit date: 10 December 2026  
+Repository: `sharanyasharma8/Cross-Marketplace-Price-Intelligence`  
+Integration branch: `integration/end-to-end-v1`  
+Release PR: #2 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
+PR #2 release merge commit: `30f0af93794faf019f63d56968422183ec60ef47`.  
+Pre-merge integration HEAD: `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
 The published default branch is `main`; its current release merge commit is recorded above. The integration branch remains available as the pre-release integration lineage.
 
 ## Executive decision
 
-The implementation, approved empirical evidence, independent classical artifact audit, focused official-source acceptance, downstream frozen price-grouping diagnostic and release documentation are published on `main` as a **reproducible applied-science research prototype**.
+The implementation, approved empirical evidence, independent classical artifact audit, focused official-source acceptance, downstream frozen price-grouping diagnostic and release documentation are published on `main` as a reproducible applied-science research prototype.
 
 It is not a production-ready matcher or a performance-approved product-resolution system. Two key empirical goals remain unmet: WDC Block did not reach its predeclared 99.5% validation target, and the historical WDC Products Transformer produced no automatic matches and zero pairwise clustering F1. These results are retained as findings, not hidden by changing the evaluation protocol.
 
@@ -22,7 +22,7 @@ It is not a production-ready matcher or a performance-approved product-resolutio
 | Official WDC Products source integrity | PR #7; `src/product_resolution/download.py`, `loader.py`, `validation.py`; source investigation workflow 48144220917 | Pass for eligibility decisions | All 27 configurations were inspected. Nine unseen configurations pass disjointness and unseen-membership checks; 18 seen/half-seen configurations remain blocked by original cross-partition overlap. No source rows were deleted, filtered, reassigned or rewritten. |
 | Archive extraction and cache integrity | PR #16; atomic completion marker, exact cache inventory and per-file hashes; regression suite | Pass | Handles marker collisions, path conflicts, duplicate entries, unsafe archive paths, symlinks and partial extraction. |
 | Identity-only feature contract | PR #12; canonical `OfferFeatures` and retrieval/feature builders | Pass | Predictive inputs are exactly brand, title and description. IDs, entity IDs, pair IDs, labels, negative flags, source/split metadata, price and currency are excluded. |
-| Classical unseen benchmark | Workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515); final report and audit from PRs #17 and #20 | Pass for nine eligible cells | Nine of nine eligible unseen cells completed; 18 seen/half-seen cells remain blocked. The full 27-cell matrix is not complete. |
+| Classical unseen benchmark | Workflow 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515); final report and audit from PRs #17 and #20 | Pass for nine eligible cells | Nine of nine eligible unseen cells completed; 18 seen/half-seen cells remain blocked. The full 27-cell matrix is not complete. |
 | Classical artifact verification | `scripts/audit_classical_cell_artifacts.py`; `reports/validation/classical_unseen_final_artifact_audit.json` and `.md` | Pass | All nine ZIPs pass GitHub artifact ID/name/size/digest checks, SHA-256, CRC, safe unique paths, exact 216-member inventory, payload hashes, self-digest, source/partition provenance, 16 prediction bundles per cell, frozen threshold and recomputed metric checks. |
 | Classical scientific interpretation | `docs/CLASSICAL_UNSEEN_RESULTS.md` | Pass with explicit limits | 144 bundles total (108 learned-model/seed and 36 exact-rule). Three shared paired test populations (20%, 50%, 80%); seeds are descriptive, not independent replications. No universal champion or significance claim. |
 | WDC Block candidate generation | `docs/WDC_BLOCK_EVALUATION_AUDIT.md`; K=50 and supplementary K=200 evidence | Target not met | K=50 validation completeness 96.95%; derived query-disjoint test completeness 96.58%. K=200 lexical/hybrid validation is 130/131 = 99.24%; its 495/497 derived-test result is not a new untouched official holdout. Both miss 99.5%. WDC Block is retrieval, not WDC Products pairwise resolution. |
@@ -31,13 +31,13 @@ It is not a production-ready matcher or a performance-approved product-resolutio
 | Transformer historical artifact integrity | `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` | Excluded, mismatch preserved | Actual report SHA-256 `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5` differs from the original manifest digest `4f7fdff934f099ce0841789df4b717bacb000b741ba58d91433a8ddf72f4dc7a`. Original files remain unchanged and excluded from reproducibility-verified acceptance. |
 | Retrieval, clustering and observed-price safeguards | PR #8; PR #15; PR #18; retrieval, pipeline, clustering and price-intelligence modules | Pass for implementation safeguards | Only automatic-match edges enter clustering; constrained union-find or complete linkage is required for price-bearing analysis; conflicting duplicate-offer snapshots fail closed. Prices are observed only and separated by currency, with no FX, invented seller counts or inferred history. |
 | Frozen downstream price-grouping evaluation | PR #23; `scripts/evaluate_frozen_price_intelligence.py`; `docs/FROZEN_PRICE_INTELLIGENCE_EVALUATION.md`; `reports/price_intelligence/frozen_80_small_summary.json` | Completed diagnostic; outcome is negative for automated use | All 16 frozen 80pair/small/unseen bundles were evaluated using saved decisions and constrained union-find. Mean price-pair precision is 0.211–0.237 for the learned models; no model/threshold selection or rescoring occurred. This is the same held-out test population, not an independent evaluation. No marketplace identity is available. |
-| Focused official-source acceptance | [Workflow 48552458099](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099); report artifact [16407349908](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16407349908) | Pass | Clean Actions checkout downloaded 80pair (21,985,075 bytes; SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`), validated 2,500/2,500/4,500 rows, labels, partition hashes, zero cross-split overlap, zero unseen entity overlap and 19,000 offer endpoint feature checks. No training or test scoring. |
-| Software quality and reproducibility | `.github/workflows/ci.yml`; PR #20 exact-head CI [48554890560](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48554890560) | Pass on verified PR heads | Python 3.11/3.12 Ruff, format, strict mypy and tests passed; separate FAISS/NumPy exact parity passed. Current integration-tip checks are linked from PR #2. |
+| Focused official-source acceptance | Workflow 48552458099 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099); report artifact 16407349908 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16407349908) | Pass | Clean Actions checkout downloaded 80pair (21,985,075 bytes; SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`), validated 2,500/2,500/4,500 rows, labels, partition hashes, zero cross-split overlap, zero unseen entity overlap and 19,000 offer endpoint feature checks. No training or test scoring. |
+| Software quality and reproducibility | `.github/workflows/ci.yml`; PR #20 exact-head CI 48554890560 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48554890560) | Pass on verified PR heads | Python 3.11/3.12 Ruff, format, strict mypy and tests passed; separate FAISS/NumPy exact parity passed. Current integration-tip checks are linked from PR #2. |
 | Release documentation | README, this document, `docs/INTEGRATION_SEQUENCE.md`, and technical reports | Pass after this refresh | Project-level status is maintained here; benchmark-specific details remain in their owner-maintained reports. |
 
 ## Classical unseen matrix and dependence
 
-Canonical workflow [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) completed all nine eligible unseen configurations and the `--require-complete` aggregation. Aggregate artifact ID `16307568445`, SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+Canonical workflow 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) completed all nine eligible unseen configurations and the `--require-complete` aggregation. Aggregate artifact ID `16307568445`, SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 
 Each cell has 4,500 held-out pairs (500 positive, 4,000 negative) and 16 prediction bundles. The final audit verifies all 144 bundles, artifact metadata, file inventories and hashes, source/partition pins, threshold reuse and recomputed metrics. The aggregate marks `test_used_for_model_selection=false` and `full_matrix_complete=false`.
 
@@ -81,12 +81,12 @@ The repository is public but currently has no `LICENSE` file; public visibility 
 
 ## Release disposition
 
-- **Research release candidate:** ready for technical review.
-- **Production matcher / automated product merge:** not approved or supported by the observed performance.
-- **Downstream same-currency price grouping:** negative diagnostic; learned-model price-pair precision is only 21–24% on the tested population. No automated price comparisons are approved.
-- **WDC Block 99.5% validation goal:** not met.
-- **Transformer resolution:** negative historical result; no successful product-resolution claim.
-- **27-cell classical matrix:** incomplete by design because 18 configurations are blocked.
-- **Source archive provenance:** 80pair freshly checked in focused acceptance; 20pair/50pair original ZIP bytes not freshly re-downloaded for the final cell audit.
+- Research release candidate: ready for technical review.
+- Production matcher / automated product merge: not approved or supported by the observed performance.
+- Downstream same-currency price grouping: negative diagnostic; learned-model price-pair precision is only 21–24% on the tested population. No automated price comparisons are approved.
+- WDC Block 99.5% validation goal: not met.
+- Transformer resolution: negative historical result; no successful product-resolution claim.
+- 27-cell classical matrix: incomplete by design because 18 configurations are blocked.
+- Source archive provenance: 80pair freshly checked in focused acceptance; 20pair/50pair original ZIP bytes not freshly re-downloaded for the final cell audit.
 
 PR #2 merged the integration candidate into `main` on 10 December 2026 at `30f0af93794faf019f63d56968422183ec60ef47`. The default branch now contains the source implementation, tests, workflows and evidence. This publication is a research release, not production approval. No independent human review approval was recorded on PR #2; the final CI and evidence review passed, but the large integration remains a substantial change set that should receive ongoing peer review.

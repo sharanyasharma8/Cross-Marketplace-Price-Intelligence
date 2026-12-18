@@ -4,8 +4,8 @@
 
 Use the two official benchmarks for distinct questions.
 
-- **WDC Products** evaluates pairwise and multiclass product entity matching. It provides train, validation and test examples for model development and resolution evaluation.
-- **WDC Block** evaluates candidate generation across two offer tables. It measures blocking coverage, retrieval depth and comparison reduction.
+- WDC Products evaluates pairwise and multiclass product entity matching. It provides train, validation and test examples for model development and resolution evaluation.
+- WDC Block evaluates candidate generation across two offer tables. It measures blocking coverage, retrieval depth and comparison reduction.
 
 Do not compare a WDC Block pair-completeness value with a WDC Products pairwise F1 value as though they measured the same task.
 
@@ -20,7 +20,7 @@ The official source-level audit examined the complete 27-cell pairwise configura
 
 The overlaps were confirmed in the original JSON archive members. Loader identity, pair-ID construction and archive integrity checks did not account for the defect.
 
-**Current scoring policy: run only the nine unseen configurations.** The 18 seen/half-seen configurations must not be used for empirical claims until corrected source data or an authoritative source explanation is available. Do not remove, reassign, filter or regenerate official records to manufacture a pass. The full 27-cell matrix remains a description of the benchmark design, not permission to score all 27 cells.
+Current scoring policy: run only the nine unseen configurations. The 18 seen/half-seen configurations must not be used for empirical claims until corrected source data or an authoritative source explanation is available. Do not remove, reassign, filter or regenerate official records to manufacture a pass. The full 27-cell matrix remains a description of the benchmark design, not permission to score all 27 cells.
 
 ## Split discipline
 
