@@ -222,7 +222,7 @@ the baseline counts and a side-by-side comparison against the refreshed 27-cell 
 ## Investigation report
 
 The row-level source investigation and current disposition are documented in
-[`docs/WDC_PARTITION_INTEGRITY_INVESTIGATION.md`](WDC_PARTITION_INTEGRITY_INVESTIGATION.md).
+`docs/WDC_PARTITION_INTEGRITY_INVESTIGATION.md` (Link: WDC_PARTITION_INTEGRITY_INVESTIGATION.md).
 It distinguishes expected seen/half-seen product-entity membership from strict
 cross-partition offer isolation and records exact original source rows, archive
 member provenance, identifier checks, and the 27-configuration disposition.

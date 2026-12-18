@@ -2,11 +2,11 @@
 
 Status: final nine-cell unseen evidence independently verified. The canonical workflow completed all nine eligible unseen cells and the final `--require-complete` aggregation. This report is built from the generated aggregate artifact, then extended with an independently recomputed per-seed appendix and artifact-level verification.
 
-- Canonical workflow: run 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — completed successfully.
-- Final aggregate artifact: 16307568445 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+- Canonical workflow: run 48292182515 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — completed successfully.
+- Final aggregate artifact: 16307568445 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 - Aggregate job: `148479811211` — successful.
 - Selected configurations completed: 9 / 9. This is an evaluation-mode subset; the complete 27-cell matrix remains incomplete.
-- Independent audit record: [`reports/validation/classical_unseen_final_artifact_audit.json`](../reports/validation/classical_unseen_final_artifact_audit.json).
+- Independent audit record: `reports/validation/classical_unseen_final_artifact_audit.json` (Link: ../reports/validation/classical_unseen_final_artifact_audit.json).
 
 ## Executive interpretation
 
@@ -26,15 +26,15 @@ The manifest's `artifact_signature` is treated solely as a canonical SHA-256 sel
 
 | Cell | Artifact ID | ZIP size (bytes) | SHA-256 |
 |---|---:|---:|---|
-| 20_large_unseen | 16292867942 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` |
-| 20_medium_unseen | 16283319000 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` |
-| 20_small_unseen | 16284015614 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` |
-| 50_large_unseen | 16304121793 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` |
-| 50_medium_unseen | 16291804230 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` |
-| 50_small_unseen | 16289254282 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` |
-| 80_large_unseen | 16309785189 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` |
-| 80_medium_unseen | 16303595902 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` |
-| 80_small_unseen | 16299090953 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` |
+| 20_large_unseen | 16292867942 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` |
+| 20_medium_unseen | 16283319000 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` |
+| 20_small_unseen | 16284015614 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` |
+| 50_large_unseen | 16304121793 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` |
+| 50_medium_unseen | 16291804230 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` |
+| 50_small_unseen | 16289254282 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` |
+| 80_large_unseen | 16309785189 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` |
+| 80_medium_unseen | 16303595902 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` |
+| 80_small_unseen | 16299090953 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` |
 
 ### Aggregate artifact integrity
 
@@ -178,11 +178,11 @@ The following values are read from the generated model-level aggregate JSON outp
 
 ## Official source archives and provenance limitation
 
-The official WDC Products benchmark download page (Link: Link: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html) links the pairwise archive ZIPs at the following Mannheim URLs:
+The official WDC Products benchmark download page (Link:https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html) links the pairwise archive ZIPs at the following Mannheim URLs:
 
-- 20pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip)
-- 50pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip)
-- 80pair.zip (Link: Link: https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip)
+- 20pair.zip (Link:https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/20pair.zip)
+- 50pair.zip (Link:https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/50pair.zip)
+- 80pair.zip (Link:https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/80pair.zip)
 
 I attempted a direct byte download of the official 20pair archive in this environment; the retrieval failed before source bytes were available. Therefore the three original WDC archive ZIPs were not independently re-downloaded and rehashed in this closeout. Their recorded SHA-256 hashes, sizes and archive identity agree with the independently inspected PR #7 source-integrity artifact and with every relevant cell artifact. This is cross-artifact provenance agreement, not a second publisher-byte verification. The official download page does not publish upstream archive checksums.
 

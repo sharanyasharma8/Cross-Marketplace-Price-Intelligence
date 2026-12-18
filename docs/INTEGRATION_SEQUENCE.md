@@ -2,7 +2,7 @@
 
 Audit date: 10 December 2026  
 Integration branch: `integration/end-to-end-v1`  
-Release PR: #2 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
+Release PR: #2 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/pull/2), merged on 10 December 2026.  
 PR #2 release merge commit: `30f0af93794faf019f63d56968422183ec60ef47`.  
 Pre-merge integration HEAD: `8b325f174f772db6545f4a336956a6cc0d28b66e`.
 
@@ -42,7 +42,7 @@ Predictive features are exactly brand, title and description. Identifiers, entit
 
 ## Classical nine-cell evidence
 
-Canonical run 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) completed all nine selected unseen cells and the final `--require-complete` aggregate. Aggregate artifact ID `16307568445`, SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+Canonical run 48292182515 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) completed all nine selected unseen cells and the final `--require-complete` aggregate. Aggregate artifact ID `16307568445`, SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 
 The final report and independent audit are committed:
 - `docs/CLASSICAL_UNSEEN_RESULTS.md`
@@ -75,7 +75,7 @@ Price analysis uses observed offer prices only, aggregates separately by explici
 
 ## Frozen downstream observed-price evaluation
 
-The post-hoc workflow 48563373122 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48563373122) passed using the fixed 80pair/small/unseen cell artifact 16299090953 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953). It validated all 215 payload files and the canonical manifest, then checked every saved pair prediction against the freshly downloaded official test split. All 16 learned-model/seed and exact-rule bundles were evaluated from frozen predictions.
+The post-hoc workflow 48563373122 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48563373122) passed using the fixed 80pair/small/unseen cell artifact 16299090953 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953). It validated all 215 payload files and the canonical manifest, then checked every saved pair prediction against the freshly downloaded official test split. All 16 learned-model/seed and exact-rule bundles were evaluated from frozen predictions.
 
 The test population has 1,000 unique offers, 500 true entities and 4,500 labeled pairs. Only 803 offers have valid positive observed prices and explicit three-letter currency. These yield 120 gold same-product/same-currency pairs. Mean price-pair precision across the learned models is 0.211–0.237, with price-pair F1 0.315–0.340. The model-number rule reaches 0.423 precision but only 0.183 recall. No model winner is supported.
 
@@ -83,7 +83,7 @@ This evaluates pair grouping for potential same-currency aggregation; it does no
 
 ## Final focused source acceptance
 
-The focused WDC source acceptance run 48552458099 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099) passed from a clean GitHub Actions checkout.
+The focused WDC source acceptance run 48552458099 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48552458099) passed from a clean GitHub Actions checkout.
 
 - Official 80pair archive: 21,985,075 bytes, SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`; CRC passed.
 - Train/validation/test rows: 2,500 / 2,500 / 4,500.
@@ -94,11 +94,11 @@ The focused WDC source acceptance run 48552458099 (Link: Link: https://github.co
 - Identity-only feature/schema checks covered 19,000 offer endpoint occurrences.
 - No training and no test scoring.
 
-Report artifact 16407349908 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16407349908), ZIP SHA-256 `add1e5a16c957b1ee7824ad7d974616875c4ce301fb5a5fe9d9d1d8692cb0218`.
+Report artifact 16407349908 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16407349908), ZIP SHA-256 `add1e5a16c957b1ee7824ad7d974616875c4ce301fb5a5fe9d9d1d8692cb0218`.
 
 ## Software acceptance
 
-The PR #20 exact-head workflow 48554890560 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48554890560) passed Python 3.11 and 3.12 quality jobs (Ruff lint/format, strict mypy and lightweight tests) and dedicated FAISS/NumPy exact parity. The live PR #2 records the current integration-tip checks after the latest merge and this documentation refresh.
+The PR #20 exact-head workflow 48554890560 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48554890560) passed Python 3.11 and 3.12 quality jobs (Ruff lint/format, strict mypy and lightweight tests) and dedicated FAISS/NumPy exact parity. The live PR #2 records the current integration-tip checks after the latest merge and this documentation refresh.
 
 Clean-checkout, lockfile validation and locked dependency installation are exercised by CI; the focused WDC acceptance additionally proves the official 80pair acquisition/profile/partition path. A fresh full three-archive 20/50/80 reproduction was not run, and the 20pair/50pair byte-level provenance limitation remains explicit.
 
