@@ -6,7 +6,7 @@ Status: final nine-cell unseen evidence independently verified. The canonical wo
 - Final aggregate artifact: 16307568445 (Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — `60,350,500` bytes; SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 - Aggregate job: `148479811211` — successful.
 - Selected configurations completed: 9 / 9. This is an evaluation-mode subset; the complete 27-cell matrix remains incomplete.
-- Independent audit record: `reports/validation/classical_unseen_final_artifact_audit.json` (Link: ../reports/validation/classical_unseen_final_artifact_audit.json).
+- Independent audit record: `reports/validation/classical_unseen_final_artifact_audit.json` (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/blob/main/reports/validation/classical_unseen_final_artifact_audit.json).
 
 ## Executive interpretation
 
