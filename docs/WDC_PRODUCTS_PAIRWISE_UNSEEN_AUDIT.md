@@ -2,7 +2,7 @@
 
 ## Disposition
 
-The failed pairwise workflow did **not** produce a valid test result. Workflow [48153629561](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629561) selected `evaluation="seen"`, resolved the test file to the official `rnd000un` seen partition, and failed strict split validation before any test scoring.
+The failed pairwise workflow did not produce a valid test result. Workflow 48153629561 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48153629561) selected `evaluation="seen"`, resolved the test file to the official `rnd000un` seen partition, and failed strict split validation before any test scoring.
 
 The repaired path is restricted to `evaluation="unseen"`. It resolves the official `rnd100un` test partition, keeps the validator's offer-ID, pair-ID, pair-overlap, entity-membership and source-snapshot rules, and selects calibration and decision policy on validation only. Test scoring is performed once after checkpoint verification and policy selection.
 
@@ -19,9 +19,9 @@ The original workflow manifest and CLI both explicitly selected `seen`; the fail
 
 ## Verified reusable training artifact
 
-Training workflow: [48116085488](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48116085488)
+Training workflow: 48116085488 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48116085488)
 
-Artifact: [transformer-wdc-80-small-48116085488, ID 16198399535](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48116085488/artifacts/16198399535)
+Artifact: transformer-wdc-80-small-48116085488, ID 16198399535 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48116085488/artifacts/16198399535)
 
 The artifact contains two distinct checkpoints: a bi-encoder for independent offer embeddings and a cross-encoder/pairwise scorer for pair scoring. Neither is substituted for the other.
 
@@ -75,8 +75,8 @@ General `BenchmarkConfig` and multiclass benchmark schema remain expressive; thi
 
 The model scoring and clustering stages completed using the unseen test partition. This is the reportable test evaluation:
 
-- Workflow run: [48284757464](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464)
-- Evidence artifact: [wdc-products-pairwise-resolution-evidence, ID 16274685675](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464/artifacts/16274685675)
+- Workflow run: 48284757464 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464)
+- Evidence artifact: wdc-products-pairwise-resolution-evidence, ID 16274685675 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48284757464/artifacts/16274685675)
 - Artifact SHA-256: `a20751b3f36610eb1adc5987f42cd7dddf357bade73c045fca105fc8e7dd221b`
 - Code revision evaluated: `fa6f9eda99c6e42cf781a5e23920b63b102ca8a3`
 - WDC Products 80pair archive: 21,985,075 bytes; SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`

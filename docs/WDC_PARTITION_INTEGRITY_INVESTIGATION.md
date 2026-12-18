@@ -2,7 +2,7 @@
 
 ## Executive finding
 
-The 18 failed pairwise configurations are **source-payload offer-leakage failures**, not a partition-selection, identifier-construction, canonicalisation, or entity-membership implementation defect.
+The 18 failed pairwise configurations are source-payload offer-leakage failures, not a partition-selection, identifier-construction, canonicalisation, or entity-membership implementation defect.
 
 The investigation reads the original gzip JSON rows from the three downloaded WDC archives, verifies the selected archive member names and hashes, and compares the source identifiers with the typed loader output. It found:
 
@@ -27,7 +27,7 @@ WDC defines three different test entity-membership modes:
 - `half-seen`: approximately half of the distinct test product entities are represented in development.
 - `unseen`: no test product entities are represented in development.
 
-This is a product-entity / cluster-level condition. It does **not** relax offer-level split isolation. WDC separately states that every offer must be assigned to exactly one of train, validation, and test. The official benchmark page describes both the split isolation and the replacement of seen product clusters by unseen product clusters. [WDC Products benchmark](https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html); see also the [EDBT benchmark paper](https://openproceedings.org/2024/conf/edbt/paper-14.pdf).
+This is a product-entity / cluster-level condition. It does not relax offer-level split isolation. WDC separately states that every offer must be assigned to exactly one of train, validation, and test. The official benchmark page describes both the split isolation and the replacement of seen product clusters by unseen product clusters. WDC Products benchmark (Link: Link: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html); see also the EDBT benchmark paper (Link: Link: https://openproceedings.org/2024/conf/edbt/paper-14.pdf).
 
 The validator therefore keeps two independent checks:
 
@@ -55,7 +55,7 @@ The selected training and validation files carry the expected development-size s
 
 The raw JSON records already contain the repeated offer IDs before the loader runs. The loader maps `id_left`, `id_right`, `cluster_id_left`, `cluster_id_right`, and `pair_id` without text normalisation or ID generation. Canonical text processing is a separate feature-cleaning operation and is not used to derive these identifiers.
 
-**Attribution boundary:** the retrieved official archive payloads violate the published offer-disjointness contract. Because WDC does not publish independently signed upstream ZIP checksums, this investigation cannot determine whether the mismatch is an upstream dataset-release defect or an issue in the hosted archive bytes. It can rule out the repository's observed partition selector, loader ID projection, pair-ID projection, canonicalisation, local partition changes, and archive CRC handling as the cause.
+Attribution boundary: the retrieved official archive payloads violate the published offer-disjointness contract. Because WDC does not publish independently signed upstream ZIP checksums, this investigation cannot determine whether the mismatch is an upstream dataset-release defect or an issue in the hosted archive bytes. It can rule out the repository's observed partition selector, loader ID projection, pair-ID projection, canonicalisation, local partition changes, and archive CRC handling as the cause.
 
 ## Archive provenance
 
@@ -157,10 +157,10 @@ uv run --no-sync python scripts/investigate_wdc_partition_integrity.py \
 
 Both commands profile all 27 configurations. The matrix command returns non-zero when integrity failures are present but writes the complete matrix first. The investigation command writes the source-row findings and returns non-zero only for incomplete inputs or failures in archive/member/partition/loader provenance checks. The raw ZIP archives and extracted source rows are kept outside GitHub artifacts and are not committed.
 
-The original pre-investigation baseline remains available in [WDC matrix workflow run #16](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48131520703). The row-level re-execution, matrix comparison, and artifacts are retained in the current branch's WDC pairwise investigation workflow runs; PR #7 records the latest run IDs and artifact digests.
+The original pre-investigation baseline remains available in WDC matrix workflow run #16 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48131520703). The row-level re-execution, matrix comparison, and artifacts are retained in the current branch's WDC pairwise investigation workflow runs; PR #7 records the latest run IDs and artifact digests.
 
 ## Disposition
 
-**Available to downstream work:** all nine unseen configurations (three archive families by three development sizes), because all pass offer, ordered-pair, unordered-pair, entity-membership, and provenance checks.
+Available to downstream work: all nine unseen configurations (three archive families by three development sizes), because all pass offer, ordered-pair, unordered-pair, entity-membership, and provenance checks.
 
-**Blocked pending upstream resolution:** all nine seen and all nine half-seen configurations. Their source rows violate the published offer-disjointness guarantee. Do not treat them as leakage-free or repair them by deleting rows, changing split assignment, reconstructing a test set, or mutating the official archives.
+Blocked pending upstream resolution: all nine seen and all nine half-seen configurations. Their source rows violate the published offer-disjointness guarantee. Do not treat them as leakage-free or repair them by deleting rows, changing split assignment, reconstructing a test set, or mutating the official archives.

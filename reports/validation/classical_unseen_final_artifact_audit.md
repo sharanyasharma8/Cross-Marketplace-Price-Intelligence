@@ -1,9 +1,9 @@
 # Final independent audit — WDC unseen classical benchmark
 
-**Status: PASS — 9/9 cells passed; failures: 0; missing: 0.**
+Status: PASS — 9/9 cells passed; failures: 0; missing: 0.
 
-- Canonical workflow: [48292182515](https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — success.
-- Aggregate artifact: [16307568445](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
+- Canonical workflow: 48292182515 (Link: Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515) — success.
+- Aggregate artifact: 16307568445 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16307568445) — SHA-256 `fcb3d7067d4582c62c26d51388b27b5e3593c48b5a94c4ad3a820ebe45e3b716`.
 - Final aggregation job: `148479811211` — success.
 - Source partition reference: workflow `48144220917`, artifact `16207807777`.
 
@@ -30,15 +30,15 @@
 
 | Cell | Artifact | ZIP bytes | ZIP SHA-256 | Bundles | CRC | Audit |
 |---|---:|---:|---|---:|---|---|
-| `20_large_unseen` | [16292867942](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` | 16 | PASS | PASS |
-| `20_medium_unseen` | [16283319000](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` | 16 | PASS | PASS |
-| `20_small_unseen` | [16284015614](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` | 16 | PASS | PASS |
-| `50_large_unseen` | [16304121793](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` | 16 | PASS | PASS |
-| `50_medium_unseen` | [16291804230](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` | 16 | PASS | PASS |
-| `50_small_unseen` | [16289254282](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` | 16 | PASS | PASS |
-| `80_large_unseen` | [16309785189](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` | 16 | PASS | PASS |
-| `80_medium_unseen` | [16303595902](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` | 16 | PASS | PASS |
-| `80_small_unseen` | [16299090953](https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` | 16 | PASS | PASS |
+| `20_large_unseen` | 16292867942 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16292867942) | 114,552,193 | `cb639dee610e9964377f16033c7c9b6b4318f631bae071e1badafcb0674804fd` | 16 | PASS | PASS |
+| `20_medium_unseen` | 16283319000 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16283319000) | 48,217,583 | `eb12287a7945fea8f69396dec110fa643f7b8c2816797c21840866c430039e57` | 16 | PASS | PASS |
+| `20_small_unseen` | 16284015614 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16284015614) | 30,182,824 | `39646a55d56ca9f0fe72c35eab8eeb7da8639baa8eb75da0429a20d38ab6bc28` | 16 | PASS | PASS |
+| `50_large_unseen` | 16304121793 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16304121793) | 122,983,913 | `587197b5b848f873229b9c41a2e90ec98ddf553cc9af6d79c63397668580afea` | 16 | PASS | PASS |
+| `50_medium_unseen` | 16291804230 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16291804230) | 49,018,306 | `eb25271f0756f38484adadebe838855c42b0f1e0aecbf57c83e9e4b55ea013e9` | 16 | PASS | PASS |
+| `50_small_unseen` | 16289254282 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16289254282) | 35,637,035 | `3fad35cebcd57e971e149c3374bd776da24aeae5618d29106fd7a1e183a8063d` | 16 | PASS | PASS |
+| `80_large_unseen` | 16309785189 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16309785189) | 129,797,124 | `00048785e267afacd7ea7f6ec29888ee8f1b840b5f88ecbba24768f4ab8af0a6` | 16 | PASS | PASS |
+| `80_medium_unseen` | 16303595902 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16303595902) | 53,246,268 | `090088abf52c61c574bdeb802de27fbc1e06eb80df3fcfe9817b1b36d8a8e975` | 16 | PASS | PASS |
+| `80_small_unseen` | 16299090953 (Link: Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953) | 40,479,891 | `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d` | 16 | PASS | PASS |
 
 Every cell had 216 ZIP members: 215 manifest-listed files plus `cell_manifest.json`. The GitHub artifact byte size and SHA-256 digest matched the downloaded bytes. Duplicate member names were rejected; archive paths were checked for absolute/traversal/backslash paths; CRC passed. The manifest `artifact_signature` was checked as a canonical SHA-256 self-digest, not a cryptographic signature. Every payload file size and SHA-256 was rechecked.
 
@@ -63,7 +63,7 @@ All three development-size configurations in each 20%, 50%, and 80% unseen famil
 
 ## Source archive provenance limitation
 
-The separate PR #7 source-integrity artifact and the nine cell artifacts agree on official archive SHA-256 and byte-size pins, and all nine cell partition paths/hashes/row counts match the independently retained PR #7 source investigation. However, the three original WDC Products archive ZIP files (20pair, 50pair, 80pair) could not be independently re-downloaded in this execution environment. Their source archive byte-level hashes and ZIP CRCs are therefore **not** re-verified from a fresh publisher download. These are provenance digests cross-checked across separate workflow evidence, not publisher-authenticated signatures. Official download index: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html.
+The separate PR #7 source-integrity artifact and the nine cell artifacts agree on official archive SHA-256 and byte-size pins, and all nine cell partition paths/hashes/row counts match the independently retained PR #7 source investigation. However, the three original WDC Products archive ZIP files (20pair, 50pair, 80pair) could not be independently re-downloaded in this execution environment. Their source archive byte-level hashes and ZIP CRCs are therefore not re-verified from a fresh publisher download. These are provenance digests cross-checked across separate workflow evidence, not publisher-authenticated signatures. Official download index: Link: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html.
 
 ## Scientific and interpretation constraints
 
