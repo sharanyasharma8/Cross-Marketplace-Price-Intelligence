@@ -4,10 +4,10 @@ Disposition: downstream price grouping is not reliable enough for unattended pri
 
 ## Population and provenance
 
-- Canonical classical workflow: 48292182515 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515).
-- Frozen cell artifact: 16299090953 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953); SHA-256 pin `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d`.
-- Post-hoc evaluation workflow: 48563373122 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48563373122).
-- Evaluation report artifact: 16414216037 (Link:https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16414216037); GitHub artifact digest `sha256:951b4009908ecebfb0af5041b60cb73f85a935117da62a370fca2c66d05aea30`.
+- Canonical classical workflow: 48292182515 (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48292182515).
+- Frozen cell artifact: 16299090953 (Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16299090953); SHA-256 pin `bcbc75e573a5358303bfabe919a277975960bac143eceb0583a33bf08b18298d`.
+- Post-hoc evaluation workflow: 48563373122 (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48563373122).
+- Evaluation report artifact: 16414216037 (Link: https://api.github.com/repos/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/artifacts/16414216037); GitHub artifact digest `sha256:951b4009908ecebfb0af5041b60cb73f85a935117da62a370fca2c66d05aea30`.
 - Official source archive: 80pair, 21,985,075 bytes, SHA-256 `b2044939cee5ea6f12148a2f3551508de3cb77660dfc91767c44daaf9d8a9c4a`.
 - Test partition SHA-256: `258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297`.
 - Population: 4,500 pair rows, 1,000 unique offers and 500 true product entities.
