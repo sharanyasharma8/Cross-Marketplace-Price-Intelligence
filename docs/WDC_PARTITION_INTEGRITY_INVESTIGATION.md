@@ -27,7 +27,7 @@ WDC defines three different test entity-membership modes:
 - `half-seen`: approximately half of the distinct test product entities are represented in development.
 - `unseen`: no test product entities are represented in development.
 
-This is a product-entity / cluster-level condition. It does not relax offer-level split isolation. WDC separately states that every offer must be assigned to exactly one of train, validation, and test. The official benchmark page describes both the split isolation and the replacement of seen product clusters by unseen product clusters. WDC Products benchmark (Link:https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html); see also the EDBT benchmark paper (Link:https://openproceedings.org/2024/conf/edbt/paper-14.pdf).
+This is a product-entity / cluster-level condition. It does not relax offer-level split isolation. WDC separately states that every offer must be assigned to exactly one of train, validation, and test. The official benchmark page describes both the split isolation and the replacement of seen product clusters by unseen product clusters. WDC Products benchmark (Link: https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html); see also the EDBT benchmark paper (Link: https://openproceedings.org/2024/conf/edbt/paper-14.pdf).
 
 The validator therefore keeps two independent checks:
 
@@ -157,7 +157,7 @@ uv run --no-sync python scripts/investigate_wdc_partition_integrity.py \
 
 Both commands profile all 27 configurations. The matrix command returns non-zero when integrity failures are present but writes the complete matrix first. The investigation command writes the source-row findings and returns non-zero only for incomplete inputs or failures in archive/member/partition/loader provenance checks. The raw ZIP archives and extracted source rows are kept outside GitHub artifacts and are not committed.
 
-The original pre-investigation baseline remains available in WDC matrix workflow run #16 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48131520703). The row-level re-execution, matrix comparison, and artifacts are retained in the current branch's WDC pairwise investigation workflow runs; PR #7 records the latest run IDs and artifact digests.
+The original pre-investigation baseline remains available in WDC matrix workflow run #16 (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48131520703). The row-level re-execution, matrix comparison, and artifacts are retained in the current branch's WDC pairwise investigation workflow runs; PR #7 records the latest run IDs and artifact digests.
 
 ## Disposition
 

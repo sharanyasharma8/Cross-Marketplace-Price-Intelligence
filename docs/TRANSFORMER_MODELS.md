@@ -167,7 +167,7 @@ The original WDC Products pairwise evidence artifact is preserved exactly as upl
 
 | Evidence | Preserved/actual value |
 |---|---|
-| Historical Actions run | 48295418480 (Link:https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480), commit `626c936d837cea4ef05d191d9cbce31b4f8baeea` |
+| Historical Actions run | 48295418480 (Link: https://github.com/sharanyasharma8/Cross-Marketplace-Price-Intelligence/actions/runs/48295418480), commit `626c936d837cea4ef05d191d9cbce31b4f8baeea` |
 | Original uploaded artifact | ID `16286186693`, `wdc-products-pairwise-resolution-evidence`, 1,501,240 bytes |
 | Downloaded artifact ZIP SHA-256 | `7aeee17d8dc0a3c8f72453b9490a2c3706401e7f2ef92e2c5342504266b6bd0c` |
 | Original report | 11,205,203 bytes; actual SHA-256 `9836ecfb008576cf758250ccbcf257e64828de0658c7cff79f7995af224f5be5` |
