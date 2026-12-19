@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "source_id": "wdc-pdc2020-c-url-corpus",
+      "publisher": "Web Data Commons / University of Mannheim",
+      "release": "PDC2020-C cleansed corpus with URL",
+      "public_reference": "https://webdatacommons.org/largescaleproductcorpus/wdc-products/index.html",
+      "download": "https://data.dws.informatik.uni-mannheim.de/largescaleproductcorpus/data/wdc-products/wdcproducts_corpus_with_url.json.gz",
+      "download_bytes_approx": 4300000000,
+      "status": "schema_join_feasible_empirical_audit_pending",
+      "data_license": "not located on reviewed official benchmark page; redistribution not approved",
+      "contains_raw_source_urls": true,
+      "processing_policy": "local_access_controlled_only; derive hostname_only_sidecar",
+      "source_id_field": "id",
+      "entity_label_field": "cluster_id",
+      "source_url_field": "url"
+    },
+    {
+      "source_id": "pricelists-global-product-2026-11.2",
+      "publisher": "Pricelists.org",
+      "release": "2026-11.2",
+      "doi": "https://doi.org/10.5281/zenodo.24482447",
+      "manifest": "https://pricelists.org/datasets/releases/pricelists-global-products/2026-11.2/manifest.json",
+      "status": "no_go_license_and_source_identity_unresolved",
+      "manifest_license": "CC-BY-4.0",
+      "site_license_statement": "CC BY-SA with additional restrictions possible",
+      "zenodo_rights_verified": false
+    },
+    {
+      "source_id": "pricelists-global-offer-2026-11.2",
+      "publisher": "Pricelists.org",
+      "release": "2026-11.2",
+      "doi": "https://doi.org/10.5281/zenodo.24482759",
+      "manifest": "https://pricelists.org/datasets/releases/pricelists-global-offers/2026-11.2/manifest.json",
+      "status": "no_go_license_and_source_identity_unresolved",
+      "manifest_license": "CC-BY-4.0",
+      "site_license_statement": "CC BY-SA with additional restrictions possible",
+      "zenodo_rights_verified": false
+    }
+  ]
+}
