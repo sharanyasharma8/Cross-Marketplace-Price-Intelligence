@@ -230,6 +230,7 @@ def _evaluate(
         "model": model_name,
         "seed": seed,
         "feature_profile": getattr(model, "feature_profile", getattr(model, "feature_mode", "n/a")),
+        "model_parameters": dict(getattr(model, "parameters", {})),
         "threshold": threshold,
         "validation": metrics,
         "calibration": calibration_metrics(scores, labels),
