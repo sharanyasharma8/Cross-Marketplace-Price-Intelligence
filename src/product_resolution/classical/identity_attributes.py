@@ -426,6 +426,31 @@ def _parse_model_numbers(
         _add(result, "model_number", raw, canonical, confidence, source_field)
 
 
+def _is_compatibility_reference(text: str, start: int) -> bool:
+    prefix = text[max(0, start - 64) : start]
+    return bool(
+        re.search(
+            r"\b(?:for|compatible\s+with|works\s+with|designed\s+for|"
+            r"fits|replacement\s+for|made\s+for)\s*$",
+            prefix,
+            re.IGNORECASE,
+        )
+    )
+
+
+def _nearby_product_model(text: str, start: int) -> bool:
+    for match in _MODEL_FAMILY_RE.finditer(text):
+        if match.end() > start or start - match.end() > 16:
+            continue
+        between = text[match.end() : start]
+        if re.fullmatch(r"[\s,/-]*", between) and not _is_compatibility_reference(
+            text, match.start()
+        ):
+            return True
+    return False
+
+
+
 def _parse_storage(text: str, source_field: str, result: dict[str, list[AttributeValue]]) -> None:
     factors = {
         "tb": "1000",
@@ -463,15 +488,8 @@ def _parse_storage(text: str, source_field: str, result: dict[str, list[Attribut
             name, confidence = "ram_gb", 0.98
         elif prefix_storage:
             name, confidence = "storage_gb", 0.98
-        elif re.search(
-            r"\b(?:iphone|ipad|smartphone|mobile phone|cell phone|"
-            r"galaxy\s+(?:[sa]\d{1,3}|z\s+(?:flip|fold)\s*\d{1,2})|"
-            r"pixel\s+\d{1,2})\b",
-            text,
-            re.I,
-        ):
-            # Recognized phone/tablet model families commonly omit the word
-            # "storage" from product titles; RAM still requires an explicit cue.
+        elif _nearby_product_model(text, match.start()):
+            # A capacity immediately after a product model is treated as storage.
             name, confidence = "storage_gb", 0.90
         else:
             name, confidence = "capacity_gb", 0.74
@@ -585,12 +603,15 @@ def _parse_product_types(
     text: str, source_field: str, result: dict[str, list[AttributeValue]]
 ) -> None:
     normalized = normalize_identity_text(text)
-    found: list[tuple[str, str]] = []
+    found: list[tuple[str, str, bool]] = []
     for name, pattern in _PRODUCT_TYPE_PATTERNS:
         match = pattern.search(normalized)
         if match:
-            found.append((name, match.group(0)))
-    raw_by_name = {name: raw for name, raw in found}
+            found.append(
+                (name, match.group(0), _is_compatibility_reference(normalized, match.start()))
+            )
+    raw_by_name = {name: raw for name, raw, _ in found}
+    compatibility_by_name = {name: is_reference for name, _, is_reference in found}
     names = set(raw_by_name)
     if "phone_case" in names or "screen_protector" in names:
         names.difference_update({"phone", "smartphone", "device_case"})
@@ -610,18 +631,42 @@ def _parse_product_types(
         names.discard("charger")
     if "charging_cable" in names:
         names.discard("cable")
-    confidence = 0.65 if len(names) > 1 else 0.72 if "device_case" in names else 0.96
     for name in names:
-        raw = raw_by_name[name]
-        _add(result, "product_type", raw, name, confidence, source_field)
+        confidence = (
+            0.65
+            if len(names) > 1 or compatibility_by_name.get(name, False)
+            else 0.72
+            if name == "device_case"
+            else 0.96
+        )
+        _add(result, "product_type", raw_by_name[name], name, confidence, source_field)
 
 
 def _parse_variants(text: str, source_field: str, result: dict[str, list[AttributeValue]]) -> None:
-    has_model_family = _MODEL_FAMILY_RE.search(text) is not None
+    model_families = tuple(_MODEL_FAMILY_RE.finditer(text))
     for match in _VARIANT_TIER_RE.finditer(text):
         raw = match.group(0)
         canonical = normalize_identity_text(raw).replace(" ", "_")
-        confidence = 0.96 if has_model_family else 0.78
+        attached_to_model = any(
+            family.start() <= match.start() < family.end()
+            or (
+                family.end() <= match.start()
+                and match.start() - family.end() <= 4
+                and re.fullmatch(r"[\s,/-]*", text[family.end() : match.start()])
+            )
+            for family in model_families
+        )
+        model_is_product = any(
+            family.start() <= match.start() < family.end()
+            or (
+                family.end() <= match.start()
+                and match.start() - family.end() <= 4
+                and re.fullmatch(r"[\s,/-]*", text[family.end() : match.start()])
+            )
+            for family in model_families
+            if not _is_compatibility_reference(text, family.start())
+        )
+        confidence = 0.96 if attached_to_model and model_is_product else 0.78
         _add(result, "variant_tier", raw, canonical, confidence, source_field)
     for match in _CONNECTIVITY_RE.finditer(text):
         raw = match.group(0)
