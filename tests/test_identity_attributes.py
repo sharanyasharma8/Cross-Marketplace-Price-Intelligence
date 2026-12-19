@@ -510,8 +510,7 @@ def test_product_type_synonyms_do_not_self_conflict() -> None:
     )
 
 
-
-def test_memory_card_capacity_is_not_inferred_as_phone_storage_from_compatibility_text() -> None:
+def test_memory_card_compatibility_does_not_imply_phone_storage() -> None:
     attrs = _attrs("MicroSD memory card 256GB compatible with Samsung Galaxy S24")
     assert not attrs.get("storage_gb")
     assert [item.canonical for item in attrs.get("capacity_gb")] == ["256"]
