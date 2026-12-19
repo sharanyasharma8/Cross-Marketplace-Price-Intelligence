@@ -671,9 +671,7 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
     char_ngrams = tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5)))
     rf_settings = model_config.get("random_forest", {})
     xgb_settings = model_config.get("xgboost", {})
-    configured_xgb_candidates = tuple(
-        dict(value) for value in xgb_settings.get("candidates", ())
-    )
+    configured_xgb_candidates = tuple(dict(value) for value in xgb_settings.get("candidates", ()))
     if not configured_xgb_candidates:
         raise ValueError("At least one configured XGBoost candidate is required.")
     fixed_xgb_candidate = configured_xgb_candidates[0]
