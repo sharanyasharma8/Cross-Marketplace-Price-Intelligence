@@ -450,7 +450,6 @@ def _nearby_product_model(text: str, start: int) -> bool:
     return False
 
 
-
 def _parse_storage(text: str, source_field: str, result: dict[str, list[AttributeValue]]) -> None:
     factors = {
         "tb": "1000",
