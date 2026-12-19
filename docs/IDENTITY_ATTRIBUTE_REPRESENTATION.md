@@ -57,10 +57,12 @@ only those three attributes.
 | variant_tier | normalized tier token | Pro/Max/Ultra/Mini/FE/etc.; high confidence only with a recognized model family |
 | connectivity | normalized standard token | Wi-Fi, LTE/4G/5G and Bluetooth; pairwise evidence only, not a universal hard veto |
 
-Raw substrings and source field are preserved. Unit conversions affect the canonical
-comparison value, not the original text. Values with a comma followed by three digits
-are skipped as numerically ambiguous rather than guessing whether the comma is a
-decimal or thousands separator.
+Matched source text and source field are retained alongside canonical values for
+attributes with literal text matches. Product type is categorical. Its raw value is
+the normalized cue text used to assign the category, not an exact source substring.
+Unit conversions affect the canonical comparison value, not the original numeric
+text. Values with a comma followed by three digits are skipped as numerically
+ambiguous rather than guessing whether the comma is a decimal or thousands separator.
 
 ## Confidence and comparison semantics
 
