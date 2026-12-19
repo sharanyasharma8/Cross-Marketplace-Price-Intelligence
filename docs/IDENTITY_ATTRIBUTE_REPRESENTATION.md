@@ -100,23 +100,19 @@ contradictions, ambiguities, agreements and comparable attributes.
 
 Profiles:
 
-- typed_model
-- typed_specs
-- typed_pack
-- typed_variants
-- typed_all
-- typed_without_model
-- typed_without_specs
-- typed_without_pack
-- typed_without_variants
-- typed_without_product_type
-- typed_without_<attribute> (single-attribute ablation)
-- typed_only_<attribute> (single-attribute feature group)
+- `typed_model`, `typed_specs`, `typed_pack` and `typed_variants` add one typed
+  attribute group to the historical 18 columns.
+- `typed_all` adds the full typed attribute vocabulary.
+- `typed_without_model`, `typed_without_specs`, `typed_without_pack`,
+  `typed_without_variants` and `typed_without_product_type` remove one group from
+  the full typed representation.
+- `typed_without_<attribute>` and `typed_only_<attribute>` are also available in
+  the feature builder for targeted experiments.
 
-The brand ablation removes the added canonical brand-state features but retains
-historical baseline brand exact/token features; it is therefore an ablation of the
-new alias-aware brand representation, not of brand evidence altogether. The
-baseline is kept intact for a valid paired comparison.
+The four group-addition profiles exclude the new alias-aware brand-state columns.
+This isolates each typed group against the historical 18-column baseline.
+The full typed profile and group-removal profiles include the alias-aware brand
+states. The historical brand exact and token-similarity features remain unchanged.
 
 The feature builder obtains OfferFeatures through the identity profile and then
 parses typed values from the same brand/title/description inputs. No label, pair
@@ -156,53 +152,65 @@ recall-preserving limitation rather than manufacturing missing information.
 
 ## Validation-only experiment
 
-scripts/run_identity_attribute_ablation.py uses the approved 50pair archive and
-exactly the 50_small_unseen train and validation partitions. It verifies the archive
-SHA-256 and size against the approved provenance registry, validates both partitions,
-and checks train/validation offer and pair disjointness. It never resolves or opens
-the held-out test partition; the result records zero held-out test rows loaded.
+`scripts/run_identity_attribute_ablation.py` uses the approved 50pair archive and
+exactly the `50_small_unseen` train and validation partitions. It verifies the
+archive SHA-256 and size against the approved provenance registry, validates both
+partitions, and checks train/validation offer and pair disjointness. It never
+extracts, parses or loads the held-out test partition. The result records zero
+held-out test rows loaded.
 
-The experiment verifies the official 50pair archive hash, inspects ZIP member
-metadata, and extracts only the uniquely matched train and validation members
-into an isolated experiment directory. The archive downloader's CRC integrity
-check can scan ZIP member bytes, but the experiment never extracts or deserializes
-test rows. It does not use the repository's full archive extractor. Dedicated unit
-tests check that test-named and ambiguous members are not selected.
+The experiment inspects ZIP member metadata and extracts only the uniquely matched
+train and validation members into an isolated directory. The archive integrity
+check may read ZIP member bytes for CRC validation, but test rows are never
+deserialized. The full archive extractor is not used.
 
-The primary model comparison uses the same train/validation rows and seeds 42,
-123 and 2026 for:
+The experiment runs 45 model fits across seeds 42, 123 and 2026:
 
-- word and character TF-IDF baselines
-- baseline RF and XGBoost
-- full typed RF and XGBoost
+- Word and character TF-IDF baselines. Each model selects from the configured
+  regularization values using validation data. Vocabularies are fitted on training
+  offers only.
+- Random Forest baseline, full typed profile and group-level additions/removals.
+  All profiles use one fixed 150-tree candidate, with the same train and validation
+  rows and the same three seeds.
+- XGBoost baseline and full typed profile. Both use the same first configured
+  candidate, the same train and validation rows, and the same three seeds.
+  Early stopping uses the validation partition.
 
-The primary RF/XGBoost models use the existing configured candidate grids and
-validation-only model/threshold selection. RF feature-group ablations use one
-predeclared fixed RF candidate for every profile, including the baseline and full
-typed reference; this makes the deltas paired without repeating a separate
-four-candidate search for each feature subset. These group ablations use all three
-seeds. Single-attribute leave-one-out ablations use the same fixed candidate on
-seed 42, reusing the corresponding fixed baseline/full references from the group
-ablation rather than refitting them. Single-attribute effects are exploratory
-single-seed evidence.
+The group-addition profiles compare each typed group against the original
+18-column baseline. Group-removal profiles compare the full typed profile with
+one group removed. The alias-aware brand-state features are excluded from
+group-addition profiles and retained in the full and group-removal profiles.
+This keeps the feature contribution comparisons distinct. Random Forest and
+XGBoost parameters used for each fitted run, including XGBoost best iteration,
+are saved with the JSON evidence.
 
-The report includes precision, recall, F1, average precision (PR-AUC),
-hard-negative and random-negative false-positive rates, raw probability
-Brier/log loss/ECE, match/review/reject coverage under explicit assumed decision
-costs, per-attribute missing/ambiguous sensitivity, and representative validation
-errors. Validation-graph clustering diagnostics are computed once at seed 42 for
-the word/character TF-IDF and primary baseline/full-typed RF/XGBoost comparisons;
-group and single-attribute ablations retain pairwise metrics without repeating
-the expensive cluster-construction step. False-positive cluster pairs represent
-false merges, while false-negative cluster pairs represent fragmentation on that
-observed validation graph.
+The JSON records precision, recall, F1, PR-AUC, hard-negative and random-negative
+false-positive rates, calibration diagnostics, decision coverage, per-attribute
+missing and ambiguous subgroup metrics, representative validation errors,
+fit and inference times, and fitted model parameters. The JSON and Markdown
+progress files are updated after every completed model fit. If a workflow is
+cancelled, the saved files show the completed runs and an incomplete status.
+An incomplete run is not accepted as a completed experiment.
 
-The pair-graph clustering diagnostic uses entity IDs only as truth labels for
-clustering metrics. It is not an end-to-end catalogue clustering benchmark. The
-validation scores are model-development estimates because this same partition is
-used for model/profile selection and threshold tuning. Calibration metrics are
-diagnostics on raw validation probabilities, not a held-out calibration estimate.
+Validation graph clustering diagnostics are computed once at seed 42 for the
+baseline and full typed Random Forest and XGBoost models. The report includes
+B-cubed and pairwise clustering precision, recall and F1, false-merge pairs and
+fragmented pairs. These metrics describe the graph induced by validation pairs.
+They are not an end-to-end catalogue clustering benchmark. Entity IDs are used
+only as clustering truth labels, never as predictive features.
 
+All model and threshold selection use validation data. Precision, recall, F1,
+PR-AUC, calibration and decision coverage are development estimates, not
+independent final performance estimates. Decision thresholds use assumed costs
+(FP=5, FN=1, review=0.25). The experiment covers one approved WDC Products
+configuration: 50% corner-case, small, unseen. It does not establish
+generalisation to other benchmark configurations or marketplace domains.
+
+The JSON stores the experiment commit and script hashes, configuration hash,
+archive and partition hashes, seed list, package versions, Python version,
+platform details and model parameters. The Markdown report is generated from
+the same JSON evidence after the experiment completes.
+ 
 ## Limits and operating guidance
 
 - A text-only parser cannot recover a missing model number, unit or generation.
