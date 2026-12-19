@@ -9,7 +9,11 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 
 from product_resolution.classical.evaluation import select_threshold
-from product_resolution.classical.structured import FEATURE_NAMES, build_structured_features
+from product_resolution.classical.structured import (
+    FEATURE_NAMES,
+    build_structured_features,
+    structured_feature_names,
+)
 from product_resolution.schema import PairwiseExample
 
 
@@ -21,9 +25,10 @@ class StructuredModel:
     threshold: float
     validation_metrics: dict[str, Any]
     feature_names: tuple[str, ...] = FEATURE_NAMES
+    feature_profile: str = "baseline"
 
     def predict_scores(self, examples: list[PairwiseExample]) -> np.ndarray:
-        features = build_structured_features(examples)
+        features = build_structured_features(examples, profile=self.feature_profile)
         scores = np.asarray(self.classifier.predict_proba(features))
         return scores[:, 1]
 
@@ -65,10 +70,12 @@ def fit_random_forest(
     seed: int,
     candidates: tuple[dict[str, Any], ...] | None = None,
     class_weight: str | dict[int, float] | None = "balanced_subsample",
+    feature_profile: str = "baseline",
 ) -> StructuredModel:
     y_train, y_validation = _check_training_labels(train, validation)
-    x_train = build_structured_features(train)
-    x_validation = build_structured_features(validation)
+    x_train = build_structured_features(train, profile=feature_profile)
+    x_validation = build_structured_features(validation, profile=feature_profile)
+    feature_names = structured_feature_names(feature_profile)
     if candidates is None:
         candidates = (
             {
@@ -128,7 +135,15 @@ def fit_random_forest(
             best = candidate
     if best is None:
         raise RuntimeError("Random Forest candidate search produced no fitted model")
-    return StructuredModel(best[3], "random_forest", best[5], best[4], best[6])
+    return StructuredModel(
+        best[3],
+        "random_forest",
+        best[5],
+        best[4],
+        best[6],
+        feature_names=feature_names,
+        feature_profile=feature_profile,
+    )
 
 
 def fit_xgboost(
@@ -137,6 +152,7 @@ def fit_xgboost(
     seed: int,
     early_stopping_rounds: int = 40,
     candidates: tuple[dict[str, Any], ...] | None = None,
+    feature_profile: str = "baseline",
 ) -> StructuredModel:
     try:
         from xgboost import XGBClassifier
@@ -146,8 +162,9 @@ def fit_xgboost(
         ) from exc
 
     y_train, y_validation = _check_training_labels(train, validation)
-    x_train = build_structured_features(train)
-    x_validation = build_structured_features(validation)
+    x_train = build_structured_features(train, profile=feature_profile)
+    x_validation = build_structured_features(validation, profile=feature_profile)
+    feature_names = structured_feature_names(feature_profile)
     if candidates is None:
         candidates = (
             {
@@ -182,7 +199,6 @@ def fit_xgboost(
 
     positive_count = int(np.count_nonzero(y_train == 1))
     negative_count = int(np.count_nonzero(y_train == 0))
-    # Class imbalance is calculated from training labels only.
     scale_pos_weight = negative_count / positive_count
 
     best: tuple[float, float, int, Any, float, dict[str, Any], dict[str, Any]] | None = None
@@ -238,4 +254,12 @@ def fit_xgboost(
             best = candidate
     if best is None:
         raise RuntimeError("XGBoost candidate search produced no fitted model")
-    return StructuredModel(best[3], "xgboost", best[5], best[4], best[6])
+    return StructuredModel(
+        best[3],
+        "xgboost",
+        best[5],
+        best[4],
+        best[6],
+        feature_names=feature_names,
+        feature_profile=feature_profile,
+    )

@@ -112,9 +112,9 @@ def test_graph_and_clustering_reject_non_finite_edge_probabilities():
 
 def test_constrained_clustering_blocks_conflicting_capacity_along_a_chain():
     rows = [
-        {"id": "small", "title": "Phone 128GB"},
+        {"id": "small", "title": "Phone 128GB storage"},
         {"id": "bridge", "title": "Phone"},
-        {"id": "large", "title": "Phone 256GB"},
+        {"id": "large", "title": "Phone 256GB storage"},
     ]
     groups = constrained_union_find(
         rows,
@@ -147,3 +147,57 @@ def test_missing_non_finite_identity_attributes_are_not_contradictions():
     }
     assert compatibility_conflicts(left, right) == []
     assert math.isnan(left["model_number"])
+
+
+def test_clustering_uses_only_high_confidence_text_derived_identity_values():
+    left = {
+        "id": "left",
+        "brand": "Acme",
+        "title": "Acme Product ab123",
+        "model_number": "X100",
+        "capacity": "128GB",
+        "category": "phone",
+    }
+    right = {
+        "id": "right",
+        "brand": "Acme",
+        "title": "Acme Product ab124",
+        "model_number": "X200",
+        "capacity": "256GB",
+        "category": "tablet",
+    }
+    # Lowercase incidental model-like tokens are ambiguous, and metadata is outside
+    # the identity-only contract. It must not create a hard clustering contradiction.
+    assert compatibility_conflicts(left, right) == []
+
+
+def test_text_model_number_cue_can_support_a_hard_conflict():
+    left = {"id": "left", "brand": "Acme", "title": "Acme device Model No: ab123"}
+    right = {"id": "right", "brand": "Acme", "title": "Acme device Model No: ab124"}
+    assert compatibility_conflicts(left, right) == ["model_number"]
+
+
+def test_clustering_blocks_device_to_accessory_merge_from_title_text():
+    left = {
+        "id": "phone",
+        "brand": "Samsung",
+        "title": "Samsung Galaxy S24 smartphone",
+    }
+    right = {
+        "id": "case",
+        "brand": "Samsung",
+        "title": "Protective case for Samsung Galaxy S24",
+    }
+    assert "product_type" in compatibility_conflicts(left, right)
+
+
+def test_multi_valued_or_generic_specification_does_not_hard_veto():
+    left = {"id": "left", "brand": "Acme", "title": "Acme device 128GB or 256GB"}
+    right = {"id": "right", "brand": "Acme", "title": "Acme device 512GB"}
+    assert compatibility_conflicts(left, right) == []
+
+
+def test_connectivity_version_is_pairwise_evidence_not_universal_cluster_veto():
+    left = {"id": "left", "brand": "Acme", "title": "Acme wireless router Wi-Fi 6"}
+    right = {"id": "right", "brand": "Acme", "title": "Acme wireless router Wi-Fi 7"}
+    assert compatibility_conflicts(left, right) == []
