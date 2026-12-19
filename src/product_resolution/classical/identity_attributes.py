@@ -431,7 +431,7 @@ def _is_compatibility_reference(text: str, start: int) -> bool:
     return bool(
         re.search(
             r"\b(?:for|compatible\s+with|works\s+with|designed\s+for|"
-            r"fits|replacement\s+for|made\s+for)\s*$",
+            r"fits|replacement\s+for|made\s+for)\s+(?:[\w&.-]+\s+){0,3}$",
             prefix,
             re.IGNORECASE,
         )
