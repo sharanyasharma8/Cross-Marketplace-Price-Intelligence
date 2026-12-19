@@ -508,3 +508,32 @@ def test_product_type_synonyms_do_not_self_conflict() -> None:
     assert compare_attribute(mobile, smartphone, "product_type").state == (
         ComparisonState.NORMALIZED_AGREEMENT
     )
+
+
+
+def test_memory_card_capacity_is_not_inferred_as_phone_storage_from_compatibility_text() -> None:
+    attrs = _attrs("MicroSD memory card 256GB compatible with Samsung Galaxy S24")
+    assert not attrs.get("storage_gb")
+    assert [item.canonical for item in attrs.get("capacity_gb")] == ["256"]
+
+
+def test_compatibility_reference_does_not_become_product_type_identity() -> None:
+    stylus = _attrs("Stylus compatible with iPad Pro")
+    tablet = _attrs("Apple iPad Pro tablet")
+    comparison = compare_attribute(stylus, tablet, "product_type")
+    assert comparison.state == ComparisonState.AMBIGUOUS
+    assert comparison.confidence < 0.88
+
+
+def test_variant_word_away_from_model_family_is_not_high_confidence() -> None:
+    attrs = _attrs("iPhone 15 case with Pro-level screen protection")
+    values = attrs.get("variant_tier")
+    assert values
+    assert max(item.confidence for item in values) < 0.88
+
+
+def test_variant_for_compatible_phone_is_not_high_confidence() -> None:
+    attrs = _attrs("Protective case for iPhone 15 Pro Max")
+    values = attrs.get("variant_tier")
+    assert values
+    assert max(item.confidence for item in values) < 0.88
