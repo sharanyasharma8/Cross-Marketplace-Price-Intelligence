@@ -89,7 +89,12 @@ def structured_feature_names(profile: str = "baseline") -> tuple[str, ...]:
     if profile not in _PROFILE_ATTRIBUTES:
         raise ValueError(f"Unsupported structured feature profile: {profile}")
     names = list(BASELINE_FEATURE_NAMES)
-    if profile != "typed_without_brand":
+    include_brand_state = (
+        profile != "typed_without_brand"
+        and profile not in _PROFILE_GROUPS
+        and not profile.startswith("typed_only_")
+    )
+    if include_brand_state:
         names.extend(
             (
                 "brand_canonical_exact",
@@ -163,7 +168,12 @@ def pair_features(pair: PairwiseExample, profile: str = "baseline") -> dict[str,
 
     left_attributes = extract_identity_attributes(pair.left)
     right_attributes = extract_identity_attributes(pair.right)
-    if profile != "typed_without_brand":
+    include_brand_state = (
+        profile != "typed_without_brand"
+        and profile not in _PROFILE_GROUPS
+        and not profile.startswith("typed_only_")
+    )
+    if include_brand_state:
         brand_comparison = compare_attribute(left_attributes, right_attributes, "brand")
         brand_state_names = {
             ComparisonState.EXACT_AGREEMENT: "exact",
