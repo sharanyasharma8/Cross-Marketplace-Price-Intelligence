@@ -230,6 +230,25 @@ def test_product_type_distinguishes_device_from_accessory() -> None:
     assert comparison.state == ComparisonState.CONTRADICTION
 
 
+def test_phone_bundle_keeps_phone_identity_separate_from_included_case() -> None:
+    bundle = _attrs("Samsung Galaxy S24 smartphone with protective case included")
+    phone = _attrs("Samsung Galaxy S24 smartphone")
+    accessory = _attrs("Protective case for Samsung Galaxy S24")
+
+    bundle_types = {item.canonical for item in bundle.get("product_type")}
+    accessory_types = {item.canonical for item in accessory.get("product_type")}
+
+    assert bundle_types == {"smartphone"}
+    assert accessory_types == {"phone_case"}
+    assert compare_attribute(bundle, phone, "product_type").state in {
+        ComparisonState.EXACT_AGREEMENT,
+        ComparisonState.NORMALIZED_AGREEMENT,
+    }
+    assert compare_attribute(accessory, phone, "product_type").state == (
+        ComparisonState.CONTRADICTION
+    )
+
+
 def test_accessory_synonyms_resolve_to_same_product_type() -> None:
     left = _attrs("Tempered glass screen protector for phone")
     right = _attrs("Privacy glass screen protector")

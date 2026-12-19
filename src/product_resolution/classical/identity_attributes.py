@@ -615,11 +615,14 @@ def _parse_product_types(
     if "phone_case" in names or "screen_protector" in names:
         names.difference_update({"phone", "smartphone", "device_case"})
     elif "device_case" in names and "smartphone" in names:
-        case_raw = raw_by_name["device_case"]
-        names.discard("device_case")
-        names.discard("smartphone")
-        names.add("phone_case")
-        raw_by_name["phone_case"] = case_raw
+        if compatibility_by_name.get("smartphone", False):
+            case_raw = raw_by_name["device_case"]
+            names.discard("device_case")
+            names.discard("smartphone")
+            names.add("phone_case")
+            raw_by_name["phone_case"] = case_raw
+        else:
+            names.discard("device_case")
     if "smartphone" in names:
         names.discard("phone")
     if "smartwatch" in names:
