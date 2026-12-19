@@ -879,7 +879,6 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
     return result
 
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, default=Path("data/raw/wdc-products"))
