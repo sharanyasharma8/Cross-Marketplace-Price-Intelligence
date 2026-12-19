@@ -537,3 +537,21 @@ def test_variant_for_compatible_phone_is_not_high_confidence() -> None:
     values = attrs.get("variant_tier")
     assert values
     assert max(item.confidence for item in values) < 0.88
+
+
+def test_single_group_profiles_do_not_include_alias_aware_brand_features() -> None:
+    pair = _pair(
+        _offer("group-left", "Acme Phone X100"),
+        _offer("group-right", "Acme Phone X200"),
+    )
+    for profile, attribute in (
+        ("typed_model", "model_number"),
+        ("typed_specs", "storage_gb"),
+        ("typed_pack", "pack_quantity"),
+        ("typed_variants", "variant_tier"),
+    ):
+        names = structured_feature_names(profile)
+        features = pair_features(pair, profile)
+        assert "brand_canonical_exact" not in names
+        assert "brand_canonical_exact" not in features
+        assert f"{attribute}_missing" in names
