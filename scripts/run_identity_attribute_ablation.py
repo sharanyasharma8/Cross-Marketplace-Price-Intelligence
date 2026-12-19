@@ -477,7 +477,8 @@ def _render_report(result: dict[str, Any]) -> str:
         "",
         "## Validation model comparison",
         "",
-        "| Model/profile | Precision | Recall | F1 | PR-AUC | Hard-negative FPR | Random-negative FPR |",
+        "| Model/profile | Precision | Recall | F1 | PR-AUC | "
+        "Hard-negative FPR | Random-negative FPR |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     primary_profiles = {
@@ -508,7 +509,8 @@ def _render_report(result: dict[str, Any]) -> str:
             "profile, and XGBoost baseline and full typed profile. This is a diagnostic on the",
             "observed validation graph, not an end-to-end catalogue clustering benchmark.",
             "",
-            "| Model/profile | B-cubed F1 | Pair P | Pair R | Pair F1 | False-merge pairs | Fragmented pairs |",
+            "| Model/profile | B-cubed F1 | Pair P | Pair R | Pair F1 | "
+            "False-merge pairs | Fragmented pairs |",
             "|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -652,6 +654,7 @@ def _render_report(result: dict[str, Any]) -> str:
             f"- 50pair archive SHA-256: {result['provenance']['archive']['sha256']}",
             f"- Train split SHA-256: {result['provenance']['partitions']['train']['sha256']}",
             f"- Validation split SHA-256: "
+            f"{result['provenance']['partitions']['validation']['sha256']}",
             "- Partitions parsed: train, validation only.",
         ]
     )
