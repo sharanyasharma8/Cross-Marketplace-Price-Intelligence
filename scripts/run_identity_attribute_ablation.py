@@ -5,10 +5,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import platform
 import statistics
+import sys
 import time
 from collections import Counter
 from dataclasses import asdict
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, cast
 
@@ -47,7 +51,7 @@ from product_resolution.validation import validate_pairwise, validate_split_over
 SEEDS = (42, 123, 2026)
 FIXED_RF_CANDIDATE = (
     {
-        "n_estimators": 300,
+        "n_estimators": 150,
         "max_depth": None,
         "min_samples_leaf": 2,
         "max_features": "sqrt",
@@ -399,6 +403,67 @@ def _aggregate_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def _package_version(name: str) -> str | None:
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return None
+
+
+def _write_progress_checkpoint(
+    output_root: Path,
+    status: str,
+    runs: dict[str, list[dict[str, Any]]],
+    planned_model_runs: int,
+    provenance: dict[str, Any] | None,
+    reproducibility: dict[str, Any],
+    run_configuration: dict[str, Any],
+) -> None:
+    output_root.mkdir(parents=True, exist_ok=True)
+    completed = sum(len(items) for items in runs.values())
+    payload = {
+        "status": status,
+        "completed_model_runs": completed,
+        "planned_model_runs": planned_model_runs,
+        "seeds": list(SEEDS),
+        "provenance": provenance,
+        "reproducibility": reproducibility,
+        "run_configuration": run_configuration,
+        "runs": runs,
+    }
+    target = output_root / "identity_attribute_ablation.json"
+    temporary = output_root / "identity_attribute_ablation.json.tmp"
+    temporary.write_text(
+        json.dumps(payload, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, target)
+
+    lines = [
+        "# Typed identity-attribute ablation",
+        "",
+        f"Status: **{status}**",
+        f"Completed model runs: **{completed}/{planned_model_runs}**",
+        "",
+        "This file is updated after each completed model run. An incomplete run is not an accepted experiment.",
+        "",
+        "| Model/profile | Seed | Precision | Recall | F1 | PR-AUC | Fit seconds |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for model_name, items in sorted(runs.items()):
+        for item in items:
+            metrics = item["validation"]
+            lines.append(
+                f"| {model_name} | {item['seed']} | {metrics['precision']:.4f} | "
+                f"{metrics['recall']:.4f} | {metrics['f1']:.4f} | "
+                f"{metrics['pr_auc']:.4f} | {item['fit_seconds']:.2f} |"
+            )
+    (output_root / "IDENTITY_ATTRIBUTE_ABLATION.md").write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+
 def _render_report(result: dict[str, Any]) -> str:
     lines = [
         "# Typed identity-attribute ablation (train/validation only)",
@@ -409,15 +474,24 @@ def _render_report(result: dict[str, Any]) -> str:
         f"- Validation rows: {result['provenance']['partitions']['validation']['row_count']:,}",
         "- Held-out test rows parsed or loaded: **0**",
         "- Predictive fields: **brand, title, description only**",
+        f"- Experiment source commit: {result['reproducibility']['commit_sha']}",
+        f"- Configuration SHA-256: {result['reproducibility']['config_sha256']}",
         "",
         "## Validation model comparison",
         "",
-        "| Model/profile | Precision | Recall | F1 | PR-AUC | "
-        "Hard-negative FPR | Random-negative FPR |",
+        "| Model/profile | Precision | Recall | F1 | PR-AUC | Hard-negative FPR | Random-negative FPR |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
+    primary_profiles = {
+        "rf_group__baseline",
+        "rf_group__typed_all",
+        "xgb__baseline",
+        "xgb__typed_all",
+        "word_tfidf",
+        "character_tfidf",
+    }
     for name, summary in result["summaries"].items():
-        if name.startswith("rf_group__"):
+        if name not in primary_profiles:
             continue
         metrics = summary["metrics"]
         lines.append(
@@ -432,12 +506,9 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Validation graph clustering diagnostics",
             "",
-            "Computed on the seed-42 validation pair graph for the TF-IDF, RF and XGBoost "
-            "baseline/full-typed profiles only. Group and single-attribute ablations retain "
-            "pairwise metrics without repeating expensive cluster construction.",
+            "Computed on the seed-42 validation pair graph for the RF baseline, RF full typed profile, and XGBoost baseline and full typed profile. This is a diagnostic on the observed validation graph, not an end-to-end catalogue clustering benchmark.",
             "",
-            "| Model/profile | B-cubed F1 | Pair P | Pair R | Pair F1 | "
-            "False-merge pairs | Fragmented pairs |",
+            "| Model/profile | B-cubed F1 | Pair P | Pair R | Pair F1 | False-merge pairs | Fragmented pairs |",
             "|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -454,72 +525,53 @@ def _render_report(result: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## Feature-group ablations",
+            "## Feature-group additions",
             "",
-            "All repeated-seed RF group profiles use the same training examples and validation "
-            "examples, one fixed RF candidate, threshold-selection rule and seeds. Each typed "
-            "profile adds only the named text-derived feature group to the historical 18-feature "
-            "RF representation, or removes the named group from typed_all.",
+            "Each profile adds one typed attribute group to the historical 18-column representation. Group-only profiles exclude alias-aware brand features, so these comparisons isolate the selected group.",
             "",
             "| RF profile | Delta validation F1 vs baseline | Delta PR-AUC vs baseline |",
             "|---|---:|---:|",
         ]
     )
     baseline = result["summaries"]["rf_group__baseline"]["metrics"]
-    for name, summary in result["summaries"].items():
-        if not name.startswith("rf_group__") or name == "rf_group__baseline":
-            continue
+    for profile in ("typed_model", "typed_specs", "typed_pack", "typed_variants"):
+        summary = result["summaries"][f"rf_group__{profile}"]["metrics"]
         lines.append(
-            f"| {name.removeprefix('rf_group__')} | "
-            f"{summary['metrics']['f1']['mean'] - baseline['f1']['mean']:+.4f} | "
-            f"{summary['metrics']['pr_auc']['mean'] - baseline['pr_auc']['mean']:+.4f} |"
+            f"| {profile} | {summary['f1']['mean'] - baseline['f1']['mean']:+.4f} | "
+            f"{summary['pr_auc']['mean'] - baseline['pr_auc']['mean']:+.4f} |"
         )
     lines.extend(
         [
             "",
-            "## Single-attribute ablations",
+            "## Feature-group removals",
             "",
-            "These use seed 42 and one fixed RF candidate rather than the four-candidate search. "
-            "They isolate one attribute's contribution with lower compute, but are exploratory "
-            "single-seed evidence and must not be compared as a statistically stable estimate.",
+            "These profiles remove one group from the full typed representation. The alias-aware brand features and all other typed groups remain in place.",
             "",
-            "| Attribute removed from typed_all | Delta F1 vs fixed typed_all | "
-            "Delta PR-AUC vs fixed typed_all |",
+            "| RF profile | Delta validation F1 vs full typed | Delta PR-AUC vs full typed |",
             "|---|---:|---:|",
         ]
     )
-    fixed_full = result["single_attribute_ablation"]["fixed_rf__typed_all"]["validation"]
-    for attribute in result["single_attribute_ablation"]["attributes"]:
-        current = result["single_attribute_ablation"][f"without__{attribute}"]["validation"]
+    typed_all = result["summaries"]["rf_group__typed_all"]["metrics"]
+    for group in ("model", "specs", "pack", "variants", "product_type"):
+        summary = result["summaries"][f"rf_group__typed_without_{group}"]["metrics"]
         lines.append(
-            f"| {attribute} | {current['f1'] - fixed_full['f1']:+.4f} | "
-            f"{current['pr_auc'] - fixed_full['pr_auc']:+.4f} |"
+            f"| without {group} | {summary['f1']['mean'] - typed_all['f1']['mean']:+.4f} | "
+            f"{summary['pr_auc']['mean'] - typed_all['pr_auc']['mean']:+.4f} |"
         )
     lines.extend(
         [
             "",
             "## Interpretation and limitations",
             "",
-            "- These are development estimates on one approved WDC Products configuration: 50% "
-            "corner-case, small, unseen. They are not a final test estimate or evidence of "
-            "generalization to the other eight approved configurations.",
-            "- Precision, recall, F1 and PR-AUC are measured on the validation partition used for "
-            "model/profile selection and threshold tuning. Treat them as development evidence, not "
-            "an unbiased final performance claim.",
-            "- Calibration metrics describe raw validation probabilities; no held-out calibration "
-            "estimate is claimed.",
-            "- Match/review/reject thresholds are chosen on validation with assumed costs "
-            "(FP=5, FN=1, review=0.25). Resulting coverage is in-sample.",
-            "- Clustering metrics use only the graph induced by validation pairs. Ground-truth "
-            "entity IDs are evaluation labels only, never features. Cluster metrics are computed "
-            "once per principal model at seed 42; feature-subset ablations report "
-            "pairwise metrics.",
-            "- Parser output is rule-based and confidence-tagged. Brand aliases and product-type "
-            "cues are finite vocabularies; locale-specific units, uncommon model schemes, bundle "
-            "listings, promotional text and selectable options can remain ambiguous.",
-            "- Missing values are not synthesized. Weak or conflicting extraction never becomes "
-            "a hard cluster veto. Transformer, retrieval, candidate-generation and test reports "
-            "are unchanged.",
+            "- All model selection and threshold selection use the validation partition. These are development estimates, not independent final performance estimates.",
+            "- RF baseline, typed profiles and group ablations use one fixed candidate and the same seeds. XGBoost baseline and full typed profile use one fixed configured candidate and the same seeds.",
+            "- TF-IDF word and character models are reference text baselines. Their vocabularies are fitted on training offers only.",
+            "- The experiment uses one approved WDC Products configuration: 50% corner-case, small, unseen. It does not establish generalisation to other configurations or marketplace domains.",
+            "- Match, review and reject thresholds are selected on validation using assumed costs (FP=5, FN=1, review=0.25). Coverage is in-sample.",
+            "- Clustering metrics use the graph induced by validation pairs. Entity IDs are evaluation labels only, never predictive features. Clustering is measured once at seed 42 for each principal model.",
+            "- Missing-attribute subgroup results describe the RF full typed profile only. Small subgroups should not be over-interpreted.",
+            "- Parser output is rule-based and confidence-tagged. Brand aliases and product-type cues use finite vocabularies. Locale-specific units, uncommon model schemes, bundle listings, promotional text and selectable options can remain ambiguous.",
+            "- Missing values are not synthesized. Weak or conflicting extraction never becomes a hard cluster veto. Transformer, retrieval, candidate-generation and held-out test reports are unchanged.",
             "",
             "## Extraction coverage by attribute",
             "",
@@ -539,9 +591,7 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Sensitivity to missing attributes",
             "",
-            "The JSON records per-model validation metrics for subsets where each attribute is "
-            "missing or ambiguous. The table below reports missing-subset F1 for the repeated-seed "
-            "RF typed_all profile; counts and other metrics remain in the JSON.",
+            "The JSON records validation metrics for missing and ambiguous subsets. The table reports missing-subset F1 for the repeated-seed RF full typed profile.",
             "",
             "| Attribute | Missing-pair count | Mean validation F1 |",
             "|---|---:|---:|",
@@ -550,7 +600,7 @@ def _render_report(result: dict[str, Any]) -> str:
     for attribute in ATTRIBUTE_NAMES:
         subsets = [
             run["missing_attribute_performance"][attribute]["missing"]
-            for run in result["runs"]["rf__typed_all"]
+            for run in result["runs"]["rf_group__typed_all"]
             if run["missing_attribute_performance"][attribute]["missing"]["metrics"] is not None
         ]
         if subsets:
@@ -565,15 +615,24 @@ def _render_report(result: dict[str, Any]) -> str:
             "",
             "## Representative validation errors",
             "",
-            "See the paired JSON result for bounded high-confidence false positives and low-score "
-            "false negatives per model. These are diagnostic, not adjudicated product facts.",
+            "See the JSON result for bounded validation false positives and false negatives per model. These examples are diagnostic, not adjudicated product facts.",
+            "",
+            "## Reproducibility",
+            "",
+            f"- Python: {result['reproducibility']['python']}",
+            f"- Platform: {result['reproducibility']['platform']}",
+            f"- Processor: {result['reproducibility']['processor'] or 'not reported'}",
+            f"- CPU count: {result['reproducibility']['cpu_count']}",
+            f"- NumPy: {result['reproducibility']['numpy']}",
+            f"- scikit-learn: {result['reproducibility']['scikit_learn']}",
+            f"- XGBoost: {result['reproducibility']['xgboost']}",
+            f"- Run configuration: {json.dumps(result['run_configuration'], sort_keys=True)}",
             "",
             "## Provenance",
             "",
             f"- 50pair archive SHA-256: {result['provenance']['archive']['sha256']}",
             f"- Train split SHA-256: {result['provenance']['partitions']['train']['sha256']}",
-            f"- Validation split SHA-256: "
-            f"{result['provenance']['partitions']['validation']['sha256']}",
+            f"- Validation split SHA-256: {result['provenance']['partitions']['validation']['sha256']}",
             "- Partitions parsed: train, validation only.",
         ]
     )
@@ -581,8 +640,7 @@ def _render_report(result: dict[str, Any]) -> str:
 
 
 def run(output_root: Path, data_root: Path) -> dict[str, Any]:
-    train, validation, provenance = _load_development(data_root)
-    attribute_states = _validation_attribute_states(validation)
+    output_root.mkdir(parents=True, exist_ok=True)
     config_path = Path("config/classical_baselines.json")
     model_config = json.loads(config_path.read_text(encoding="utf-8"))
     tfidf_settings = model_config.get("tfidf", {})
@@ -590,12 +648,82 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
     word_ngrams = tuple(int(value) for value in tfidf_settings.get("word_ngram_range", (1, 2)))
     char_ngrams = tuple(int(value) for value in tfidf_settings.get("character_ngram_range", (3, 5)))
     rf_settings = model_config.get("random_forest", {})
-    rf_candidates = tuple(dict(value) for value in rf_settings["candidates"])
     xgb_settings = model_config.get("xgboost", {})
-    xgb_candidates = tuple(dict(value) for value in xgb_settings["candidates"])
+    configured_xgb_candidates = tuple(
+        dict(value) for value in xgb_settings.get("candidates", ())
+    )
+    if not configured_xgb_candidates:
+        raise ValueError("At least one configured XGBoost candidate is required.")
+    fixed_xgb_candidate = configured_xgb_candidates[0]
+    fixed_xgb_candidates = (fixed_xgb_candidate,)
     xgb_early_stopping = int(xgb_settings.get("early_stopping_rounds", 40))
 
+    run_configuration = {
+        "seeds": list(SEEDS),
+        "tfidf": {
+            "c_values": list(c_values),
+            "word_ngram_range": list(word_ngrams),
+            "character_ngram_range": list(char_ngrams),
+            "class_weight": tfidf_settings.get("class_weight", "balanced"),
+        },
+        "random_forest": {
+            "candidate": FIXED_RF_CANDIDATE[0],
+            "class_weight": rf_settings.get("class_weight", "balanced_subsample"),
+        },
+        "xgboost": {
+            "candidate": fixed_xgb_candidate,
+            "early_stopping_rounds": xgb_early_stopping,
+        },
+        "clustering_seed": SEEDS[0],
+    }
+    planned_model_runs = len(SEEDS) * (2 + 1 + len(GROUP_PROFILES) + 2)
     runs_by_model: dict[str, list[dict[str, Any]]] = {}
+    reproducibility = {
+        "commit_sha": os.getenv("GITHUB_SHA", "local"),
+        "git_ref": os.getenv("GITHUB_REF", "local"),
+        "config_sha256": _sha256(config_path),
+        "script_sha256": _sha256(Path(__file__)),
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "numpy": np.__version__,
+        "scikit_learn": _package_version("scikit-learn"),
+        "xgboost": _package_version("xgboost"),
+    }
+    _write_progress_checkpoint(
+        output_root,
+        "loading_data",
+        runs_by_model,
+        planned_model_runs,
+        None,
+        reproducibility,
+        run_configuration,
+    )
+    train, validation, provenance = _load_development(data_root)
+    attribute_states = _validation_attribute_states(validation)
+    _write_progress_checkpoint(
+        output_root,
+        "training",
+        runs_by_model,
+        planned_model_runs,
+        provenance,
+        reproducibility,
+        run_configuration,
+    )
+
+    def record_run(model_name: str, item: dict[str, Any]) -> None:
+        runs_by_model.setdefault(model_name, []).append(item)
+        _write_progress_checkpoint(
+            output_root,
+            "training",
+            runs_by_model,
+            planned_model_runs,
+            provenance,
+            reproducibility,
+            run_configuration,
+        )
+
     for seed in SEEDS:
         for feature_mode in ("word", "character"):
             model_name = f"{feature_mode}_tfidf"
@@ -610,43 +738,18 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 feature_mode=cast(TfidfMode, feature_mode),
                 class_weight=tfidf_settings.get("class_weight", "balanced"),
             )
-            item = _evaluate(
+            record_run(
                 model_name,
-                model,
-                validation,
-                seed,
-                time.perf_counter() - started,
-                attribute_states,
-                include_clustering=seed == SEEDS[0],
+                _evaluate(
+                    model_name,
+                    model,
+                    validation,
+                    seed,
+                    time.perf_counter() - started,
+                    attribute_states,
+                ),
             )
-            runs_by_model.setdefault(model_name, []).append(item)
 
-        # Primary baseline-vs-full comparison uses the configured candidate search.
-        for profile in ("baseline", "typed_all"):
-            model_name = f"rf__{profile}"
-            started = time.perf_counter()
-            model = fit_random_forest(
-                train,
-                validation,
-                seed,
-                rf_candidates,
-                rf_settings.get("class_weight", "balanced_subsample"),
-                feature_profile=profile,
-            )
-            item = _evaluate(
-                model_name,
-                model,
-                validation,
-                seed,
-                time.perf_counter() - started,
-                attribute_states,
-                include_clustering=seed == SEEDS[0],
-            )
-            runs_by_model.setdefault(model_name, []).append(item)
-
-        # Feature-group ablations use one identical, predeclared RF configuration.
-        # This keeps group deltas paired and avoids repeating a four-way search for
-        # every feature subset.
         for profile in ("baseline", *GROUP_PROFILES):
             model_name = f"rf_group__{profile}"
             started = time.perf_counter()
@@ -658,15 +761,18 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 rf_settings.get("class_weight", "balanced_subsample"),
                 feature_profile=profile,
             )
-            item = _evaluate(
+            record_run(
                 model_name,
-                model,
-                validation,
-                seed,
-                time.perf_counter() - started,
-                attribute_states,
+                _evaluate(
+                    model_name,
+                    model,
+                    validation,
+                    seed,
+                    time.perf_counter() - started,
+                    attribute_states,
+                    include_clustering=seed == SEEDS[0] and profile in {"baseline", "typed_all"},
+                ),
             )
-            runs_by_model.setdefault(model_name, []).append(item)
 
         for profile in ("baseline", "typed_all"):
             model_name = f"xgb__{profile}"
@@ -676,52 +782,21 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
                 validation,
                 seed,
                 xgb_early_stopping,
-                xgb_candidates,
+                fixed_xgb_candidates,
                 feature_profile=profile,
             )
-            item = _evaluate(
+            record_run(
                 model_name,
-                model,
-                validation,
-                seed,
-                time.perf_counter() - started,
-                attribute_states,
-                include_clustering=seed == SEEDS[0],
+                _evaluate(
+                    model_name,
+                    model,
+                    validation,
+                    seed,
+                    time.perf_counter() - started,
+                    attribute_states,
+                    include_clustering=seed == SEEDS[0],
+                ),
             )
-            runs_by_model.setdefault(model_name, []).append(item)
-
-    # Use the first fixed-parameter RF runs as the seed-42 reference for the
-    # single-attribute ablation. The group and single-attribute ablations share
-    # the same candidate, data and split.
-    single_attribute: dict[str, Any] = {
-        "seed": SEEDS[0],
-        "candidate": FIXED_RF_CANDIDATE[0],
-        "attributes": list(ATTRIBUTE_NAMES),
-    }
-    single_attribute["fixed_rf__baseline"] = runs_by_model["rf_group__baseline"][0]
-    single_attribute["fixed_rf__typed_all"] = runs_by_model["rf_group__typed_all"][0]
-    fixed_full = single_attribute["fixed_rf__typed_all"]
-    for attribute in ATTRIBUTE_NAMES:
-        profile = f"typed_without_{attribute}"
-        if profile not in _PROFILE_ATTRIBUTES:
-            raise ValueError(f"Missing single-attribute ablation profile: {profile}")
-        model = fit_random_forest(
-            train,
-            validation,
-            SEEDS[0],
-            FIXED_RF_CANDIDATE,
-            rf_settings.get("class_weight", "balanced_subsample"),
-            feature_profile=profile,
-        )
-        single_attribute[f"without__{attribute}"] = _evaluate(
-            f"without__{attribute}",
-            model,
-            validation,
-            SEEDS[0],
-            0.0,
-            attribute_states,
-        )
-    single_attribute["fixed_typed_all_reference"] = fixed_full["validation"]
 
     summaries = {name: _aggregate_runs(items) for name, items in runs_by_model.items()}
     result = {
@@ -746,22 +821,32 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
             "source_metadata.attributes",
         ],
         "provenance": provenance,
+        "reproducibility": reproducibility,
+        "run_configuration": run_configuration,
         "summaries": summaries,
         "runs": runs_by_model,
-        "single_attribute_ablation": single_attribute,
         "attribute_diagnostics": _attribute_diagnostics(validation, attribute_states),
         "feature_profiles": {
             "baseline": list(structured_feature_names("baseline")),
             "typed_all": list(structured_feature_names("typed_all")),
             "group_profiles": list(GROUP_PROFILES),
+            "group_addition_profiles": [
+                "typed_model",
+                "typed_specs",
+                "typed_pack",
+                "typed_variants",
+            ],
+            "group_removal_profiles": [
+                "typed_without_model",
+                "typed_without_specs",
+                "typed_without_pack",
+                "typed_without_variants",
+                "typed_without_product_type",
+            ],
             "group_ablation_candidate": FIXED_RF_CANDIDATE[0],
             "cluster_diagnostic_seed": SEEDS[0],
-            "single_attribute_profiles": [
-                f"typed_without_{attribute}" for attribute in ATTRIBUTE_NAMES
-            ],
         },
     }
-    output_root.mkdir(parents=True, exist_ok=True)
     (output_root / "identity_attribute_ablation.json").write_text(
         json.dumps(result, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
@@ -771,6 +856,7 @@ def run(output_root: Path, data_root: Path) -> dict[str, Any]:
         encoding="utf-8",
     )
     return result
+
 
 
 def main() -> None:
