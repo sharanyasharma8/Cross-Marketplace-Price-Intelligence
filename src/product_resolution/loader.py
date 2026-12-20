@@ -121,13 +121,10 @@ def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     entity_id = _as_identifier(row[f"cluster_id{suffix}"], f"cluster_id{suffix}", path, index)
     offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
     optional_keys = tuple(
-        f"{name}{suffix}"
-        for name in OPTIONAL_OFFER_METADATA_FIELDS
-        if f"{name}{suffix}" in row
+        f"{name}{suffix}" for name in OPTIONAL_OFFER_METADATA_FIELDS if f"{name}{suffix}" in row
     )
     raw = {
-        key[: -len(suffix)] if suffix else key: row[key]
-        for key in (*offer_keys, *optional_keys)
+        key[: -len(suffix)] if suffix else key: row[key] for key in (*offer_keys, *optional_keys)
     }
     return Offer(
         offer_id=offer_id,

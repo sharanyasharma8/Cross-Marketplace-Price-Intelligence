@@ -5,6 +5,7 @@ calibrated on candidates retrieved from validation. The test partition is opened
 only after those choices are frozen and is used for the selected bi-encoder and
 the corresponding cross-encoder reranking evaluation.
 """
+
 # ruff: noqa: I001
 from __future__ import annotations
 
@@ -89,9 +90,7 @@ def _candidate_pairs(
     if not queries or not catalogue:
         raise ValueError("Each split must contain queries and a candidate catalogue.")
     catalogue_embeddings = encoder.encode_offers(catalogue)
-    index = DenseIndex(use_faiss=True, approximate=False).fit(
-        catalogue, catalogue_embeddings
-    )
+    index = DenseIndex(use_faiss=True, approximate=False).fit(catalogue, catalogue_embeddings)
     if index.backend != "faiss_exact":
         raise RuntimeError(
             "The two-stage matcher requires FAISS exact retrieval. "
@@ -139,9 +138,7 @@ def _candidate_pairs(
                 )
             )
 
-    eligible = {
-        query_id: truth for query_id, truth in query_to_truth.items() if truth
-    }
+    eligible = {query_id: truth for query_id, truth in query_to_truth.items() if truth}
     retrieved_positive_count = sum(
         len({offer_id(candidate) for candidate in query_to_candidates[query_id]} & truth)
         for query_id, truth in eligible.items()
@@ -176,9 +173,7 @@ def _ranking_metrics(
     examples: list[PairwiseExample],
     logits: np.ndarray,
 ) -> dict[str, float]:
-    score_by_pair = {
-        row.pair_id: float(score) for row, score in zip(examples, logits, strict=True)
-    }
+    score_by_pair = {row.pair_id: float(score) for row, score in zip(examples, logits, strict=True)}
     reciprocal_ranks: list[float] = []
     ndcg_values: list[float] = []
     for query_id, candidates in retrieval["query_to_candidates"].items():
@@ -193,16 +188,12 @@ def _ranking_metrics(
             ),
         )
         relevant_ranks = [
-            rank
-            for rank, candidate in enumerate(ranked, start=1)
-            if offer_id(candidate) in truth
+            rank for rank, candidate in enumerate(ranked, start=1) if offer_id(candidate) in truth
         ]
         reciprocal_ranks.append(1.0 / relevant_ranks[0] if relevant_ranks else 0.0)
         dcg = sum(1.0 / math.log2(rank + 1) for rank in relevant_ranks)
         ideal_count = min(len(truth), len(ranked))
-        ideal_dcg = sum(
-            1.0 / math.log2(rank + 1) for rank in range(1, ideal_count + 1)
-        )
+        ideal_dcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_count + 1))
         ndcg_values.append(dcg / ideal_dcg if ideal_dcg else 0.0)
     return {
         "mrr_at_k": float(np.mean(reciprocal_ranks)) if reciprocal_ranks else 0.0,
@@ -282,9 +273,7 @@ def run_two_stage(
         ("minilm_contrastive", contrastive_encoder),
         ("minilm_distilled", distilled_encoder),
     ):
-        validation_candidates[name] = _candidate_pairs(
-            encoder, validation, candidate_k=candidate_k
-        )
+        validation_candidates[name] = _candidate_pairs(encoder, validation, candidate_k=candidate_k)
     selected_retriever_name = max(
         validation_candidates,
         key=lambda name: (
@@ -311,21 +300,15 @@ def run_two_stage(
         teacher, calibration_rows
     )
     validation_logits, _ = score_examples(teacher, calibration_rows)
-    validation_ranking = _ranking_metrics(
-        selected_validation, calibration_rows, validation_logits
-    )
+    validation_ranking = _ranking_metrics(selected_validation, calibration_rows, validation_logits)
 
     # Test is opened only after retriever choice and validation-only calibration are frozen.
     test = _load_verified_split(manifest, "test", benchmark)
-    test_candidates = _candidate_pairs(
-        selected_encoder, test, candidate_k=candidate_k
-    )
+    test_candidates = _candidate_pairs(selected_encoder, test, candidate_k=candidate_k)
     test_rows = test_candidates["pair_examples"]
     if not test_rows:
         raise RuntimeError("No test candidates were retrieved.")
-    test_report = evaluate_frozen_policy(
-        teacher, test_rows, calibrator, decision_policy
-    )
+    test_report = evaluate_frozen_policy(teacher, test_rows, calibrator, decision_policy)
     test_logits, _ = score_examples(teacher, test_rows)
     test_ranking = _ranking_metrics(test_candidates, test_rows, test_logits)
     report = {
@@ -357,9 +340,13 @@ def run_two_stage(
                 name: {
                     key: value
                     for key, value in result.items()
-                    if key not in {
-                        "queries", "catalogue", "query_to_candidates",
-                        "query_to_truth", "pair_examples"
+                    if key
+                    not in {
+                        "queries",
+                        "catalogue",
+                        "query_to_candidates",
+                        "query_to_truth",
+                        "pair_examples",
                     }
                 }
                 for name, result in validation_candidates.items()
@@ -368,9 +355,13 @@ def run_two_stage(
             "test": {
                 key: value
                 for key, value in test_candidates.items()
-                if key not in {
-                    "queries", "catalogue", "query_to_candidates",
-                    "query_to_truth", "pair_examples"
+                if key
+                not in {
+                    "queries",
+                    "catalogue",
+                    "query_to_candidates",
+                    "query_to_truth",
+                    "pair_examples",
                 }
             },
         },
@@ -381,8 +372,7 @@ def run_two_stage(
             "test_ranking": test_ranking,
         },
         "source_sha256": {
-            split: _expected_hash(manifest, split)
-            for split in ("train", "validation", "test")
+            split: _expected_hash(manifest, split) for split in ("train", "validation", "test")
         },
         "test_loaded_after_validation_selection": True,
         "test_used_for_model_or_threshold_selection": False,
@@ -454,14 +444,16 @@ def main() -> None:
     )
     result = {
         "selected_retriever": report["candidate_generation"]["selected_retriever"],
-        "test_candidate_query_hit_rate_at_k": report["candidate_generation"]["test"]
-        ["query_hit_rate_at_k"],
-        "test_candidate_pair_recall_at_k": report["candidate_generation"]["test"]
-        ["pair_recall_at_k"],
-        "test_cross_encoder_f1": report["cross_encoder_reranking"]["test_classification"]
-        ["f1"],
-        "test_cross_encoder_mrr_at_k": report["cross_encoder_reranking"]["test_ranking"]
-        ["mrr_at_k"],
+        "test_candidate_query_hit_rate_at_k": report["candidate_generation"]["test"][
+            "query_hit_rate_at_k"
+        ],
+        "test_candidate_pair_recall_at_k": report["candidate_generation"]["test"][
+            "pair_recall_at_k"
+        ],
+        "test_cross_encoder_f1": report["cross_encoder_reranking"]["test_classification"]["f1"],
+        "test_cross_encoder_mrr_at_k": report["cross_encoder_reranking"]["test_ranking"][
+            "mrr_at_k"
+        ],
         "report": str(args.output_dir / "two_stage_matcher_report.json"),
     }
     print(json.dumps(result, indent=2))

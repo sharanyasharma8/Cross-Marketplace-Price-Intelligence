@@ -5,6 +5,7 @@ and validation only. It chooses one variant on validation, fits calibration and
 decision thresholds on validation, and opens the test partition only for the final
 frozen evaluation of that selected variant.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -123,18 +124,12 @@ def run_ablation(
     if best_variant is None or best_scorer is None or best_validation is None:
         raise RuntimeError("No representation ablation produced a validation model.")
 
-    calibrator, policy, calibration_report = fit_validation_policy(
-        best_scorer, best_validation
-    )
+    calibrator, policy, calibration_report = fit_validation_policy(best_scorer, best_validation)
     # The test partition is loaded for the first time only after variant selection
     # and validation-only calibration/decision-policy fitting.
     test = _load_verified_split(manifest, "test", benchmark)
-    selected_test = ablate_pairwise_examples(
-        test, REPRESENTATION_ABLATIONS[best_variant]
-    )
-    test_report = evaluate_frozen_policy(
-        best_scorer, selected_test, calibrator, policy
-    )
+    selected_test = ablate_pairwise_examples(test, REPRESENTATION_ABLATIONS[best_variant])
+    test_report = evaluate_frozen_policy(best_scorer, selected_test, calibrator, policy)
     report = {
         "benchmark": {
             "task": benchmark.task,
@@ -155,14 +150,11 @@ def run_ablation(
         "test_loaded_after_variant_selection": True,
         "test_scored_for_selected_variant_only": True,
         "source_sha256": {
-            split: _expected_hash(manifest, split)
-            for split in ("train", "validation", "test")
+            split: _expected_hash(manifest, split) for split in ("train", "validation", "test")
         },
         "limitations": [
-            "Ablation selection uses validation PR-AUC; no variant is selected "
-            "using test metrics.",
-            "The final test report applies only to the validation-selected "
-            "representation.",
+            "Ablation selection uses validation PR-AUC; no variant is selected using test metrics.",
+            "The final test report applies only to the validation-selected representation.",
             "This controlled experiment does not establish performance on other WDC "
             "configurations.",
         ],
@@ -217,14 +209,21 @@ def main() -> None:
         benchmark,
         args.output_dir,
     )
-    print(json.dumps({
-        "selected_variant": report["selection"]["selected_variant"],
-        "selected_validation_pr_auc": report["selection"]["selected_validation_pr_auc"],
-        "test_f1": report["final_test"]["f1"],
-        "test_precision": report["final_test"]["precision"],
-        "test_recall": report["final_test"]["recall"],
-        "test_loaded_after_variant_selection": report["test_loaded_after_variant_selection"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "selected_variant": report["selection"]["selected_variant"],
+                "selected_validation_pr_auc": report["selection"]["selected_validation_pr_auc"],
+                "test_f1": report["final_test"]["f1"],
+                "test_precision": report["final_test"]["precision"],
+                "test_recall": report["final_test"]["recall"],
+                "test_loaded_after_variant_selection": report[
+                    "test_loaded_after_variant_selection"
+                ],
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

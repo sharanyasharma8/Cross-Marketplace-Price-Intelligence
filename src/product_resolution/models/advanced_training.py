@@ -46,9 +46,10 @@ def _student_logits(
                 offers = [row.left for row in batch] + [row.right for row in batch]
                 embeddings = encoder.encode_offer_tensors(offers)
                 count = len(batch)
-                logits = F.cosine_similarity(
-                    embeddings[:count], embeddings[count:], dim=1
-                ) / encoder.model_config.temperature
+                logits = (
+                    F.cosine_similarity(embeddings[:count], embeddings[count:], dim=1)
+                    / encoder.model_config.temperature
+                )
                 values.append(logits.detach().cpu().numpy())
     finally:
         encoder.train(was_training)
@@ -190,8 +191,7 @@ def train_contrastive_bi_encoder(
             best_score = metrics["pr_auc"]
             best_epoch = epoch
             best_state = {
-                name: value.detach().cpu().clone()
-                for name, value in encoder.state_dict().items()
+                name: value.detach().cpu().clone() for name, value in encoder.state_dict().items()
             }
             stale_epochs = 0
         else:
@@ -282,20 +282,17 @@ def distill_bi_encoder_from_cross_encoder(
                 hard_negative_fraction=hard_negative_fraction,
             )
             batch = [train[index] for index in selected]
-            pairs = [
-                (identity_features(row.left), identity_features(row.right)) for row in batch
-            ]
-            labels = torch.tensor(
-                [row.label for row in batch], dtype=torch.float32, device=device
-            )
+            pairs = [(identity_features(row.left), identity_features(row.right)) for row in batch]
+            labels = torch.tensor([row.label for row in batch], dtype=torch.float32, device=device)
             with torch.inference_mode():
                 teacher_logits = teacher.score_pair_tensors(pairs)
             offers = [row.left for row in batch] + [row.right for row in batch]
             vectors = student.encode_offer_tensors(offers)
             count = len(batch)
-            student_logits = F.cosine_similarity(
-                vectors[:count], vectors[count:], dim=1
-            ) / student.model_config.temperature
+            student_logits = (
+                F.cosine_similarity(vectors[:count], vectors[count:], dim=1)
+                / student.model_config.temperature
+            )
             loss = distillation_loss(
                 student_logits,
                 teacher_logits.detach(),
@@ -325,8 +322,7 @@ def distill_bi_encoder_from_cross_encoder(
             best_score = metrics["pr_auc"]
             best_epoch = epoch
             best_state = {
-                name: value.detach().cpu().clone()
-                for name, value in student.state_dict().items()
+                name: value.detach().cpu().clone() for name, value in student.state_dict().items()
             }
             stale_epochs = 0
         else:

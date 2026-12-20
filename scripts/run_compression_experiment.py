@@ -5,6 +5,7 @@ and selected using validation data; calibration and decision thresholds are fitt
 validation. The test partition is opened only after a single compressed candidate has
 been selected, and test evaluation is limited to the baseline and that candidate.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -70,10 +71,7 @@ def _load_verified_split(
 
 
 def _pairs(rows: list[PairwiseExample]) -> list[tuple[Any, Any]]:
-    return [
-        (identity_features(row.left), identity_features(row.right))
-        for row in rows
-    ]
+    return [(identity_features(row.left), identity_features(row.right)) for row in rows]
 
 
 def _validation_candidate(
@@ -153,9 +151,7 @@ def run_compression(
     for fraction, label in ((0.10, "pruned_10"), (0.20, "pruned_20"), (0.30, "pruned_30")):
         try:
             pruned = copy.deepcopy(baseline)
-            apply_structured_attention_pruning(
-                pruned, importance, prune_fraction=fraction
-            )
+            apply_structured_attention_pruning(pruned, importance, prune_fraction=fraction)
             candidates.append(
                 _validation_candidate(
                     label,
@@ -181,7 +177,8 @@ def run_compression(
 
     baseline_f1 = float(baseline_candidate["validation_policy_f1"])
     eligible = [
-        item for item in candidates
+        item
+        for item in candidates
         if float(item["validation_policy_f1"]) >= baseline_f1 - max_validation_f1_drop
     ]
     if not eligible:
@@ -209,11 +206,7 @@ def run_compression(
     selected_bytes = int(selected["cost"]["serialized_state_bytes"])
     baseline_parameters = int(baseline_candidate["cost"]["parameter_count"])
     selected_is_int8 = str(selected["name"]).endswith("_int8")
-    selected_parameters = (
-        None
-        if selected_is_int8
-        else int(selected["cost"]["parameter_count"])
-    )
+    selected_parameters = None if selected_is_int8 else int(selected["cost"]["parameter_count"])
     report = {
         "benchmark": {
             "task": benchmark.task,
@@ -248,7 +241,8 @@ def run_compression(
             "selected": selected_test,
             "selected_minus_baseline_f1_percentage_points": (
                 float(selected_test["f1"]) - float(baseline_test["f1"])
-            ) * 100.0,
+            )
+            * 100.0,
             "selected_minus_baseline_latency_ms_per_pair": (
                 float(selected["cost"]["mean_pair_latency_ms"])
                 - float(baseline_candidate["cost"]["mean_pair_latency_ms"])
@@ -266,22 +260,18 @@ def run_compression(
                 None
                 if selected_parameters is None
                 else (
-                    1.0 - selected_parameters / baseline_parameters
-                    if baseline_parameters else 0.0
+                    1.0 - selected_parameters / baseline_parameters if baseline_parameters else 0.0
                 )
             ),
-            "baseline_p95_batch_latency_ms": baseline_candidate["cost"]
-            ["p95_batch_latency_ms"],
-            "selected_p95_batch_latency_ms": selected["cost"]
-            ["p95_batch_latency_ms"],
-            "baseline_throughput_pairs_per_second": baseline_candidate["cost"]
-            ["throughput_pairs_per_second"],
-            "selected_throughput_pairs_per_second": selected["cost"]
-            ["throughput_pairs_per_second"],
+            "baseline_p95_batch_latency_ms": baseline_candidate["cost"]["p95_batch_latency_ms"],
+            "selected_p95_batch_latency_ms": selected["cost"]["p95_batch_latency_ms"],
+            "baseline_throughput_pairs_per_second": baseline_candidate["cost"][
+                "throughput_pairs_per_second"
+            ],
+            "selected_throughput_pairs_per_second": selected["cost"]["throughput_pairs_per_second"],
         },
         "source_sha256": {
-            split: _expected_hash(manifest, split)
-            for split in ("train", "validation", "test")
+            split: _expected_hash(manifest, split) for split in ("train", "validation", "test")
         },
         "limitations": [
             "Attention importance was computed on training pairs; compression selection "
@@ -290,8 +280,7 @@ def run_compression(
             "baseline were evaluated on test.",
             "INT8 serialized state size is reported; quantized Linear modules do not "
             "have a directly comparable floating-point parameter count.",
-            "Latency is a local CPU microbenchmark and is hardware/runtime "
-            "dependent.",
+            "Latency is a local CPU microbenchmark and is hardware/runtime dependent.",
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -330,11 +319,10 @@ def main() -> None:
         "selected_candidate": report["validation_selection"]["selected_candidate"],
         "test_baseline_f1": result["baseline"]["f1"],
         "test_selected_f1": result["selected"]["f1"],
-        "test_f1_delta_percentage_points": result[
-            "selected_minus_baseline_f1_percentage_points"
+        "test_f1_delta_percentage_points": result["selected_minus_baseline_f1_percentage_points"],
+        "serialized_state_size_reduction_fraction": report["compression"][
+            "serialized_state_size_reduction_fraction"
         ],
-        "serialized_state_size_reduction_fraction": report["compression"]
-        ["serialized_state_size_reduction_fraction"],
     }
     print(json.dumps(result, indent=2))
 

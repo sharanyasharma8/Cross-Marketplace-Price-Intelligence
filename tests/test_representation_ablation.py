@@ -21,11 +21,23 @@ def _pair() -> PairwiseExample:
         "a" * 64,
     )
     left = Offer(
-        "left", "Acme", "Wireless headset", "Bluetooth", "100", "INR", "entity-a",
+        "left",
+        "Acme",
+        "Wireless headset",
+        "Bluetooth",
+        "100",
+        "INR",
+        "entity-a",
         {"category": "audio"},
     )
     right = Offer(
-        "right", "Acme", "Wireless headset v2", "USB-C", "120", "INR", "entity-a",
+        "right",
+        "Acme",
+        "Wireless headset v2",
+        "USB-C",
+        "120",
+        "INR",
+        "entity-a",
         {"category": "audio"},
     )
     return PairwiseExample("left#right", left, right, 1, False, metadata)
@@ -45,9 +57,7 @@ def test_ablation_masks_only_model_facing_fields_and_preserves_labels() -> None:
 
 
 def test_ablation_registry_is_predeclared_and_validates_fields() -> None:
-    assert REPRESENTATION_ABLATIONS["all_fields"] == {
-        "brand", "title", "description"
-    }
+    assert REPRESENTATION_ABLATIONS["all_fields"] == {"brand", "title", "description"}
     masked = ablate_offer(_pair().left, {"title"})
     assert masked.brand is None
     assert masked.title == "Wireless headset"

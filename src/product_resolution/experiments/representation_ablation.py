@@ -1,4 +1,5 @@
 """Leakage-safe input-field ablations for product pair matching."""
+
 # ruff: noqa: I001
 from __future__ import annotations
 

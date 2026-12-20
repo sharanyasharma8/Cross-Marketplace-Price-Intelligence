@@ -4,6 +4,7 @@ All sampling labels come from the supplied training partition. Structured catego
 attribute fields are optional metadata used only to select already-labelled negatives;
 they are never added to the model's predictive text representation.
 """
+
 # ruff: noqa: I001
 from __future__ import annotations
 
@@ -107,15 +108,9 @@ def _attributes(offer: Offer) -> frozenset[str]:
         value = match.group("value").replace(".", "")
         unit = match.group("unit").casefold()
         values.add(f"measurement={value}{unit}")
-    values.update(
-        f"color={match.casefold()}" for match in _COLOR_PATTERN.findall(text)
-    )
-    values.update(
-        f"material={match.casefold()}" for match in _MATERIAL_PATTERN.findall(text)
-    )
-    values.update(
-        f"model={match.casefold()}" for match in _MODEL_PATTERN.findall(text)
-    )
+    values.update(f"color={match.casefold()}" for match in _COLOR_PATTERN.findall(text))
+    values.update(f"material={match.casefold()}" for match in _MATERIAL_PATTERN.findall(text))
+    values.update(f"model={match.casefold()}" for match in _MODEL_PATTERN.findall(text))
     return frozenset(values)
 
 
@@ -229,13 +224,9 @@ def contrastive_batch(
             pair_indices.append(indices[offer.offer_id])
         if pair_indices[0] == pair_indices[1]:
             raise ValueError("A pairwise example cannot compare an offer with itself.")
-        expected_label = int(
-            str(row.left.product_entity_id) == str(row.right.product_entity_id)
-        )
+        expected_label = int(str(row.left.product_entity_id) == str(row.right.product_entity_id))
         if expected_label != row.label:
-            raise ValueError(
-                f"Pair {row.pair_id!r} label conflicts with product entity IDs."
-            )
+            raise ValueError(f"Pair {row.pair_id!r} label conflicts with product entity IDs.")
 
     positive: list[tuple[int, int]] = []
     negative: list[tuple[int, int]] = []
@@ -297,7 +288,8 @@ def supervised_contrastive_loss(
     negatives: list[set[int]] = [set() for _ in range(count)]
     for anchor in range(count):
         positives[anchor] = {
-            candidate for candidate in range(count)
+            candidate
+            for candidate in range(count)
             if candidate != anchor and groups[candidate] == groups[anchor]
         }
     for raw_edge in negative_edges:
@@ -339,9 +331,9 @@ def distillation_loss(
     if not 0.0 <= hard_label_weight <= 1.0:
         raise ValueError("hard_label_weight must be between 0 and 1.")
     soft_targets = torch.sigmoid(teacher_logits.detach() / temperature)
-    soft_loss = F.binary_cross_entropy_with_logits(
-        student_logits / temperature, soft_targets
-    ) * (temperature**2)
+    soft_loss = F.binary_cross_entropy_with_logits(student_logits / temperature, soft_targets) * (
+        temperature**2
+    )
     hard_loss = F.binary_cross_entropy_with_logits(student_logits, labels)
     return (1.0 - hard_label_weight) * soft_loss + hard_label_weight * hard_loss
 
