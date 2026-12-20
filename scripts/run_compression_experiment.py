@@ -89,7 +89,13 @@ def _validation_candidate(
     validation_policy_report = evaluate_frozen_policy(
         scorer, validation, calibrator, policy, max_error_examples=0
     )
-    cost = benchmark_pair_scorer(scorer, _pairs(validation), warmup=2, repetitions=10)
+    benchmark_rows = validation[: min(64, len(validation))]
+    cost = benchmark_pair_scorer(
+        scorer,
+        _pairs(benchmark_rows),
+        warmup=1,
+        repetitions=5,
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     if name.endswith("_int8"):
         # Dynamic quantized Linear modules have packed weights; preserve their state
@@ -107,6 +113,7 @@ def _validation_candidate(
         "validation_inference": inference,
         "validation_calibration": calibration_report,
         "cost": cost,
+        "latency_benchmark_sample_size": len(benchmark_rows),
         "artifact_dir": str(output_dir),
         "max_validation_f1_drop": max_validation_f1_drop,
     }

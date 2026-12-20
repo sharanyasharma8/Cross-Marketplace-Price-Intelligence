@@ -149,7 +149,7 @@ The commands and report locations for each workstream are described in the detai
 
 ## Advanced matching and compression experiments
 
-A separate experimental workflow now supports MiniLM supervised-contrastive retrieval, BERT cross-encoder reranking, teacher-to-student distillation, category/attribute-aware sampling when source metadata exists, representation ablations, structured attention-head pruning and dynamic INT8 benchmarking. These methods do not replace the historical benchmark or its negative findings. See [Advanced matching and compression experiments](docs/ADVANCED_MATCHING_EXPERIMENTS.md) for commands, metric definitions and evidence boundaries.
+A separate experimental workflow now supports MiniLM supervised-contrastive retrieval, BERT cross-encoder reranking, teacher-to-student distillation, category/attribute-aware sampling when source metadata exists, representation ablations, structured attention-head pruning and dynamic INT8 benchmarking. These methods do not replace the historical benchmark or its negative findings. The [Advanced applied-science evaluation](.github/workflows/advanced-applied-science-evaluation.yml) workflow runs the pinned WDC experiments and uploads their empirical reports. See [Advanced matching and compression experiments](docs/ADVANCED_MATCHING_EXPERIMENTS.md) for commands, metric definitions and evidence boundaries.
 
 ## Current release status
 

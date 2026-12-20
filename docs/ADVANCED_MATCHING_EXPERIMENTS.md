@@ -60,7 +60,13 @@ uv run --no-sync python scripts/run_compression_experiment.py \
   --output-dir artifacts/compression
 ~~~
 
-The report includes parameter count where comparable, serialized state size, CPU batch latency, throughput, validation selection evidence, test F1 difference and failed variants. Dynamic INT8 packed weights do not expose a directly comparable floating-point parameter count, so the report leaves the INT8 parameter-count reduction undefined and reports serialized state size and latency separately. CPU latency is hardware- and runtime-dependent.
+The report includes parameter count where comparable, serialized state size, CPU batch latency, throughput, validation selection evidence, test F1 difference and failed variants. Latency is measured on a fixed sample of up to 64 validation pairs with one warmup and five timed repetitions; the report records the sample size. Dynamic INT8 packed weights do not expose a directly comparable floating-point parameter count, so the report leaves the INT8 parameter-count reduction undefined and reports serialized state size and latency separately. CPU latency is hardware- and runtime-dependent.
+
+## Full reproducible evaluation
+
+The Actions workflow `Advanced applied-science evaluation` runs the complete sequence on the pinned 80pair-small-unseen source: MiniLM retrieval and BERT reranking with distillation, identity-field ablations, and structured pruning/INT8 compression. It verifies the source SHA-256 values before training and uploads the three JSON reports plus the download manifest as a run artifact. It can be started from the GitHub Actions tab using the workflow's **Run workflow** control, or it runs automatically when the experiment workflow and implementation change on the research branch.
+
+The workflow evaluates the same official test partition for separate, predeclared experiments. Each experiment freezes its own model/threshold choices on training and validation only; test results are diagnostic and must not be used to choose between workflows or tune later experiments. The WDC unseen sample is not a substitute for an independent marketplace-scale dataset.
 
 ## Evidence boundaries
 
