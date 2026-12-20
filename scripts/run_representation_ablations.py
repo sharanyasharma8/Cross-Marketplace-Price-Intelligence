@@ -159,9 +159,12 @@ def run_ablation(
             for split in ("train", "validation", "test")
         },
         "limitations": [
-            "Ablation selection uses validation PR-AUC; no variant is selected using test metrics.",
-            "The final test report applies only to the validation-selected representation.",
-            "This controlled experiment does not establish performance on other WDC configurations.",
+            "Ablation selection uses validation PR-AUC; no variant is selected "
+            "using test metrics.",
+            "The final test report applies only to the validation-selected "
+            "representation.",
+            "This controlled experiment does not establish performance on other WDC "
+            "configurations.",
         ],
     }
     _write_json(output_dir / "representation_ablation_report.json", report)
@@ -177,9 +180,17 @@ def main() -> None:
         default=Path("configs/models/transformer_wdc_80_small.json"),
     )
     parser.add_argument("--corner-case-percent", type=int, choices=(20, 50, 80), default=80)
-    parser.add_argument("--development-size", choices=("small", "medium", "large"), default="small")
+    parser.add_argument(
+        "--development-size",
+        choices=("small", "medium", "large"),
+        default="small",
+    )
     parser.add_argument("--evaluation", choices=("unseen",), default="unseen")
-    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/representation_ablations"))
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("artifacts/representation_ablations"),
+    )
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))

@@ -226,7 +226,10 @@ def run_compression(
             for item in candidates
         ],
         "validation_selection": {
-            "criterion": "minimum serialized state size, then p95 latency, subject to validation F1 drop constraint",
+            "criterion": (
+                "minimum serialized state size, then p95 latency, subject to "
+                "validation F1 drop constraint"
+            ),
             "baseline_validation_f1": baseline_f1,
             "maximum_allowed_absolute_f1_drop": max_validation_f1_drop,
             "selected_candidate": selected["name"],
@@ -258,20 +261,28 @@ def run_compression(
                 1.0 - selected_parameters / baseline_parameters
                 if baseline_parameters else 0.0
             ),
-            "baseline_p95_batch_latency_ms": baseline_candidate["cost"]["p95_batch_latency_ms"],
-            "selected_p95_batch_latency_ms": selected["cost"]["p95_batch_latency_ms"],
-            "baseline_throughput_pairs_per_second": baseline_candidate["cost"]["throughput_pairs_per_second"],
-            "selected_throughput_pairs_per_second": selected["cost"]["throughput_pairs_per_second"],
+            "baseline_p95_batch_latency_ms": baseline_candidate["cost"]
+            ["p95_batch_latency_ms"],
+            "selected_p95_batch_latency_ms": selected["cost"]
+            ["p95_batch_latency_ms"],
+            "baseline_throughput_pairs_per_second": baseline_candidate["cost"]
+            ["throughput_pairs_per_second"],
+            "selected_throughput_pairs_per_second": selected["cost"]
+            ["throughput_pairs_per_second"],
         },
         "source_sha256": {
             split: _expected_hash(manifest, split)
             for split in ("train", "validation", "test")
         },
         "limitations": [
-            "Attention importance was computed on training pairs; compression selection used validation only.",
-            "Only the validation-selected compression candidate and uncompressed baseline were evaluated on test.",
-            "INT8 serialized state size is reported; quantized Linear modules do not have a directly comparable floating-point parameter count.",
-            "Latency is a local CPU microbenchmark and is hardware/runtime dependent.",
+            "Attention importance was computed on training pairs; compression selection "
+            "used validation only.",
+            "Only the validation-selected compression candidate and uncompressed "
+            "baseline were evaluated on test.",
+            "INT8 serialized state size is reported; quantized Linear modules do not "
+            "have a directly comparable floating-point parameter count.",
+            "Latency is a local CPU microbenchmark and is hardware/runtime "
+            "dependent.",
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -306,13 +317,17 @@ def main() -> None:
         max_validation_f1_drop=args.max_validation_f1_drop,
     )
     result = report["test_comparison"]
-    print(json.dumps({
+    result = {
         "selected_candidate": report["validation_selection"]["selected_candidate"],
         "test_baseline_f1": result["baseline"]["f1"],
         "test_selected_f1": result["selected"]["f1"],
-        "test_f1_delta_percentage_points": result["selected_minus_baseline_f1_percentage_points"],
-        "serialized_state_size_reduction_fraction": report["compression"]["serialized_state_size_reduction_fraction"],
-    }, indent=2))
+        "test_f1_delta_percentage_points": result[
+            "selected_minus_baseline_f1_percentage_points"
+        ],
+        "serialized_state_size_reduction_fraction": report["compression"]
+        ["serialized_state_size_reduction_fraction"],
+    }
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

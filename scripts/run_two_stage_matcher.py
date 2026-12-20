@@ -5,6 +5,7 @@ calibrated on candidates retrieved from validation. The test partition is opened
 only after those choices are frozen and is used for the selected bi-encoder and
 the corresponding cross-encoder reranking evaluation.
 """
+# ruff: noqa: I001
 from __future__ import annotations
 
 import argparse
@@ -33,11 +34,10 @@ from product_resolution.models.training import (
     TrainingConfig,
     train_pairwise_cross_encoder,
 )
-from product_resolution.retrieval.dense_index import DenseIndex
 from product_resolution.retrieval.common import offer_id, unique_records
+from product_resolution.retrieval.dense_index import DenseIndex
 from product_resolution.schema import (
     BenchmarkConfig,
-    BenchmarkSplitMetadata,
     Offer,
     PairwiseExample,
 )
@@ -109,7 +109,11 @@ def _candidate_pairs(
             and offer_id(candidate) != query_id
         }
         query_to_truth[query_id] = truth
-        retrieved = index.search(query_vector, k=min(candidate_k, len(catalogue)), query_id=query_id)
+        retrieved = index.search(
+            query_vector,
+            k=min(candidate_k, len(catalogue)),
+            query_id=query_id,
+        )
         selected = [item["offer"] for item in retrieved]
         query_to_candidates[query_id] = selected
         for candidate in selected:
@@ -162,7 +166,11 @@ def _candidate_pairs(
     }
 
 
-def _ranking_metrics(retrieval: dict[str, Any], examples: list[PairwiseExample], logits: np.ndarray) -> dict[str, float]:
+def _ranking_metrics(
+    retrieval: dict[str, Any],
+    examples: list[PairwiseExample],
+    logits: np.ndarray,
+) -> dict[str, float]:
     score_by_pair = {
         row.pair_id: float(score) for row, score in zip(examples, logits, strict=True)
     }
@@ -374,10 +382,15 @@ def run_two_stage(
         "test_loaded_after_validation_selection": True,
         "test_used_for_model_or_threshold_selection": False,
         "limitations": [
-            "The public WDC 80pair-small-unseen configuration is a small benchmark, not 180K listings.",
-            "Recall@K is computed over unique left-side queries and the right-side catalogue present in each official partition.",
-            "Category/attribute-aware mining is active only when source rows provide structured category and attribute metadata; its eligible count is reported by the training summary.",
-            "This result does not establish performance on other WDC configurations or live marketplaces.",
+            "The public WDC 80pair-small-unseen configuration is a small benchmark, "
+            "not 180K listings.",
+            "Recall@K is computed over unique left-side queries and the right-side catalogue "
+            "present in each official partition.",
+            "Category/attribute-aware mining is active only when source rows provide "
+            "structured category and attribute metadata; its eligible count is reported "
+            "by the training summary.",
+            "This result does not establish performance on other WDC configurations "
+            "or live marketplaces.",
         ],
     }
     _write_json(output_dir / "two_stage_matcher_report.json", report)
@@ -421,7 +434,9 @@ def main() -> None:
             "evaluation": benchmark.evaluation,
         }
         if any(dataset.get(key) != value for key, value in expected.items()):
-            parser.error("Model configuration dataset settings do not match the selected benchmark.")
+            parser.error(
+                "Model configuration dataset settings do not match the selected benchmark."
+            )
     report = run_two_stage(
         manifest,
         TransformerModelConfig.from_dict(minilm["model"]),
@@ -432,14 +447,19 @@ def main() -> None:
         args.output_dir,
         candidate_k=args.candidate_k,
     )
-    print(json.dumps({
+    result = {
         "selected_retriever": report["candidate_generation"]["selected_retriever"],
-        "test_candidate_query_hit_rate_at_k": report["candidate_generation"]["test"]["query_hit_rate_at_k"],
-        "test_candidate_pair_recall_at_k": report["candidate_generation"]["test"]["pair_recall_at_k"],
-        "test_cross_encoder_f1": report["cross_encoder_reranking"]["test_classification"]["f1"],
-        "test_cross_encoder_mrr_at_k": report["cross_encoder_reranking"]["test_ranking"]["mrr_at_k"],
+        "test_candidate_query_hit_rate_at_k": report["candidate_generation"]["test"]
+        ["query_hit_rate_at_k"],
+        "test_candidate_pair_recall_at_k": report["candidate_generation"]["test"]
+        ["pair_recall_at_k"],
+        "test_cross_encoder_f1": report["cross_encoder_reranking"]["test_classification"]
+        ["f1"],
+        "test_cross_encoder_mrr_at_k": report["cross_encoder_reranking"]["test_ranking"]
+        ["mrr_at_k"],
         "report": str(args.output_dir / "two_stage_matcher_report.json"),
-    }, indent=2))
+    }
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

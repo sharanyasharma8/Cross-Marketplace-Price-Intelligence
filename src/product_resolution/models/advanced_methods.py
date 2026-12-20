@@ -4,13 +4,16 @@ All sampling labels come from the supplied training partition. Structured catego
 attribute fields are optional metadata used only to select already-labelled negatives;
 they are never added to the model's predictive text representation.
 """
+# ruff: noqa: I001
 from __future__ import annotations
 
 import math
 import statistics
-import time
 from collections.abc import Mapping, Sequence
 from typing import Any
+import math
+import statistics
+import time
 
 import numpy as np
 import torch

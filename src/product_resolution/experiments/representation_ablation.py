@@ -1,8 +1,9 @@
 """Leakage-safe input-field ablations for product pair matching."""
+# ruff: noqa: I001
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import replace
+from collections.abc import Iterable
 
 from product_resolution.schema import Offer, PairwiseExample
 
