@@ -92,6 +92,11 @@ def _candidate_pairs(
     index = DenseIndex(use_faiss=True, approximate=False).fit(
         catalogue, catalogue_embeddings
     )
+    if index.backend != "faiss_exact":
+        raise RuntimeError(
+            "The two-stage matcher requires FAISS exact retrieval. "
+            "Install faiss-cpu>=1.8,<2 and rerun."
+        )
     query_embeddings = encoder.encode_offers(queries)
     query_to_candidates: dict[str, list[Offer]] = {}
     query_to_truth: dict[str, set[str]] = {}
@@ -386,9 +391,9 @@ def run_two_stage(
             "not 180K listings.",
             "Recall@K is computed over unique left-side queries and the right-side catalogue "
             "present in each official partition.",
-            "Category/attribute-aware mining is active only when source rows provide "
-            "structured category and attribute metadata; its eligible count is reported "
-            "by the training summary.",
+            "Category/attribute-aware mining uses explicitly supplied structured metadata "
+            "when present and otherwise deterministic category/attribute extraction from "
+            "brand, title and description; these fields are used for sampling only.",
             "This result does not establish performance on other WDC configurations "
             "or live marketplaces.",
         ],

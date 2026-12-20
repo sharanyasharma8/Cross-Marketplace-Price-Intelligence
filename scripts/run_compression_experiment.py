@@ -208,7 +208,12 @@ def run_compression(
     baseline_bytes = int(baseline_candidate["cost"]["serialized_state_bytes"])
     selected_bytes = int(selected["cost"]["serialized_state_bytes"])
     baseline_parameters = int(baseline_candidate["cost"]["parameter_count"])
-    selected_parameters = int(selected["cost"]["parameter_count"])
+    selected_is_int8 = str(selected["name"]).endswith("_int8")
+    selected_parameters = (
+        None
+        if selected_is_int8
+        else int(selected["cost"]["parameter_count"])
+    )
     report = {
         "benchmark": {
             "task": benchmark.task,
@@ -258,8 +263,12 @@ def run_compression(
             "baseline_parameter_count": baseline_parameters,
             "selected_parameter_count": selected_parameters,
             "parameter_count_reduction_fraction": (
-                1.0 - selected_parameters / baseline_parameters
-                if baseline_parameters else 0.0
+                None
+                if selected_parameters is None
+                else (
+                    1.0 - selected_parameters / baseline_parameters
+                    if baseline_parameters else 0.0
+                )
             ),
             "baseline_p95_batch_latency_ms": baseline_candidate["cost"]
             ["p95_batch_latency_ms"],

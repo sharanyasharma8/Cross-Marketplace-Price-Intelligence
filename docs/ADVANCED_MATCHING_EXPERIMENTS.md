@@ -8,6 +8,7 @@ The two-stage workflow is implemented in scripts/run_two_stage_matcher.py.
 
 ~~~bash
 uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
 uv run --no-sync python scripts/run_two_stage_matcher.py \
   --manifest config/pairwise_manifest.json \
   --candidate-k 100 \
@@ -19,7 +20,7 @@ The workflow:
 1. Fine-tunes sentence-transformers/all-MiniLM-L6-v2 as a bi-encoder using supervised contrastive loss. Positive product pairs form positive groups; explicit labelled negatives are the only negative constraints in the contrastive denominator. Unlabelled relationships are not assumed negative.
 2. Fine-tunes google-bert/bert-base-uncased as a pairwise cross-encoder.
 3. Distils the cross-encoder's pair scores into a second MiniLM student. Teacher provenance must match the exact train and validation partitions and prove that test was not loaded.
-4. Builds a dense candidate index with FAISS exact search when installed and the NumPy exact fallback otherwise.
+4. Builds a dense candidate index with FAISS exact search. The two-stage runner fails closed when FAISS is unavailable rather than silently measuring a NumPy fallback.
 5. Compares the contrastive and distilled retrievers using validation Recall@K, selects one, calibrates the BERT reranker and selects its match/review thresholds on retrieved validation candidates.
 6. Opens the test split only after retriever selection and validation-only calibration are frozen. The final report records query hit rate, positive-pair Recall@K, reranked MRR/nDCG and pairwise precision/recall/F1.
 
@@ -31,9 +32,9 @@ The model backbones are pinned to immutable Hugging Face revisions:
 
 ## Category-aware hard negatives and attribute-aware sampling
 
-src/product_resolution/models/advanced_methods.py includes category-aware hard-negative mining and an attribute-overlap sampler. The loader now preserves optional structured metadata fields such as category and attributes in Offer.source_fields.
+src/product_resolution/models/advanced_methods.py includes category-aware hard-negative mining and an attribute-overlap sampler. The loader preserves optional structured metadata fields such as category and attributes in Offer.source_fields. When those fields are absent, the sampler can infer a conservative category and measurable attributes from brand, title and description using a fixed lexical taxonomy and regular expressions.
 
-Only source-labelled negative pairs are eligible. A pair is selected when both offers have the same explicitly supplied category and their structured attribute sets meet the configured Jaccard-overlap threshold. These metadata are used for sampling only and are not added to the brand/title/description model input. Existing WDC rows that do not contain category or structured attributes produce no category/attribute-mined examples; the training summary records the eligible count. The code must not be described as having run category-aware mining when that count is zero.
+Only source-labelled negative pairs are eligible. A pair is selected when both offers have the same explicit or deterministically inferred category and their explicit or text-derived attribute sets meet the configured Jaccard-overlap threshold. These metadata are used for sampling only and are not added to the model-facing text representation. The training summary records the number of eligible mined pairs. The extraction is heuristic, so its coverage and usefulness must be assessed from that count and from the final held-out results; inferred categories are not ground-truth taxonomy labels.
 
 ## Representation ablations
 
@@ -59,7 +60,7 @@ uv run --no-sync python scripts/run_compression_experiment.py \
   --output-dir artifacts/compression
 ~~~
 
-The report includes parameter count where comparable, serialized state size, CPU batch latency, throughput, validation selection evidence, test F1 difference and failed variants. Dynamic INT8 packed weights do not expose a directly comparable floating-point parameter count, so their serialized state size and latency are reported separately. CPU latency is hardware- and runtime-dependent.
+The report includes parameter count where comparable, serialized state size, CPU batch latency, throughput, validation selection evidence, test F1 difference and failed variants. Dynamic INT8 packed weights do not expose a directly comparable floating-point parameter count, so the report leaves the INT8 parameter-count reduction undefined and reports serialized state size and latency separately. CPU latency is hardware- and runtime-dependent.
 
 ## Evidence boundaries
 

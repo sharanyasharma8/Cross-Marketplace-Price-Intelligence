@@ -8,12 +8,11 @@ they are never added to the model's predictive text representation.
 from __future__ import annotations
 
 import math
-import statistics
-from collections.abc import Mapping, Sequence
-from typing import Any
-import math
+import re
 import statistics
 import time
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 import numpy as np
 import torch
@@ -26,6 +25,44 @@ from product_resolution.schema import Offer, PairwiseExample
 
 _CATEGORY_KEYS = ("category", "category_name", "category_path", "product_type")
 _ATTRIBUTE_KEYS = ("attributes", "specifications", "features", "product_attributes")
+_CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
+    "smartphone": ("smartphone", "mobile phone", "iphone", "galaxy", "pixel phone"),
+    "computer": ("laptop", "notebook", "desktop computer", "chromebook", "macbook"),
+    "computer_component": ("graphics card", "video card", "ssd", "solid state drive", "ram"),
+    "audio": ("headphone", "earphone", "earbud", "speaker", "soundbar", "headset"),
+    "camera": ("camera", "camcorder", "camera lens", "dslr"),
+    "watch": ("watch", "chronograph", "smartwatch"),
+    "printer": ("printer", "toner cartridge", "ink cartridge"),
+    "furniture": ("chair", "sofa", "couch", "desk", "table", "cabinet"),
+    "apparel": ("shirt", "jacket", "dress", "trouser", "jeans", "sweater"),
+    "footwear": ("shoe", "sneaker", "boot", "sandal"),
+    "tool": ("wrench", "drill", "saw", "screwdriver", "hand tool"),
+    "vehicle_part": ("brake pad", "car part", "vehicle part", "oil filter"),
+}
+_VALUE_PATTERN = re.compile(
+    r"(?<![a-z0-9])(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mah|tb|gb|mb|khz|hz|"
+    r"watts?|w|volts?|v|mm|cm|inch(?:es)?|in|ft|kg|g|oz)\b",
+    flags=re.IGNORECASE,
+)
+_COLOR_PATTERN = re.compile(
+    r"\b(black|white|silver|gold|red|blue|green|pink|purple|gray|grey|brown|orange|yellow)\b",
+    flags=re.IGNORECASE,
+)
+_MATERIAL_PATTERN = re.compile(
+    r"\b(stainless steel|carbon fiber|aluminium|aluminum|leather|cotton|wool|"
+    r"plastic|ceramic|titanium)\b",
+    flags=re.IGNORECASE,
+)
+_MODEL_PATTERN = re.compile(
+    r"\b(?:[a-z]{1,5}[-_]?\d{2,}[a-z0-9._-]*|\d{2,}[a-z]{1,5}[a-z0-9._-]*)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _identity_text(offer: Offer) -> str:
+    return " ".join(
+        value for value in (offer.brand, offer.title, offer.description) if value
+    ).casefold()
 
 
 def _normalise(value: Any) -> str | None:
@@ -40,7 +77,14 @@ def _category(offer: Offer) -> str | None:
         value = _normalise(offer.source_fields.get(key))
         if value is not None:
             return value
-    return None
+    text = _identity_text(offer)
+    matches = [
+        (len(term), category)
+        for category, terms in _CATEGORY_TERMS.items()
+        for term in terms
+        if term in text
+    ]
+    return max(matches)[1] if matches else None
 
 
 def _attributes(offer: Offer) -> frozenset[str]:
@@ -54,6 +98,24 @@ def _attributes(offer: Offer) -> frozenset[str]:
                     values.add(f"{name_text}={value_text}")
         elif isinstance(raw, Sequence) and not isinstance(raw, (str, bytes)):
             values.update(text for item in raw if (text := _normalise(item)) is not None)
+    if values:
+        return frozenset(values)
+
+    # Fallback to deterministic, selection-only attribute extraction from identity text.
+    text = _identity_text(offer)
+    for match in _VALUE_PATTERN.finditer(text):
+        value = match.group("value").replace(".", "")
+        unit = match.group("unit").casefold()
+        values.add(f"measurement={value}{unit}")
+    values.update(
+        f"color={match.casefold()}" for match in _COLOR_PATTERN.findall(text)
+    )
+    values.update(
+        f"material={match.casefold()}" for match in _MATERIAL_PATTERN.findall(text)
+    )
+    values.update(
+        f"model={match.casefold()}" for match in _MODEL_PATTERN.findall(text)
+    )
     return frozenset(values)
 
 

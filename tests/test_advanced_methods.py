@@ -187,3 +187,43 @@ def test_dynamic_int8_quantization_returns_cpu_inference_module() -> None:
     assert result.shape == (3, 2)
     assert torch.isfinite(result).all()
     assert result.device.type == "cpu"
+
+
+def test_category_aware_mining_can_infer_metadata_from_identity_text() -> None:
+    rows = [
+        _pair(
+            10,
+            0,
+            attributes_left={},
+            attributes_right={},
+        )
+    ]
+    left = Offer(
+        "phone-left",
+        "Acme",
+        "Acme Galaxy smartphone 256GB black",
+        "5G mobile phone",
+        None,
+        None,
+        "entity-left",
+        {},
+    )
+    right = Offer(
+        "phone-right",
+        "Acme",
+        "Acme Galaxy smartphone 128GB black",
+        "5G mobile phone",
+        None,
+        None,
+        "entity-right",
+        {},
+    )
+    rows[0] = PairwiseExample(
+        pair_id="phone-left#phone-right",
+        left=left,
+        right=right,
+        label=0,
+        is_hard_negative=False,
+        metadata=rows[0].metadata,
+    )
+    assert mine_category_aware_hard_negatives(rows, min_attribute_overlap=0.1) == [0]
