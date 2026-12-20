@@ -87,7 +87,7 @@ def _pair(split: str, index: int, label: int) -> PairwiseExample:
         BenchmarkConfig("pairwise", 80, "small", "unseen"),
         split,
         f"{split}.jsonl",
-        f"{split}-source-sha",
+        ("a" if split == "train" else "b") * 64,
     )
     entity = f"entity-{split}-{index}"
     left = Offer(
