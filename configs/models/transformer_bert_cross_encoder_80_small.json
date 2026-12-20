@@ -1,0 +1,31 @@
+{
+  "dataset": {
+    "task": "pairwise",
+    "corner_case_percent": 80,
+    "development_size": "small",
+    "evaluation": "unseen"
+  },
+  "model": {
+    "model_checkpoint": "google-bert/bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "max_length": 128,
+    "embedding_dim": 256,
+    "batch_size": 8,
+    "temperature": 0.07,
+    "pooling": "mean"
+  },
+  "training": {
+    "epochs": 2,
+    "batch_size": 8,
+    "learning_rate": 0.00002,
+    "weight_decay": 0.01,
+    "patience": 1,
+    "seed": 42,
+    "gradient_clip": 1,
+    "class_weight_cap": 10
+  },
+  "paths": {
+    "data_dir": "data/raw/wdc-products/extracted",
+    "output_dir": "artifacts/two_stage/cross_encoder_bert"
+  }
+}

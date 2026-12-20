@@ -1,0 +1,119 @@
+name: Advanced applied-science evaluation
+
+on:
+  push:
+    branches:
+      - models/contrastive-distillation-compression
+    paths:
+      - .github/workflows/advanced-applied-science-evaluation.yml
+      - scripts/run_two_stage_matcher.py
+      - scripts/run_representation_ablations.py
+      - scripts/run_compression_experiment.py
+      - src/product_resolution/models/**
+      - src/product_resolution/experiments/representation_ablation.py
+      - configs/models/transformer_minilm_bi_encoder_80_small.json
+      - configs/models/transformer_bert_cross_encoder_80_small.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advanced-applied-science-wdc-80-small
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TOKENIZERS_PARALLELISM: "false"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install locked project and runtimes
+        run: |
+          uv sync --locked --extra dev --extra monitoring
+          uv pip install --python .venv/bin/python -r requirements-runtime.lock
+          uv pip install --python .venv/bin/python --no-deps \
+            --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0+cpu"
+          uv pip install --python .venv/bin/python --index-url https://pypi.org/simple \
+            -r requirements-transformer.lock
+          uv pip install --python .venv/bin/python "faiss-cpu>=1.8,<2"
+
+      - name: Download and verify official WDC 80pair source
+        run: |
+          uv run --no-sync python scripts/download_wdc.py --dataset 80pair
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          expected = {
+              "train": (
+                  "data/raw/wdc-products/extracted/80pair/"
+                  "wdcproducts80cc20rnd000un_train_small.json.gz",
+                  "1915a92de76ddbf63a6c4d7ff3162df98f505033a8ad12ee7072b78b083d77c6",
+              ),
+              "validation": (
+                  "data/raw/wdc-products/extracted/80pair/"
+                  "wdcproducts80cc20rnd000un_valid_small.json.gz",
+                  "892e8d39cc8230dce5039a4bded16be1237d5c5c37b94a37404226d349ef3df8",
+              ),
+              "test": (
+                  "data/raw/wdc-products/extracted/80pair/"
+                  "wdcproducts80cc20rnd100un_gs.json.gz",
+                  "258f9b408e715410f07480bf4ad39788a10d5cee1512e322091de43dafae1297",
+              ),
+          }
+          for name, (path, digest) in expected.items():
+              actual = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+              if actual != digest:
+                  raise SystemExit(f"{name} source SHA-256 mismatch: {actual}")
+              print(f"{name}: verified {actual}")
+          PY
+
+      - name: Train and evaluate MiniLM retrieval, BERT reranking and distillation
+        run: |
+          uv run --no-sync python scripts/run_two_stage_matcher.py \
+            --manifest config/pairwise_manifest.json \
+            --candidate-k 100 \
+            --output-dir artifacts/two_stage
+
+      - name: Run identity-field ablations
+        run: |
+          uv run --no-sync python scripts/run_representation_ablations.py \
+            --manifest config/pairwise_manifest.json \
+            --model-config configs/models/transformer_bert_cross_encoder_80_small.json \
+            --output-dir artifacts/representation_ablations
+
+      - name: Run structured pruning and INT8 compression comparison
+        run: |
+          uv run --no-sync python scripts/run_compression_experiment.py \
+            --manifest config/pairwise_manifest.json \
+            --checkpoint artifacts/two_stage/bert_cross_encoder/pairwise_scorer \
+            --max-validation-f1-drop 0.01 \
+            --output-dir artifacts/compression
+
+      - name: Upload empirical reports and source provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: advanced-applied-science-wdc-80-small-${{ github.run_id }}
+          path: |
+            artifacts/two_stage/two_stage_matcher_report.json
+            artifacts/representation_ablations/representation_ablation_report.json
+            artifacts/compression/compression_report.json
+            data/raw/wdc-products/download_manifest.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -191,3 +191,24 @@ def test_loader_rejects_blank_pair_id(tmp_path: Path, config: BenchmarkConfig) -
     row = {**PAIR, "pair_id": ""}
     with pytest.raises(ValueError, match="non-empty string or integer"):
         load_pairwise(write_rows(tmp_path / "bad.jsonl", [row]), config, "train")
+
+
+def test_load_pairwise_preserves_optional_category_and_attribute_metadata(
+    tmp_path: Path, config: BenchmarkConfig
+) -> None:
+    from tests.conftest import write_rows
+
+    row = {
+        **PAIR,
+        "category_left": "audio",
+        "attributes_left": {"connectivity": "wireless", "impedance": "32 ohm"},
+        "category_right": "audio",
+        "attributes_right": {"connectivity": "wireless", "impedance": "16 ohm"},
+    }
+    loaded = load_pairwise(write_rows(tmp_path / "train.jsonl", [row]), config, "train")[0]
+    assert loaded.left.source_fields["category"] == "audio"
+    assert loaded.left.source_fields["attributes"] == {
+        "connectivity": "wireless",
+        "impedance": "32 ohm",
+    }
+    assert loaded.right.source_fields["category"] == "audio"
