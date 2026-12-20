@@ -171,7 +171,7 @@ def train_contrastive_bi_encoder(
             if not torch.isfinite(loss):
                 raise FloatingPointError("Contrastive training produced a non-finite loss.")
             optimizer.zero_grad(set_to_none=True)
-            loss.backward()
+            loss.backward()  # type: ignore[no-untyped-call]
             torch.nn.utils.clip_grad_norm_(encoder.parameters(), config.gradient_clip)
             optimizer.step()
             epoch_loss += float(loss.detach().cpu())

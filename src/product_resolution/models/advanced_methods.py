@@ -13,7 +13,7 @@ import re
 import statistics
 import time
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import torch
@@ -382,7 +382,7 @@ def estimate_attention_head_importance(
         logits = scorer.classifier(pooled).squeeze(-1)
         labels = torch.tensor([row.label for row in batch], dtype=torch.float32)
         loss = F.binary_cross_entropy_with_logits(logits, labels)
-        loss.backward()
+        loss.backward()  # type: ignore[no-untyped-call]
         layer_scores: list[Tensor] = []
         for attention in attentions:
             gradient = attention.grad
@@ -445,7 +445,7 @@ def quantize_dynamic_int8(module: nn.Module) -> nn.Module:
     quantize = getattr(torch.ao.quantization, "quantize_dynamic", None)
     if not callable(quantize):
         raise RuntimeError("This PyTorch build does not provide dynamic quantization.")
-    return quantize(module, {nn.Linear}, dtype=torch.qint8)
+    return cast(nn.Module, quantize(module, {nn.Linear}, dtype=torch.qint8))
 
 
 def parameter_count(module: nn.Module) -> int:
