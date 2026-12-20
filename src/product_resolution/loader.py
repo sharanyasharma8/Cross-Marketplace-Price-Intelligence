@@ -19,6 +19,16 @@ from product_resolution.schema import (
 )
 
 OFFER_FIELDS = ("brand", "title", "description", "price", "priceCurrency", "cluster_id")
+OPTIONAL_OFFER_METADATA_FIELDS = (
+    "category",
+    "category_name",
+    "category_path",
+    "product_type",
+    "attributes",
+    "specifications",
+    "features",
+    "product_attributes",
+)
 
 
 def file_sha256(path: Path) -> str:
@@ -110,7 +120,15 @@ def _offer(row: dict[str, Any], suffix: str, path: Path, index: int) -> Offer:
     offer_id = _as_identifier(row[f"id{suffix}"], f"id{suffix}", path, index)
     entity_id = _as_identifier(row[f"cluster_id{suffix}"], f"cluster_id{suffix}", path, index)
     offer_keys = (f"id{suffix}", *(f"{name}{suffix}" for name in OFFER_FIELDS))
-    raw = {key[: -len(suffix)] if suffix else key: row[key] for key in offer_keys}
+    optional_keys = tuple(
+        f"{name}{suffix}"
+        for name in OPTIONAL_OFFER_METADATA_FIELDS
+        if f"{name}{suffix}" in row
+    )
+    raw = {
+        key[: -len(suffix)] if suffix else key: row[key]
+        for key in (*offer_keys, *optional_keys)
+    }
     return Offer(
         offer_id=offer_id,
         brand=_as_text(row[f"brand{suffix}"]),

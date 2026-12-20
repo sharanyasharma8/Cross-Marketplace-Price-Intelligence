@@ -142,9 +142,14 @@ The commands and report locations for each workstream are described in the detai
 | WDC Block candidate generation | `docs/WDC_BLOCK_EVALUATION_AUDIT.md`, `reports/metrics/` |
 | Classical unseen baselines | `docs/CLASSICAL_UNSEEN_RESULTS.md`, `reports/validation/classical_unseen_final_artifact_audit.*` |
 | Transformer model, checkpoint, calibration and resolution | `docs/TRANSFORMER_MODELS.md`, `artifacts/wdc_products_pairwise_historical_hash_reconciliation.json` |
+| Advanced two-stage training, ablations and compression | scripts/run_two_stage_matcher.py, scripts/run_representation_ablations.py, scripts/run_compression_experiment.py, docs/ADVANCED_MATCHING_EXPERIMENTS.md |
 | Retrieval, clustering and observed prices | `src/product_resolution/retrieval/`, `src/product_resolution/pipeline.py`, `src/product_resolution/price_intelligence/` |
 | Frozen downstream price-grouping evaluation | `docs/FROZEN_PRICE_INTELLIGENCE_EVALUATION.md`, `reports/price_intelligence/frozen_80_small_summary.json` |
 | Release sequencing and integration evidence | `docs/INTEGRATION_SEQUENCE.md`, `docs/PROJECT_EVIDENCE_STATUS.md` |
+
+## Advanced matching and compression experiments
+
+A separate experimental workflow now supports MiniLM supervised-contrastive retrieval, BERT cross-encoder reranking, teacher-to-student distillation, category/attribute-aware sampling when source metadata exists, representation ablations, structured attention-head pruning and dynamic INT8 benchmarking. These methods do not replace the historical benchmark or its negative findings. See [Advanced matching and compression experiments](docs/ADVANCED_MATCHING_EXPERIMENTS.md) for commands, metric definitions and evidence boundaries.
 
 ## Current release status
 
