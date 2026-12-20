@@ -109,7 +109,7 @@ def _pair(split: str, index: int, label: int) -> PairwiseExample:
         entity if label else f"other-{split}-{index}",
     )
     return PairwiseExample(
-        f"{split}-{index}",
+        f"{split}-left-{index}#{split}-right-{index}",
         left,
         right,
         label,
